@@ -140,6 +140,7 @@ export function StudioPage() {
   const playIntervalRef = useRef<number | null>(null);
   const mediaElRef = useRef<HTMLMediaElement | null>(null);
   const eventSourcesRef = useRef<Map<string, EventSource>>(new Map());
+  const renderRefreshSeqRef = useRef(0);
 
   const activeDeviceProfile = detectDeviceProfile();
   const activeProfileModules = useMemo(() => {
@@ -439,9 +440,12 @@ export function StudioPage() {
           ) {
             es.close();
             map.delete(jobId);
+            const reqSeq = ++renderRefreshSeqRef.current;
             void api
               .listRenderJobs()
               .then((fresh) => {
+                // Ignore superseded refresh responses so older snapshots never overwrite newer state.
+                if (reqSeq !== renderRefreshSeqRef.current) return;
                 // Merge refreshed jobs by id so newer jobs added after this request began are preserved.
                 setRenderJobs((prev) => {
                   const isTerminal = (s: RenderJob['status']) =>

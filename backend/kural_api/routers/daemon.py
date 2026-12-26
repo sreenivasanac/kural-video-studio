@@ -400,8 +400,9 @@ async def complete_daemon_job(
 
     renders_dir = settings.media_path / "renders"
     renders_dir.mkdir(parents=True, exist_ok=True)
+    prev_status = job.status
     ext = "mp4" if job.job_type == "pace_mp4" else "m4a"
-    rel_out = f"renders/{job.id}.{ext}"
+    rel_out = f"renders/{job.id}-{secrets.token_hex(6)}.{ext}"
     abs_out = (settings.media_path / rel_out).resolve()
     if not abs_out.is_relative_to(settings.media_path.resolve()):
         raise HTTPException(status_code=400, detail="Invalid job artifact path.")
@@ -461,11 +462,11 @@ async def complete_daemon_job(
         await session.rollback()
         with contextlib.suppress(OSError):
             abs_out.unlink(missing_ok=True)
-        current = await session.get(RenderJob, job.id, populate_existing=True)
+        current = await session.get(RenderJob, job_id, populate_existing=True)
         return {
             "ok": True,
-            "job_id": job.id,
-            "status": current.status if current is not None else job.status,
+            "job_id": job_id,
+            "status": current.status if current is not None else prev_status,
         }
     await session.commit()
 
