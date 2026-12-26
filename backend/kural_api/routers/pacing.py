@@ -5,15 +5,18 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.responses import StreamingResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kural_api.deps import get_current_user, get_db_session
+from kural_api.deps import get_app_settings, get_current_user, get_db_session
+from kural_api.render_worker import decide_compute_routing
+from kural_api.routers.rss import _resolve_media_path, stream_file_with_range
 from kural_api.routers.videos import _segment_to_contract, resolve_video_effective_config
 from kural_api.schemas import (
     PacingEstimateRequest,
@@ -22,8 +25,17 @@ from kural_api.schemas import (
     RenderJobResponse,
     UnifiedJobStatusResponse,
 )
+from kural_core.config import AppSettings
 from kural_core.contracts import PacingConfig, TranscriptSegmentContract
-from kural_core.models import RenderJob, Transcript, TranscriptSegment, User, Video, VoiceJob
+from kural_core.models import (
+    PairedDaemon,
+    RenderJob,
+    Transcript,
+    TranscriptSegment,
+    User,
+    Video,
+    VoiceJob,
+)
 from kural_pacing.planner import estimate_pacing_savings
 
 router = APIRouter(prefix="/api", tags=["pacing"])
@@ -127,32 +139,87 @@ async def post_pacing_estimate(
 async def create_render_job(
     video_id: str,
     payload: RenderJobCreateRequest,
+    request: Request,
     _user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db_session),
+    settings: AppSettings = Depends(get_app_settings),
 ) -> RenderJobResponse:
     video, trn_id, pacing_cfg, estimate = await _compute_video_pacing(
         session, video_id, pacing_overrides=payload.pacing_overrides
     )
+
+    daemon_hub = getattr(request.app.state, "daemon_hub", None)
+    ws_online = daemon_hub.is_online() if daemon_hub is not None else False
+    cutoff = datetime.now(UTC) - timedelta(seconds=45)
+    db_online = bool(
+        await session.scalar(
+            select(func.count(PairedDaemon.id)).where(PairedDaemon.last_heartbeat_at >= cutoff)
+        )
+    )
+    daemon_online = ws_online or db_online
+    effective_target, initial_status = decide_compute_routing(
+        payload.job_type, payload.compute_target, daemon_online
+    )
+
     job = RenderJob(
         video_id=video.id,
         transcript_id=trn_id,
         job_type=payload.job_type,
-        compute_target=payload.compute_target,
+        compute_target=effective_target,
         params_json={
             "pacing": pacing_cfg.model_dump(),
             "chapter_range_start_ms": payload.chapter_range_start_ms,
             "chapter_range_end_ms": payload.chapter_range_end_ms,
         },
-        status="queued",
+        status=initial_status,
         progress_pct=0,
-        output_duration_sec=max(1, estimate.paced_duration_ms // 1000) if estimate.paced_duration_ms else None,
+        output_duration_sec=max(1, estimate.paced_duration_ms // 1000)
+        if estimate.paced_duration_ms
+        else None,
         time_map_json=estimate.time_map,
         in_rss_feed=payload.in_rss_feed or payload.job_type == "rss_publish",
     )
     session.add(job)
     await session.commit()
     await session.refresh(job)
+
+    # Dispatch immediately when cached media exists on disk or auto-download is enabled.
+    cache = video.media_cache_json or {}
+    cached_key = "video_local_path" if payload.job_type == "pace_mp4" else "local_path"
+    has_cached = bool(cache.get(cached_key) and Path(str(cache[cached_key])).exists())
+    render_worker = getattr(request.app.state, "render_worker", None)
+    if (
+        render_worker is not None
+        and initial_status == "queued"
+        and (has_cached or settings.kural_auto_render_download)
+    ):
+        render_worker.enqueue(job.id)
+
     return _render_job_dto(job)
+
+
+@router.get("/renders/{job_id}/media")
+@router.head("/renders/{job_id}/media", include_in_schema=False)
+async def stream_render_media(
+    job_id: str,
+    request: Request,
+    _user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+    settings: AppSettings = Depends(get_app_settings),
+) -> Response:
+    job = await session.get(RenderJob, job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail=f"Render job '{job_id}' not found.")
+    if job.status != "completed" or not job.output_path:
+        raise HTTPException(status_code=409, detail=f"Render job is '{job.status}', media not ready.")
+    media_path = _resolve_media_path(job.output_path, settings.media_path)
+    media_type = "video/mp4" if job.job_type == "pace_mp4" or media_path.suffix == ".mp4" else "audio/mp4"
+    return stream_file_with_range(
+        media_path,
+        request,
+        media_type=media_type,
+        download_filename=media_path.name,
+    )
 
 
 @router.get("/renders", response_model=list[RenderJobResponse])
@@ -171,6 +238,7 @@ async def list_render_jobs(
 @router.post("/renders/{job_id}/cancel", response_model=RenderJobResponse)
 async def cancel_render_job(
     job_id: str,
+    request: Request,
     _user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db_session),
 ) -> RenderJobResponse:
@@ -182,6 +250,9 @@ async def cancel_render_job(
         row.completed_at = datetime.now(UTC)
         await session.commit()
         await session.refresh(row)
+        render_worker = getattr(request.app.state, "render_worker", None)
+        if render_worker is not None:
+            render_worker.cancel(job_id)
     return _render_job_dto(row)
 
 

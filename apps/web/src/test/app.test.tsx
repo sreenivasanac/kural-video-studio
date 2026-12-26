@@ -7,6 +7,8 @@ import {
   SAMPLE_VIDEOS,
   VideoSchema,
   estimatePacedDuration,
+  mapOrigToPaced,
+  mapPacedToOrig,
 } from '@kural/shared-types';
 import { VoiceStudioPanel } from '@kural/ui';
 import { App } from '../App';
@@ -48,6 +50,36 @@ describe('@kural/shared-types contracts', () => {
     });
     expect(tighter.saved_pct).toBeGreaterThan(looser.saved_pct);
     expect(tighter.paced_sec).toBeLessThan(looser.paced_sec);
+  });
+
+  it('maps original and paced timestamps monotonically with <=10ms round-trip error', () => {
+    const timeMap = [
+      [0, 0],
+      [2000, 1600],
+      [5000, 2600],
+      [8000, 5000],
+    ];
+    // Exact anchors
+    expect(mapOrigToPaced(timeMap, 0)).toBe(0);
+    expect(mapOrigToPaced(timeMap, 2000)).toBe(1600);
+    expect(mapOrigToPaced(timeMap, 8000)).toBe(5000);
+    expect(mapPacedToOrig(timeMap, 2600)).toBe(5000);
+
+    // Mid-segment linear interpolation
+    expect(mapOrigToPaced(timeMap, 1000)).toBe(800);
+    expect(mapPacedToOrig(timeMap, 2100)).toBe(3500);
+
+    // Clamping below 0 and past end
+    expect(mapOrigToPaced(timeMap, -500)).toBe(0);
+    expect(mapOrigToPaced(timeMap, 99999)).toBe(5000);
+    expect(mapPacedToOrig(timeMap, -200)).toBe(0);
+    expect(mapPacedToOrig(timeMap, 99999)).toBe(8000);
+
+    // Round-trip accuracy across interior samples
+    for (const sampleMs of [250, 1234, 2400, 4125, 6500, 7777]) {
+      const roundtrip = mapPacedToOrig(timeMap, mapOrigToPaced(timeMap, sampleMs));
+      expect(Math.abs(roundtrip - sampleMs)).toBeLessThanOrEqual(10);
+    }
   });
 });
 

@@ -25,6 +25,7 @@ class AppSettings(BaseSettings):
     kural_media_dir: str = "./media_cache"
     kural_daemon_signing_key: str = ""
     kural_dev_mode: bool = True
+    kural_auto_render_download: bool = True
 
     # Ingestion & ASR
     supadata_api_key: str = ""

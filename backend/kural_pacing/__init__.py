@@ -1,4 +1,4 @@
-"""Kural Pacing package — pure-Python breath-safe EDL, time maps, and syllable-rate curves."""
+"""Kural Pacing package — pure-Python breath-safe EDL, Silero VAD, and FFmpeg renderers."""
 
 from kural_pacing.planner import (
     MIN_BREATH_FLOOR_MS,
@@ -14,18 +14,48 @@ from kural_pacing.planner import (
     map_orig_to_paced,
     map_paced_to_orig,
 )
+from kural_pacing.renderer import (
+    ChapterMarker,
+    RenderResult,
+    build_atempo_chain,
+    coalesce_edl_segments,
+    detect_videotoolbox,
+    measure_integrated_lufs,
+    render_car_m4a,
+    render_paced_mp4,
+    slice_and_rebase_edl,
+)
+from kural_pacing.vad import (
+    MediaProbeInfo,
+    detect_speech_intervals,
+    extract_pcm_wav_16k,
+    probe_media_info,
+)
 
 __all__ = [
     "MIN_BREATH_FLOOR_MS",
     "AdaptiveSpeedPoint",
+    "ChapterMarker",
     "EDLSegment",
+    "MediaProbeInfo",
     "PacingEstimate",
+    "RenderResult",
     "SpeechInterval",
+    "build_atempo_chain",
     "build_edl_from_intervals",
+    "coalesce_edl_segments",
     "compute_adaptive_curve",
     "compute_time_map",
     "count_syllables",
+    "detect_speech_intervals",
+    "detect_videotoolbox",
     "estimate_pacing_savings",
+    "extract_pcm_wav_16k",
     "map_orig_to_paced",
     "map_paced_to_orig",
+    "measure_integrated_lufs",
+    "probe_media_info",
+    "render_car_m4a",
+    "render_paced_mp4",
+    "slice_and_rebase_edl",
 ]

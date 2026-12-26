@@ -74,6 +74,99 @@
         "title": "APITokenResponse",
         "type": "object"
       },
+      "ASRRunRequest": {
+        "properties": {
+          "diarize": {
+            "default": false,
+            "title": "Diarize",
+            "type": "boolean"
+          },
+          "extra_keyterms": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Extra Keyterms",
+            "type": "array"
+          },
+          "keyterm_pack_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keyterm Pack Id"
+          },
+          "language_code": {
+            "default": "unknown",
+            "title": "Language Code",
+            "type": "string"
+          },
+          "mode": {
+            "default": "codemix",
+            "enum": [
+              "codemix",
+              "transcribe",
+              "translate",
+              "translit",
+              "verbatim"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "provider_chain": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Chain"
+          }
+        },
+        "title": "ASRRunRequest",
+        "type": "object"
+      },
+      "ASRRunResponse": {
+        "properties": {
+          "cost_ledger_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Ledger Id"
+          },
+          "metadata": {
+            "additionalProperties": true,
+            "title": "Metadata",
+            "type": "object"
+          },
+          "transcript": {
+            "$ref": "#/components/schemas/TranscriptResponse"
+          },
+          "video_id": {
+            "title": "Video Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "video_id",
+          "transcript"
+        ],
+        "title": "ASRRunResponse",
+        "type": "object"
+      },
       "AdaptiveSpeedPoint": {
         "description": "Tier C syllable-rate-adaptive speed control point (0.5 s cadence frame).",
         "properties": {
@@ -1052,6 +1145,133 @@
           "plaintext_token"
         ],
         "title": "CreatedAPITokenResponse",
+        "type": "object"
+      },
+      "DaemonHeartbeatRequest": {
+        "properties": {
+          "capabilities": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Capabilities",
+            "type": "array"
+          },
+          "tailscale_host": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tailscale Host"
+          }
+        },
+        "title": "DaemonHeartbeatRequest",
+        "type": "object"
+      },
+      "DaemonHeartbeatResponse": {
+        "properties": {
+          "ok": {
+            "default": true,
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "promoted_jobs": {
+            "default": 0,
+            "title": "Promoted Jobs",
+            "type": "integer"
+          },
+          "server_time": {
+            "format": "date-time",
+            "title": "Server Time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "server_time"
+        ],
+        "title": "DaemonHeartbeatResponse",
+        "type": "object"
+      },
+      "DaemonPairRequest": {
+        "properties": {
+          "capabilities": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Capabilities",
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "public_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Key"
+          },
+          "tailscale_host": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tailscale Host"
+          },
+          "token": {
+            "minLength": 8,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "name"
+        ],
+        "title": "DaemonPairRequest",
+        "type": "object"
+      },
+      "DaemonPairResponse": {
+        "properties": {
+          "daemon_id": {
+            "title": "Daemon Id",
+            "type": "string"
+          },
+          "hmac_secret": {
+            "title": "Hmac Secret",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "ws_path": {
+            "default": "/api/daemon/ws",
+            "title": "Ws Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "daemon_id",
+          "name",
+          "hmac_secret"
+        ],
+        "title": "DaemonPairResponse",
         "type": "object"
       },
       "DaemonPairTokenResponse": {
@@ -4337,6 +4557,122 @@
         ]
       }
     },
+    "/api/daemon/heartbeat": {
+      "post": {
+        "operationId": "daemon_heartbeat_api_daemon_heartbeat_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-kural-daemon-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Kural-Daemon-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-kural-daemon-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Kural-Daemon-Secret"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DaemonHeartbeatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DaemonHeartbeatResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Daemon Heartbeat",
+        "tags": [
+          "daemon"
+        ]
+      }
+    },
+    "/api/daemon/pair": {
+      "post": {
+        "operationId": "pair_daemon_api_daemon_pair_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DaemonPairRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DaemonPairResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pair Daemon",
+        "tags": [
+          "daemon"
+        ]
+      }
+    },
     "/api/daemon/pair-token": {
       "post": {
         "operationId": "create_daemon_pair_token_api_daemon_pair_token_post",
@@ -4354,7 +4690,7 @@
         },
         "summary": "Create Daemon Pair Token",
         "tags": [
-          "health"
+          "daemon"
         ]
       }
     },
@@ -4375,7 +4711,7 @@
         },
         "summary": "Get Daemon Status",
         "tags": [
-          "health"
+          "daemon"
         ]
       }
     },
@@ -5553,6 +5889,46 @@
         ]
       }
     },
+    "/api/renders/{job_id}/media": {
+      "get": {
+        "operationId": "stream_render_media_api_renders__job_id__media_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stream Render Media",
+        "tags": [
+          "pacing"
+        ]
+      }
+    },
     "/api/search": {
       "get": {
         "operationId": "search_transcripts_api_search_get",
@@ -5897,6 +6273,58 @@
           }
         },
         "summary": "Get Video",
+        "tags": [
+          "videos"
+        ]
+      }
+    },
+    "/api/videos/{video_id}/asr": {
+      "post": {
+        "operationId": "run_video_asr_api_videos__video_id__asr_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "title": "Video Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ASRRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ASRRunResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run Video Asr",
         "tags": [
           "videos"
         ]
@@ -6747,6 +7175,55 @@
           }
         },
         "summary": "Private Rss Feed",
+        "tags": [
+          "rss"
+        ]
+      }
+    },
+    "/rss/{token}/media/{job_id}.m4a": {
+      "get": {
+        "operationId": "private_rss_media_rss__token__media__job_id__m4a_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Private Rss Media",
         "tags": [
           "rss"
         ]

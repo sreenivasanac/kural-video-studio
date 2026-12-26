@@ -666,3 +666,47 @@ export function estimatePacedDuration(
     compute_target: 'local_daemon',
   };
 }
+
+export function mapOrigToPaced(
+  timeMap: number[][] | null | undefined,
+  origMs: number,
+): number {
+  if (!timeMap || timeMap.length === 0) return Math.max(0, origMs);
+  if (origMs <= timeMap[0][0]) return timeMap[0][1];
+  const last = timeMap[timeMap.length - 1];
+  if (origMs >= last[0]) return last[1];
+
+  let lo = 0;
+  let hi = timeMap.length - 1;
+  while (lo + 1 < hi) {
+    const mid = (lo + hi) >> 1;
+    if (timeMap[mid][0] <= origMs) lo = mid;
+    else hi = mid;
+  }
+  const [o0, p0] = timeMap[lo];
+  const [o1, p1] = timeMap[hi];
+  if (o1 === o0) return p0;
+  return Math.round(p0 + ((origMs - o0) / (o1 - o0)) * (p1 - p0));
+}
+
+export function mapPacedToOrig(
+  timeMap: number[][] | null | undefined,
+  pacedMs: number,
+): number {
+  if (!timeMap || timeMap.length === 0) return Math.max(0, pacedMs);
+  if (pacedMs <= timeMap[0][1]) return timeMap[0][0];
+  const last = timeMap[timeMap.length - 1];
+  if (pacedMs >= last[1]) return last[0];
+
+  let lo = 0;
+  let hi = timeMap.length - 1;
+  while (lo + 1 < hi) {
+    const mid = (lo + hi) >> 1;
+    if (timeMap[mid][1] <= pacedMs) lo = mid;
+    else hi = mid;
+  }
+  const [o0, p0] = timeMap[lo];
+  const [o1, p1] = timeMap[hi];
+  if (p1 === p0) return o0;
+  return Math.round(o0 + ((pacedMs - p0) / (p1 - p0)) * (o1 - o0));
+}

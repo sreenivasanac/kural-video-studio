@@ -4,14 +4,17 @@ from __future__ import annotations
 
 import json
 import re
+from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kural_api.deps import get_current_user, get_db_session
+from kural_api.deps import get_app_settings, get_current_user, get_db_session
 from kural_api.schemas import (
+    ASRRunRequest,
+    ASRRunResponse,
     CreateSummaryRequest,
     QARequest,
     QAResponse,
@@ -26,16 +29,24 @@ from kural_api.schemas import (
     VideoOverridesPatchRequest,
     VideoSummaryItem,
 )
-from kural_core.asr import transform_chapter_script
+from kural_core.asr import ASROptions, ASRRouter, transform_chapter_script
+from kural_core.budget import BudgetExceededError, BudgetGuard
+from kural_core.config import AppSettings
 from kural_core.contracts import (
     EffectiveVideoConfig,
+    MediaRef,
     TranscriptContract,
     TranscriptSegmentContract,
     WordTiming,
     resolve_effective_config,
 )
 from kural_core.db import SQLiteFTS5SearchRepo
-from kural_core.ingestion import parse_source_url, parse_webvtt, parse_youtube_json3
+from kural_core.ingestion import (
+    YtDlpWrapper,
+    parse_source_url,
+    parse_webvtt,
+    parse_youtube_json3,
+)
 from kural_core.llm import (
     LLMRouter,
     ToSViolationError,
@@ -494,6 +505,190 @@ async def get_video_transcript(
         cost_usd_micros=trn.cost_usd_micros,
         segments=[_segment_to_contract(s) for s in segs],
         created_at=trn.created_at,
+    )
+
+
+@router.post("/videos/{video_id}/asr", response_model=ASRRunResponse)
+async def run_video_asr(
+    video_id: str,
+    payload: ASRRunRequest,
+    request: Request,
+    _user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+    settings: AppSettings = Depends(get_app_settings),
+) -> ASRRunResponse:
+    video = await session.get(Video, video_id)
+    if video is None:
+        raise HTTPException(status_code=404, detail="Video not found.")
+    eff = await resolve_video_effective_config(session, video)
+    asr_router: ASRRouter = request.app.state.asr_router
+    provider_chain = payload.provider_chain or list(eff.asr_provider_chain)
+    if not provider_chain:
+        provider_chain = ["sarvam:saaras:v4", "captions"]
+
+    pack_id = payload.keyterm_pack_id or eff.keyterm_pack_id
+    keyterms: list[str] = list(eff.extra_keyterms) + list(payload.extra_keyterms)
+    if pack_id:
+        pack = await session.get(KeytermPack, pack_id)
+        if pack:
+            keyterms.extend(str(t.get("term", "")) for t in (pack.terms_json or []) if t.get("term"))
+
+    cache = dict(video.media_cache_json or {})
+    local_audio_path = cache.get("local_path")
+    need_audio = any(pid != "captions" for pid in provider_chain)
+    audio_ref = MediaRef(
+        video_id=video.id,
+        local_path=local_audio_path,
+        remote_url=video.source_url,
+        duration_sec=video.duration_sec or 0,
+        byte_size=cache.get("byte_size"),
+        sha256=cache.get("sha256"),
+        cache_host=cache.get("cache_host", "server"),
+    )
+
+    if local_audio_path and Path(local_audio_path).exists() and audio_ref.duration_sec == 0:
+        probed = await YtDlpWrapper().probe_duration_sec(Path(local_audio_path))
+        if probed > 0:
+            audio_ref = audio_ref.model_copy(update={"duration_sec": probed})
+            video.duration_sec = probed
+            await session.flush()
+
+    if need_audio and (not local_audio_path or not Path(local_audio_path).exists()):
+        ytdlp = YtDlpWrapper()
+        if ytdlp.is_available():
+            out_dir = settings.media_path / "audio"
+            try:
+                audio_ref = await ytdlp.download_audio(video.source_url, video.id, out_dir)
+                cache.update(
+                    {
+                        "local_path": audio_ref.local_path,
+                        "byte_size": audio_ref.byte_size,
+                        "sha256": audio_ref.sha256,
+                        "cache_host": "daemon" if settings.kural_dev_mode else "server",
+                    }
+                )
+                video.media_cache_json = cache
+                if audio_ref.duration_sec and not video.duration_sec:
+                    video.duration_sec = audio_ref.duration_sec
+                await session.flush()
+            except Exception as exc:  # noqa: BLE001
+                raise HTTPException(
+                    status_code=502,
+                    detail=f"Audio download failed for ASR: {exc}",
+                ) from exc
+
+    opts = ASROptions(
+        mode=payload.mode,
+        language_code=payload.language_code,
+        keyterms=keyterms,
+        diarize=payload.diarize,
+    )
+
+    # Estimate upper bound cost across first available non-captions provider
+    guard = BudgetGuard()
+    est_micros = 0
+    est_provider = provider_chain[0]
+    for pid in provider_chain:
+        adapter = asr_router.get(pid)
+        if adapter is not None and adapter.is_available():
+            est_provider = pid
+            est_micros = adapter.estimate_cost_micros(audio_ref.duration_sec or 60, opts)
+            break
+
+    reservation = None
+    if est_micros > 0:
+        try:
+            reservation = await guard.check_and_reserve(
+                session,
+                category="asr",
+                provider=est_provider,
+                units_estimated=float(audio_ref.duration_sec or 0),
+                unit_type="audio_sec",
+                estimated_cost_micros=est_micros,
+                budget_config=eff.compute_budget,
+                video_id=video.id,
+            )
+            await session.commit()
+        except BudgetExceededError as exc:
+            raise HTTPException(status_code=402, detail=str(exc)) from exc
+
+    try:
+        draft = await asr_router.transcribe(audio_ref, opts, provider_chain=provider_chain)
+    except Exception as exc:  # noqa: BLE001
+        if reservation is not None:
+            await guard.release_reservation(session, reservation.ledger_id)
+            await session.commit()
+        raise HTTPException(status_code=502, detail=f"ASR failed: {exc}") from exc
+
+    if reservation is not None:
+        await guard.reconcile_actual(
+            session,
+            reservation.ledger_id,
+            actual_cost_micros=draft.cost_usd_micros,
+            units_consumed=float(audio_ref.duration_sec or 0),
+        )
+
+    prior = list((await session.scalars(select(Transcript).where(Transcript.video_id == video.id))).all())
+    for p in prior:
+        p.is_active = False
+
+    trn = Transcript(
+        video_id=video.id,
+        provider=draft.provider,
+        mode=draft.mode,
+        language_code=draft.language_code,
+        keyterm_pack_id=pack_id,
+        timestamp_granularity=draft.timestamp_granularity,
+        diarized=draft.diarized,
+        is_active=True,
+        cost_usd_micros=draft.cost_usd_micros,
+        metadata_json=draft.metadata,
+    )
+    session.add(trn)
+    await session.flush()
+
+    created_segs: list[TranscriptSegment] = []
+    for seg in draft.segments:
+        row = TranscriptSegment(
+            transcript_id=trn.id,
+            seq=seg.seq,
+            start_ms=seg.start_ms,
+            end_ms=seg.end_ms,
+            speaker=seg.speaker,
+            text_codemix=seg.text_codemix,
+            text_native=seg.text_native,
+            text_translit=seg.text_translit,
+            text_english=seg.text_english,
+            words_json=[w.model_dump() for w in seg.words] if seg.words else None,
+            avg_confidence=seg.avg_confidence,
+        )
+        session.add(row)
+        created_segs.append(row)
+
+    if not video.duration_sec and draft.segments:
+        video.duration_sec = max(1, draft.segments[-1].end_ms // 1000)
+    video.status = "ready"
+    await session.commit()
+    await session.refresh(trn)
+
+    return ASRRunResponse(
+        video_id=video.id,
+        transcript=TranscriptResponse(
+            id=trn.id,
+            video_id=trn.video_id,
+            provider=trn.provider,
+            mode=trn.mode,
+            language_code=trn.language_code,
+            keyterm_pack_id=trn.keyterm_pack_id,
+            timestamp_granularity=trn.timestamp_granularity,  # type: ignore[arg-type]
+            diarized=trn.diarized,
+            is_active=trn.is_active,
+            cost_usd_micros=trn.cost_usd_micros,
+            segments=[_segment_to_contract(s) for s in created_segs],
+            created_at=trn.created_at,
+        ),
+        cost_ledger_id=reservation.ledger_id if reservation else None,
+        metadata=draft.metadata,
     )
 
 
