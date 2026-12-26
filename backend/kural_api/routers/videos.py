@@ -656,6 +656,8 @@ async def run_video_asr(
             actual_cost_micros=draft.cost_usd_micros,
             units_consumed=float(audio_ref.duration_sec or 0),
         )
+        # Commit before waiting on video_lock so SQLite releases its write lock immediately.
+        await session.commit()
 
     # Serialize final deactivate-and-insert per video (provider I/O stays outside the lock)
     locks: dict[str, asyncio.Lock] = getattr(request.app.state, "transcript_locks", {})

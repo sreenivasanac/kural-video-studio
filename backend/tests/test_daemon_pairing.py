@@ -151,6 +151,18 @@ async def test_daemon_pair_heartbeat_promote_and_apple_fm_probe(
     assert media.status_code == 206
     assert len(media.content) == 32
 
+    # Late failure report after successful completion must never overwrite completed status
+    late_fail = await authed_client.post(
+        f"/api/daemon/jobs/{job_id}/complete",
+        headers=headers,
+        data={"status": "failed", "error_message": "Late network drop"},
+    )
+    assert late_fail.status_code == 200
+    assert late_fail.json()["status"] == "completed"
+    still_done = await authed_client.get(f"/api/jobs/{job_id}")
+    assert still_done.status_code == 200
+    assert still_done.json()["status"] == "completed"
+
 
 @pytest.mark.asyncio
 async def test_render_worker_and_http_206_range_streaming(

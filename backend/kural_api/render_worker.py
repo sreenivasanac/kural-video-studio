@@ -229,7 +229,9 @@ class RenderWorker:
                 with tempfile.TemporaryDirectory(prefix="kural_vad_") as tmpdir:
                     pcm_wav = await extract_pcm_wav_16k(src_path, Path(tmpdir) / "pcm16.wav")
                     intervals, total_ms, _vad_engine = await asyncio.to_thread(
-                        detect_speech_intervals, pcm_wav
+                        detect_speech_intervals,
+                        pcm_wav,
+                        threshold=pacing_cfg.vad_threshold,
                     )
 
                 if not await self._update_job(job_id, progress_pct=55):

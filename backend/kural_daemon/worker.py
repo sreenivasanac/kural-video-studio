@@ -190,11 +190,15 @@ async def execute_claimed_job(
             src_path = Path(media_ref.local_path or "")
             await _send_progress(35)
 
+            pacing_cfg = PacingConfig.model_validate(params.get("pacing") or {})
             pcm_wav = await extract_pcm_wav_16k(src_path, tmp / "pcm16.wav")
-            intervals, total_ms, _engine = await asyncio.to_thread(detect_speech_intervals, pcm_wav)
+            intervals, total_ms, _engine = await asyncio.to_thread(
+                detect_speech_intervals,
+                pcm_wav,
+                threshold=pacing_cfg.vad_threshold,
+            )
             await _send_progress(60)
 
-            pacing_cfg = PacingConfig.model_validate(params.get("pacing") or {})
             edl = build_edl_from_intervals(intervals, total_ms, pacing_cfg)
             ch_start = params.get("chapter_range_start_ms")
             ch_end = params.get("chapter_range_end_ms")
@@ -241,6 +245,19 @@ async def execute_claimed_job(
                         files={"file": (out_path.name, fh, mime)},
                     )
                     resp.raise_for_status()
+    except asyncio.CancelledError:
+        async def _report_cancel() -> None:
+            with contextlib.suppress(Exception):
+                async with httpx.AsyncClient(timeout=2.5) as client:
+                    await client.post(
+                        complete_url,
+                        headers=headers,
+                        data={"status": "failed", "error_message": "Daemon disconnected during render."},
+                    )
+
+        with contextlib.suppress(Exception):
+            await asyncio.wait_for(asyncio.shield(_report_cancel()), timeout=3.0)
+        raise
     except Exception as exc:  # noqa: BLE001
         with contextlib.suppress(Exception):
             async with httpx.AsyncClient(timeout=20.0) as client:
@@ -256,8 +273,6 @@ async def _claim_and_drain_jobs(
     ws: Any,
     claim_sem: asyncio.Semaphore,
 ) -> None:
-    if claim_sem.locked():
-        return
     async with claim_sem:
         claim_url = f"{str(cfg['server_url']).rstrip('/')}/api/daemon/jobs/claim"
         headers = {

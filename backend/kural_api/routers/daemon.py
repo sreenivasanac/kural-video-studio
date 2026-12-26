@@ -293,38 +293,51 @@ async def claim_daemon_job(
         ).all()
     )
     claimed_job: RenderJob | None = None
+    claimed_video: Video | None = None
+    claimed_chapters: list[dict[str, Any]] = []
     for cand in candidates:
+        # Load video & chapters before claiming so failures never leave the job stuck in running.
+        video = await session.get(Video, cand.video_id)
+        if video is None:
+            await session.execute(
+                update(RenderJob)
+                .where(RenderJob.id == cand.id, RenderJob.status == "queued")
+                .values(
+                    status="failed",
+                    error_message="Associated video not found.",
+                    completed_at=datetime.now(UTC),
+                )
+                .execution_options(synchronize_session=False)
+            )
+            await session.commit()
+            continue
+        chapters = await _load_chapters(session, video.id)
+        merged_params = dict(cand.params_json or {})
+        merged_params["claimed_at"] = datetime.now(UTC).isoformat()
         res = await session.execute(
             update(RenderJob)
             .where(RenderJob.id == cand.id, RenderJob.status == "queued")
-            .values(status="running", progress_pct=10)
+            .values(status="running", progress_pct=10, params_json=merged_params)
             .execution_options(synchronize_session=False)
         )
         if res.rowcount == 1:
             await session.commit()
-            claimed_job = await session.get(RenderJob, cand.id, populate_existing=True)
+            claimed_job = cand
+            claimed_video = video
+            claimed_chapters = [c.model_dump() for c in chapters]
             break
 
-    if claimed_job is None:
+    if claimed_job is None or claimed_video is None:
         return Response(status_code=status.HTTP_204_NO_CONTENT)
 
-    video = await session.get(Video, claimed_job.video_id)
-    if video is None:
-        claimed_job.status = "failed"
-        claimed_job.error_message = "Associated video not found."
-        claimed_job.completed_at = datetime.now(UTC)
-        await session.commit()
-        return Response(status_code=status.HTTP_204_NO_CONTENT)
-
-    chapters = await _load_chapters(session, video.id)
     return {
         "job_id": claimed_job.id,
-        "video_id": video.id,
-        "source_url": video.source_url,
-        "title": video.title,
+        "video_id": claimed_video.id,
+        "source_url": claimed_video.source_url,
+        "title": claimed_video.title,
         "job_type": claimed_job.job_type,
         "params_json": dict(claimed_job.params_json or {}),
-        "chapters": [c.model_dump() for c in chapters],
+        "chapters": claimed_chapters,
     }
 
 
@@ -354,15 +367,32 @@ async def complete_daemon_job(
         raise HTTPException(status_code=404, detail=f"Render job '{job_id}' not found.")
     if job.compute_target != "local_daemon":
         raise HTTPException(status_code=409, detail="Job is not targeted to local_daemon.")
-    if job.status == "cancelled":
-        return {"ok": True, "job_id": job.id, "status": "cancelled"}
+    if job.status in {"cancelled", "completed"}:
+        return {"ok": True, "job_id": job.id, "status": job.status}
 
     now = datetime.now(UTC)
     if status_val == "failed":
-        job.status = "failed"
-        job.error_message = (error_message or "Daemon render failed.")[:500]
-        job.completed_at = now
+        upd = await session.execute(
+            update(RenderJob)
+            .where(
+                RenderJob.id == job.id,
+                RenderJob.status.notin_(["cancelled", "completed"]),
+            )
+            .values(
+                status="failed",
+                error_message=(error_message or "Daemon render failed.")[:500],
+                completed_at=now,
+            )
+            .execution_options(synchronize_session=False)
+        )
         await session.commit()
+        if upd.rowcount != 1:
+            current = await session.get(RenderJob, job.id, populate_existing=True)
+            return {
+                "ok": True,
+                "job_id": job.id,
+                "status": current.status if current is not None else job.status,
+            }
         return {"ok": True, "job_id": job.id, "status": "failed"}
 
     if file is None:
@@ -399,21 +429,44 @@ async def complete_daemon_job(
         except json.JSONDecodeError:
             parsed_time_map = None
 
-    job.status = "completed"
-    job.progress_pct = 100
-    job.output_path = rel_out
-    job.output_bytes = byte_count
-    if duration_ms is not None and duration_ms > 0:
-        job.output_duration_sec = max(1, int(round(duration_ms / 1000.0)))
-    if parsed_time_map is not None:
-        job.time_map_json = parsed_time_map
     merged_params = dict(job.params_json or {})
     if encoder_used:
         merged_params["encoder_used"] = encoder_used
     if lufs_integrated is not None:
         merged_params["lufs_integrated"] = lufs_integrated
-    job.params_json = merged_params
-    job.completed_at = now
+    values: dict[str, Any] = {
+        "status": "completed",
+        "progress_pct": 100,
+        "output_path": rel_out,
+        "output_bytes": byte_count,
+        "params_json": merged_params,
+        "completed_at": now,
+    }
+    if duration_ms is not None and duration_ms > 0:
+        values["output_duration_sec"] = max(1, int(round(duration_ms / 1000.0)))
+    if parsed_time_map is not None:
+        values["time_map_json"] = parsed_time_map
+
+    # Conditional write guarantees a concurrent cancel or prior completion is never overwritten.
+    upd = await session.execute(
+        update(RenderJob)
+        .where(
+            RenderJob.id == job.id,
+            RenderJob.status.notin_(["cancelled", "completed"]),
+        )
+        .values(**values)
+        .execution_options(synchronize_session=False)
+    )
+    if upd.rowcount != 1:
+        await session.rollback()
+        with contextlib.suppress(OSError):
+            abs_out.unlink(missing_ok=True)
+        current = await session.get(RenderJob, job.id, populate_existing=True)
+        return {
+            "ok": True,
+            "job_id": job.id,
+            "status": current.status if current is not None else job.status,
+        }
     await session.commit()
 
     return {

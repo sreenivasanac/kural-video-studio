@@ -444,16 +444,13 @@ export function StudioPage() {
               .then((fresh) => {
                 // Merge refreshed jobs by id so newer jobs added after this request began are preserved.
                 setRenderJobs((prev) => {
+                  const isTerminal = (s: RenderJob['status']) =>
+                    s === 'completed' || s === 'failed' || s === 'cancelled';
                   const byId = new Map(prev.map((item) => [item.id, item]));
                   for (const item of fresh) {
                     const existing = byId.get(item.id);
-                    if (
-                      !existing ||
-                      item.id === data.id ||
-                      existing.status === 'queued' ||
-                      existing.status === 'running' ||
-                      existing.status === 'waiting_daemon'
-                    ) {
+                    // Hydrate metadata even on already-terminal jobs, while never reverting terminal -> non-terminal.
+                    if (!existing || !isTerminal(existing.status) || isTerminal(item.status)) {
                       byId.set(item.id, item);
                     }
                   }
