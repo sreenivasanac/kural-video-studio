@@ -1,0 +1,17 @@
+{
+  "name": "kural-video-studio",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@12.18.0",
+  "scripts": {
+    "dev:web": "pnpm --filter @kural/web dev",
+    "build:web": "pnpm --filter @kural/web build",
+    "build:ext": "pnpm --filter @kural/extension build",
+    "build": "pnpm --filter @kural/web build && pnpm --filter @kural/extension build",
+    "typecheck": "pnpm -r typecheck",
+    "test:web": "pnpm --filter @kural/web test",
+    "test:ext": "pnpm --filter @kural/extension test",
+    "test:backend": "cd backend && uv run pytest -v",
+    "openapi:export": "cd backend && uv run python -m kural_api.export_openapi"
+  }
+}

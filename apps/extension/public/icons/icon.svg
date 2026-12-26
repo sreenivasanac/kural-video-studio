@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Kural Video Studio">
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="#103736" />
+  <rect x="7" y="7" width="114" height="114" rx="25" fill="none" stroke="#1E5352" stroke-width="3" />
+  <!-- Burnt Ochre focal cadence bar + warm mineral limestone voice bars -->
+  <rect x="24" y="50" width="11" height="28" rx="5.5" fill="#A9C5C2" />
+  <rect x="41.5" y="34" width="11" height="60" rx="5.5" fill="#F2F7F6" />
+  <rect x="58.5" y="20" width="11" height="88" rx="5.5" fill="#9F5306" />
+  <rect x="58.5" y="20" width="11" height="26" rx="5.5" fill="#C9731C" />
+  <rect x="75.5" y="34" width="11" height="60" rx="5.5" fill="#F2F7F6" />
+  <rect x="93" y="50" width="11" height="28" rx="5.5" fill="#A9C5C2" />
+</svg>

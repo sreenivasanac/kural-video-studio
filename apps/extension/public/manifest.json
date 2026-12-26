@@ -1,0 +1,54 @@
+{
+  "manifest_version": 3,
+  "name": "Kural Video Studio",
+  "short_name": "Kural",
+  "version": "0.1.0",
+  "description": "Multilingual transcript reader and $0 live cadence-honest smart pacing side panel for YouTube and X.",
+  "permissions": [
+    "sidePanel",
+    "activeTab",
+    "storage",
+    "scripting"
+  ],
+  "host_permissions": [
+    "*://*.youtube.com/*",
+    "*://x.com/*",
+    "*://twitter.com/*",
+    "http://127.0.0.1/*",
+    "http://localhost/*",
+    "https://kural.pragnyalabs.com/*"
+  ],
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "Open Kural Side Panel",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "side_panel": {
+    "default_path": "index.html"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.youtube.com/*",
+        "*://x.com/*",
+        "*://twitter.com/*"
+      ],
+      "js": [
+        "contentScript.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

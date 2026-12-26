@@ -1,0 +1,95 @@
+"""FastAPI control plane entrypoint for Kural Video Studio."""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+import uvicorn
+from fastapi import Depends, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from kural_api.deps import (
+    bootstrap_owner_user,
+    build_llm_router,
+    build_voice_service_deps,
+    get_current_user,
+)
+from kural_api.routers import auth, config, cost, health, pacing, queues, rss, videos
+from kural_core.config import AppSettings, get_settings
+from kural_core.db import create_engine_and_sessionmaker, init_db
+from kural_core.seed import seed_builtin_data
+from kural_voice import create_voice_router
+
+
+def create_app(settings: AppSettings | None = None) -> FastAPI:
+    """Create and wire the Kural Video Studio FastAPI application."""
+    cfg = settings or get_settings()
+    engine, session_factory = create_engine_and_sessionmaker(cfg.kural_db_url)
+    voice_deps = build_voice_service_deps(session_factory, cfg)
+
+    @asynccontextmanager
+    async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+        await init_db(engine)
+        async with session_factory() as session:
+            await seed_builtin_data(session)
+            await bootstrap_owner_user(session, cfg)
+        yield
+        await engine.dispose()
+
+    application = FastAPI(
+        title="Kural Video Studio API",
+        version="0.1.0",
+        description=(
+            "Indic code-mixed ASR, ToS-safe LLM insights, breath-safe natural pacing, "
+            "and decoupled preview-gated Voice Studio."
+        ),
+        lifespan=lifespan,
+    )
+
+    application.state.settings = cfg
+    application.state.engine = engine
+    application.state.session_factory = session_factory
+    application.state.llm_router = build_llm_router(cfg)
+    application.state.voice_deps = voice_deps
+
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=[
+            "http://localhost:5173",
+            "http://127.0.0.1:5173",
+            "http://localhost:4173",
+            "http://127.0.0.1:4173",
+            "https://kural.pragnyalabs.com",
+        ],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    # Core routers
+    application.include_router(health.router)
+    application.include_router(auth.router)
+    application.include_router(videos.router)
+    application.include_router(config.router)
+    application.include_router(pacing.router)
+    application.include_router(queues.router)
+    application.include_router(cost.router)
+    application.include_router(rss.router)
+
+    # Decoupled Voice Studio router mounted at /api/voice/* via contracts-only deps
+    application.include_router(
+        create_voice_router(voice_deps),
+        prefix="/api/voice",
+        dependencies=[Depends(get_current_user)],
+    )
+
+    return application
+
+
+app = create_app()
+
+
+def run() -> None:
+    """CLI script entrypoint ``kural-api``."""
+    uvicorn.run("kural_api.main:app", host="127.0.0.1", port=8080, reload=False)

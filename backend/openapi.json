@@ -1,0 +1,6756 @@
+{
+  "components": {
+    "schemas": {
+      "APITokenResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "prefix": {
+            "title": "Prefix",
+            "type": "string"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scopes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "prefix",
+          "scopes",
+          "created_at"
+        ],
+        "title": "APITokenResponse",
+        "type": "object"
+      },
+      "AdaptiveSpeedPoint": {
+        "description": "Tier C syllable-rate-adaptive speed control point (0.5 s cadence frame).",
+        "properties": {
+          "orig_ms": {
+            "minimum": 0.0,
+            "title": "Orig Ms",
+            "type": "integer"
+          },
+          "speed": {
+            "exclusiveMinimum": 0.0,
+            "title": "Speed",
+            "type": "number"
+          },
+          "syllables_per_sec": {
+            "minimum": 0.0,
+            "title": "Syllables Per Sec",
+            "type": "number"
+          }
+        },
+        "required": [
+          "orig_ms",
+          "speed",
+          "syllables_per_sec"
+        ],
+        "title": "AdaptiveSpeedPoint",
+        "type": "object"
+      },
+      "BatchQueueCreateRequest": {
+        "properties": {
+          "concurrency": {
+            "default": 1,
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "Concurrency",
+            "type": "integer"
+          },
+          "max_item_cost_micros": {
+            "default": 500000,
+            "minimum": 0.0,
+            "title": "Max Item Cost Micros",
+            "type": "integer"
+          },
+          "max_total_cost_micros": {
+            "default": 3000000,
+            "minimum": 0.0,
+            "title": "Max Total Cost Micros",
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "pipeline_stages": {
+            "items": {
+              "enum": [
+                "ingest",
+                "asr",
+                "summary",
+                "car_m4a"
+              ],
+              "type": "string"
+            },
+            "title": "Pipeline Stages",
+            "type": "array"
+          },
+          "preset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preset Id"
+          },
+          "source_type": {
+            "default": "url_list",
+            "enum": [
+              "playlist",
+              "channel",
+              "url_list"
+            ],
+            "title": "Source Type",
+            "type": "string"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "urls": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Urls",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "BatchQueueCreateRequest",
+        "type": "object"
+      },
+      "BatchQueueItemResponse": {
+        "properties": {
+          "actual_cost_micros": {
+            "title": "Actual Cost Micros",
+            "type": "integer"
+          },
+          "attempt_count": {
+            "title": "Attempt Count",
+            "type": "integer"
+          },
+          "estimated_cost_micros": {
+            "title": "Estimated Cost Micros",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "next_retry_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Retry At"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "queue_id": {
+            "title": "Queue Id",
+            "type": "string"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "video_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Id"
+          }
+        },
+        "required": [
+          "id",
+          "queue_id",
+          "source_url",
+          "position",
+          "status",
+          "attempt_count",
+          "estimated_cost_micros",
+          "actual_cost_micros"
+        ],
+        "title": "BatchQueueItemResponse",
+        "type": "object"
+      },
+      "BatchQueueResponse": {
+        "properties": {
+          "concurrency": {
+            "title": "Concurrency",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BatchQueueItemResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "max_item_cost_micros": {
+            "title": "Max Item Cost Micros",
+            "type": "integer"
+          },
+          "max_total_cost_micros": {
+            "title": "Max Total Cost Micros",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pipeline_stages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Pipeline Stages",
+            "type": "array"
+          },
+          "preset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preset Id"
+          },
+          "source_type": {
+            "title": "Source Type",
+            "type": "string"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "spent_cost_micros": {
+            "title": "Spent Cost Micros",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "source_type",
+          "pipeline_stages",
+          "status",
+          "concurrency",
+          "max_item_cost_micros",
+          "max_total_cost_micros",
+          "spent_cost_micros",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "BatchQueueResponse",
+        "type": "object"
+      },
+      "CarExportConfig": {
+        "description": "Feature 5: Car / audio-only fast export (M4A + private podcast RSS).",
+        "properties": {
+          "audio_bitrate_kbps": {
+            "default": 128,
+            "enum": [
+              64,
+              96,
+              128,
+              192
+            ],
+            "title": "Audio Bitrate Kbps",
+            "type": "integer"
+          },
+          "auto_publish_to_rss": {
+            "default": true,
+            "title": "Auto Publish To Rss",
+            "type": "boolean"
+          },
+          "embed_chapters": {
+            "default": true,
+            "title": "Embed Chapters",
+            "type": "boolean"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "target_lufs": {
+            "default": -16.0,
+            "maximum": -12.0,
+            "minimum": -20.0,
+            "title": "Target Lufs",
+            "type": "number"
+          }
+        },
+        "title": "CarExportConfig",
+        "type": "object"
+      },
+      "ChannelPresetCreate": {
+        "properties": {
+          "asr_provider_chain_json": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Asr Provider Chain Json",
+            "type": "array"
+          },
+          "auto_car_export": {
+            "default": false,
+            "title": "Auto Car Export",
+            "type": "boolean"
+          },
+          "keyterm_pack_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keyterm Pack Id"
+          },
+          "match_rules_json": {
+            "additionalProperties": true,
+            "title": "Match Rules Json",
+            "type": "object"
+          },
+          "name": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "pacing_preset_json": {
+            "additionalProperties": true,
+            "title": "Pacing Preset Json",
+            "type": "object"
+          },
+          "priority": {
+            "default": 100,
+            "title": "Priority",
+            "type": "integer"
+          },
+          "prompt_template_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Template Id"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ChannelPresetCreate",
+        "type": "object"
+      },
+      "ChannelPresetPatch": {
+        "properties": {
+          "asr_provider_chain_json": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asr Provider Chain Json"
+          },
+          "auto_car_export": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Car Export"
+          },
+          "keyterm_pack_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keyterm Pack Id"
+          },
+          "match_rules_json": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Match Rules Json"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "pacing_preset_json": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pacing Preset Json"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "prompt_template_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Template Id"
+          }
+        },
+        "title": "ChannelPresetPatch",
+        "type": "object"
+      },
+      "ChannelPresetResponse": {
+        "properties": {
+          "asr_provider_chain_json": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Asr Provider Chain Json",
+            "type": "array"
+          },
+          "auto_car_export": {
+            "title": "Auto Car Export",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_builtin": {
+            "title": "Is Builtin",
+            "type": "boolean"
+          },
+          "keyterm_pack_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keyterm Pack Id"
+          },
+          "match_rules_json": {
+            "additionalProperties": true,
+            "title": "Match Rules Json",
+            "type": "object"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pacing_preset_json": {
+            "additionalProperties": true,
+            "title": "Pacing Preset Json",
+            "type": "object"
+          },
+          "priority": {
+            "title": "Priority",
+            "type": "integer"
+          },
+          "prompt_template_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Template Id"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "match_rules_json",
+          "asr_provider_chain_json",
+          "pacing_preset_json",
+          "auto_car_export",
+          "priority",
+          "is_builtin",
+          "updated_at"
+        ],
+        "title": "ChannelPresetResponse",
+        "type": "object"
+      },
+      "ComputeAndBudgetConfig": {
+        "description": "Feature 6: Per-job cost cap & auto compute router.",
+        "properties": {
+          "allow_supadata_fallback": {
+            "default": true,
+            "title": "Allow Supadata Fallback",
+            "type": "boolean"
+          },
+          "compute_policy": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "local_only",
+              "cloud_only"
+            ],
+            "title": "Compute Policy",
+            "type": "string"
+          },
+          "daily_cap_usd": {
+            "default": 3.0,
+            "maximum": 50.0,
+            "minimum": 0.0,
+            "title": "Daily Cap Usd",
+            "type": "number"
+          },
+          "max_auto_spend_usd": {
+            "default": 0.5,
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "Max Auto Spend Usd",
+            "type": "number"
+          },
+          "monthly_budget_usd": {
+            "default": 15.0,
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Monthly Budget Usd",
+            "type": "number"
+          },
+          "require_confirm_above_usd": {
+            "default": 0.5,
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Require Confirm Above Usd",
+            "type": "number"
+          }
+        },
+        "title": "ComputeAndBudgetConfig",
+        "type": "object"
+      },
+      "CostEstimate": {
+        "description": "Upper-bound pre-execution cost estimate in integer microdollars.",
+        "properties": {
+          "breakdown": {
+            "additionalProperties": true,
+            "title": "Breakdown",
+            "type": "object"
+          },
+          "category": {
+            "enum": [
+              "ingest",
+              "asr",
+              "llm",
+              "voice_audio",
+              "voice_lipsync",
+              "gpu"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "estimated_cost_micros": {
+            "minimum": 0.0,
+            "title": "Estimated Cost Micros",
+            "type": "integer"
+          },
+          "is_preview": {
+            "default": false,
+            "title": "Is Preview",
+            "type": "boolean"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "unit_type": {
+            "enum": [
+              "audio_sec",
+              "tokens",
+              "credits",
+              "gpu_sec"
+            ],
+            "title": "Unit Type",
+            "type": "string"
+          },
+          "units_estimated": {
+            "minimum": 0.0,
+            "title": "Units Estimated",
+            "type": "number"
+          }
+        },
+        "required": [
+          "category",
+          "provider",
+          "units_estimated",
+          "unit_type",
+          "estimated_cost_micros"
+        ],
+        "title": "CostEstimate",
+        "type": "object"
+      },
+      "CostLedgerEntryResponse": {
+        "properties": {
+          "actual_cost_micros": {
+            "title": "Actual Cost Micros",
+            "type": "integer"
+          },
+          "batch_queue_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch Queue Id"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "estimated_cost_micros": {
+            "title": "Estimated Cost Micros",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_preview": {
+            "title": "Is Preview",
+            "type": "boolean"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "unit_type": {
+            "title": "Unit Type",
+            "type": "string"
+          },
+          "units_consumed": {
+            "title": "Units Consumed",
+            "type": "number"
+          },
+          "video_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Id"
+          }
+        },
+        "required": [
+          "id",
+          "category",
+          "provider",
+          "units_consumed",
+          "unit_type",
+          "estimated_cost_micros",
+          "actual_cost_micros",
+          "is_preview",
+          "created_at"
+        ],
+        "title": "CostLedgerEntryResponse",
+        "type": "object"
+      },
+      "CostSummaryResponse": {
+        "properties": {
+          "by_category_micros": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Category Micros",
+            "type": "object"
+          },
+          "by_provider_micros": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Provider Micros",
+            "type": "object"
+          },
+          "daily_spent_micros": {
+            "title": "Daily Spent Micros",
+            "type": "integer"
+          },
+          "daily_spent_usd": {
+            "title": "Daily Spent Usd",
+            "type": "number"
+          },
+          "monthly_spent_micros": {
+            "title": "Monthly Spent Micros",
+            "type": "integer"
+          },
+          "monthly_spent_usd": {
+            "title": "Monthly Spent Usd",
+            "type": "number"
+          },
+          "total_spent_micros": {
+            "title": "Total Spent Micros",
+            "type": "integer"
+          },
+          "total_spent_usd": {
+            "title": "Total Spent Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "daily_spent_micros",
+          "daily_spent_usd",
+          "monthly_spent_micros",
+          "monthly_spent_usd",
+          "total_spent_micros",
+          "total_spent_usd",
+          "by_category_micros",
+          "by_provider_micros"
+        ],
+        "title": "CostSummaryResponse",
+        "type": "object"
+      },
+      "CreateAPITokenRequest": {
+        "properties": {
+          "expires_in_days": {
+            "anyOf": [
+              {
+                "maximum": 365.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": 90,
+            "title": "Expires In Days"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scopes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "CreateAPITokenRequest",
+        "type": "object"
+      },
+      "CreateSummaryRequest": {
+        "properties": {
+          "llm_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Llm Model"
+          },
+          "llm_provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Llm Provider"
+          },
+          "prompt_template_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Template Id"
+          },
+          "transcript_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transcript Id"
+          }
+        },
+        "title": "CreateSummaryRequest",
+        "type": "object"
+      },
+      "CreatedAPITokenResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "plaintext_token": {
+            "title": "Plaintext Token",
+            "type": "string"
+          },
+          "prefix": {
+            "title": "Prefix",
+            "type": "string"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scopes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "prefix",
+          "scopes",
+          "created_at",
+          "plaintext_token"
+        ],
+        "title": "CreatedAPITokenResponse",
+        "type": "object"
+      },
+      "DaemonPairTokenResponse": {
+        "properties": {
+          "command": {
+            "title": "Command",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "expires_at",
+          "command"
+        ],
+        "title": "DaemonPairTokenResponse",
+        "type": "object"
+      },
+      "DaemonStatusResponse": {
+        "properties": {
+          "capabilities": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Capabilities",
+            "type": "array"
+          },
+          "hostname": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hostname"
+          },
+          "last_heartbeat_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Heartbeat At"
+          },
+          "online": {
+            "title": "Online",
+            "type": "boolean"
+          },
+          "tailscale_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tailscale Url"
+          }
+        },
+        "required": [
+          "online"
+        ],
+        "title": "DaemonStatusResponse",
+        "type": "object"
+      },
+      "DeviceModulePrefResponse": {
+        "properties": {
+          "compact_density": {
+            "title": "Compact Density",
+            "type": "boolean"
+          },
+          "default_tab": {
+            "title": "Default Tab",
+            "type": "string"
+          },
+          "device_profile": {
+            "enum": [
+              "extension_desktop",
+              "web_desktop",
+              "pwa_mobile"
+            ],
+            "title": "Device Profile",
+            "type": "string"
+          },
+          "enabled_modules": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "title": "Enabled Modules",
+            "type": "object"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "device_profile",
+          "enabled_modules",
+          "default_tab",
+          "compact_density",
+          "updated_at"
+        ],
+        "title": "DeviceModulePrefResponse",
+        "type": "object"
+      },
+      "DeviceModulePrefUpdate": {
+        "properties": {
+          "compact_density": {
+            "default": false,
+            "title": "Compact Density",
+            "type": "boolean"
+          },
+          "default_tab": {
+            "default": "read",
+            "title": "Default Tab",
+            "type": "string"
+          },
+          "enabled_modules": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "title": "Enabled Modules",
+            "type": "object"
+          }
+        },
+        "required": [
+          "enabled_modules"
+        ],
+        "title": "DeviceModulePrefUpdate",
+        "type": "object"
+      },
+      "EDLSegment": {
+        "description": "Single contiguous Edit Decision List segment mapping original -> paced timeline.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "speech",
+              "breath",
+              "silence"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "orig_end_ms": {
+            "minimum": 0.0,
+            "title": "Orig End Ms",
+            "type": "integer"
+          },
+          "orig_start_ms": {
+            "minimum": 0.0,
+            "title": "Orig Start Ms",
+            "type": "integer"
+          },
+          "paced_end_ms": {
+            "minimum": 0.0,
+            "title": "Paced End Ms",
+            "type": "integer"
+          },
+          "paced_start_ms": {
+            "minimum": 0.0,
+            "title": "Paced Start Ms",
+            "type": "integer"
+          },
+          "speed": {
+            "exclusiveMinimum": 0.0,
+            "title": "Speed",
+            "type": "number"
+          }
+        },
+        "required": [
+          "orig_start_ms",
+          "orig_end_ms",
+          "paced_start_ms",
+          "paced_end_ms",
+          "kind",
+          "speed"
+        ],
+        "title": "EDLSegment",
+        "type": "object"
+      },
+      "EffectiveVideoConfig": {
+        "description": "Resolved contract merged across Layer 3 -> Layer 1 -> Layer 2.",
+        "properties": {
+          "asr_mode": {
+            "default": "codemix",
+            "enum": [
+              "codemix",
+              "transcribe",
+              "translate",
+              "translit",
+              "verbatim"
+            ],
+            "title": "Asr Mode",
+            "type": "string"
+          },
+          "asr_provider_chain": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Asr Provider Chain",
+            "type": "array"
+          },
+          "car_export": {
+            "$ref": "#/components/schemas/CarExportConfig"
+          },
+          "channel_preset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel Preset Id"
+          },
+          "chapter_range_end_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chapter Range End Ms"
+          },
+          "chapter_range_start_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chapter Range Start Ms"
+          },
+          "compute_budget": {
+            "$ref": "#/components/schemas/ComputeAndBudgetConfig"
+          },
+          "default_script_view": {
+            "default": "codemix",
+            "enum": [
+              "codemix",
+              "native",
+              "translit",
+              "english"
+            ],
+            "title": "Default Script View",
+            "type": "string"
+          },
+          "enable_kikiwake_router": {
+            "default": true,
+            "title": "Enable Kikiwake Router",
+            "type": "boolean"
+          },
+          "extra_keyterms": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Extra Keyterms",
+            "type": "array"
+          },
+          "keyterm_pack_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keyterm Pack Id"
+          },
+          "llm_provider_chain": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Llm Provider Chain",
+            "type": "array"
+          },
+          "pacing": {
+            "$ref": "#/components/schemas/PacingConfig"
+          },
+          "prompt_template_id": {
+            "default": "tpl_discourse_study",
+            "title": "Prompt Template Id",
+            "type": "string"
+          }
+        },
+        "title": "EffectiveVideoConfig",
+        "type": "object"
+      },
+      "GlobalSettingsPatchRequest": {
+        "properties": {
+          "settings": {
+            "additionalProperties": true,
+            "title": "Settings",
+            "type": "object"
+          }
+        },
+        "required": [
+          "settings"
+        ],
+        "title": "GlobalSettingsPatchRequest",
+        "type": "object"
+      },
+      "GlobalSettingsResponse": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "settings": {
+            "additionalProperties": true,
+            "title": "Settings",
+            "type": "object"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "settings",
+          "updated_at"
+        ],
+        "title": "GlobalSettingsResponse",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HealthResponse": {
+        "properties": {
+          "database": {
+            "enum": [
+              "ok",
+              "error"
+            ],
+            "title": "Database",
+            "type": "string"
+          },
+          "dev_mode": {
+            "title": "Dev Mode",
+            "type": "boolean"
+          },
+          "online_daemons": {
+            "title": "Online Daemons",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "degraded"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/ToolProbeStatus"
+            },
+            "title": "Tools",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "version",
+          "dev_mode",
+          "database",
+          "online_daemons",
+          "tools"
+        ],
+        "title": "HealthResponse",
+        "type": "object"
+      },
+      "KeytermPackCreate": {
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "language_tags_json": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Language Tags Json",
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "terms_json": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Terms Json",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "KeytermPackCreate",
+        "type": "object"
+      },
+      "KeytermPackPatch": {
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "language_tags_json": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language Tags Json"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "terms_json": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Terms Json"
+          }
+        },
+        "title": "KeytermPackPatch",
+        "type": "object"
+      },
+      "KeytermPackResponse": {
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "language_tags_json": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Language Tags Json",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "terms_json": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Terms Json",
+            "type": "array"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "language_tags_json",
+          "terms_json",
+          "updated_at"
+        ],
+        "title": "KeytermPackResponse",
+        "type": "object"
+      },
+      "LLMProbeResponse": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms"
+          },
+          "models": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "connected",
+              "cors_blocked",
+              "offline",
+              "missing_key"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "status",
+          "detail"
+        ],
+        "title": "LLMProbeResponse",
+        "type": "object"
+      },
+      "LoginRequest": {
+        "properties": {
+          "device_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "web",
+            "title": "Device Label"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "password": {
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "LoginRequest",
+        "type": "object"
+      },
+      "LoginResponse": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserResponse"
+          }
+        },
+        "required": [
+          "user",
+          "expires_at"
+        ],
+        "title": "LoginResponse",
+        "type": "object"
+      },
+      "PacingConfig": {
+        "description": "Feature 4: Fine-grained pacing sliders & presets.",
+        "properties": {
+          "adaptive_curve_enabled": {
+            "default": true,
+            "title": "Adaptive Curve Enabled",
+            "type": "boolean"
+          },
+          "adaptive_max_speed": {
+            "default": 1.65,
+            "maximum": 2.2,
+            "minimum": 1.2,
+            "title": "Adaptive Max Speed",
+            "type": "number"
+          },
+          "adaptive_min_speed": {
+            "default": 0.95,
+            "maximum": 1.2,
+            "minimum": 0.8,
+            "title": "Adaptive Min Speed",
+            "type": "number"
+          },
+          "base_speed": {
+            "default": 1.2,
+            "maximum": 2.0,
+            "minimum": 0.75,
+            "title": "Base Speed",
+            "type": "number"
+          },
+          "breath_pad_ms": {
+            "default": 80,
+            "maximum": 200.0,
+            "minimum": 30.0,
+            "title": "Breath Pad Ms",
+            "type": "integer"
+          },
+          "filler_trim_enabled": {
+            "default": false,
+            "title": "Filler Trim Enabled",
+            "type": "boolean"
+          },
+          "pause_floor_ms": {
+            "default": 220,
+            "maximum": 500.0,
+            "minimum": 150.0,
+            "title": "Pause Floor Ms",
+            "type": "integer"
+          },
+          "silence_speed": {
+            "default": 2.6,
+            "maximum": 4.0,
+            "minimum": 1.25,
+            "title": "Silence Speed",
+            "type": "number"
+          },
+          "stretch_engine": {
+            "default": "sonic",
+            "enum": [
+              "sonic",
+              "signalsmith"
+            ],
+            "title": "Stretch Engine",
+            "type": "string"
+          },
+          "target_syllables_per_sec": {
+            "default": 5.2,
+            "maximum": 7.0,
+            "minimum": 3.5,
+            "title": "Target Syllables Per Sec",
+            "type": "number"
+          },
+          "vad_threshold": {
+            "default": 0.5,
+            "maximum": 0.85,
+            "minimum": 0.2,
+            "title": "Vad Threshold",
+            "type": "number"
+          }
+        },
+        "title": "PacingConfig",
+        "type": "object"
+      },
+      "PacingEstimate": {
+        "description": "Complete pacing plan and time-savings estimate.",
+        "properties": {
+          "adaptive_curve": {
+            "items": {
+              "$ref": "#/components/schemas/AdaptiveSpeedPoint"
+            },
+            "title": "Adaptive Curve",
+            "type": "array"
+          },
+          "compressed_silence_ms": {
+            "minimum": 0.0,
+            "title": "Compressed Silence Ms",
+            "type": "integer"
+          },
+          "effective_speed": {
+            "exclusiveMinimum": 0.0,
+            "title": "Effective Speed",
+            "type": "number"
+          },
+          "orig_duration_ms": {
+            "minimum": 0.0,
+            "title": "Orig Duration Ms",
+            "type": "integer"
+          },
+          "paced_duration_ms": {
+            "minimum": 0.0,
+            "title": "Paced Duration Ms",
+            "type": "integer"
+          },
+          "preserved_breath_ms": {
+            "minimum": 0.0,
+            "title": "Preserved Breath Ms",
+            "type": "integer"
+          },
+          "savings_pct": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Savings Pct",
+            "type": "number"
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/EDLSegment"
+            },
+            "title": "Segments",
+            "type": "array"
+          },
+          "speech_ms": {
+            "minimum": 0.0,
+            "title": "Speech Ms",
+            "type": "integer"
+          },
+          "time_map": {
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Time Map",
+            "type": "array"
+          },
+          "time_saved_ms": {
+            "minimum": 0.0,
+            "title": "Time Saved Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "orig_duration_ms",
+          "paced_duration_ms",
+          "time_saved_ms",
+          "savings_pct",
+          "speech_ms",
+          "preserved_breath_ms",
+          "compressed_silence_ms",
+          "effective_speed"
+        ],
+        "title": "PacingEstimate",
+        "type": "object"
+      },
+      "PacingEstimateRequest": {
+        "properties": {
+          "pacing_overrides": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pacing Overrides"
+          }
+        },
+        "title": "PacingEstimateRequest",
+        "type": "object"
+      },
+      "PacingEstimateResponse": {
+        "properties": {
+          "estimate": {
+            "$ref": "#/components/schemas/PacingEstimate"
+          },
+          "video_id": {
+            "title": "Video Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "video_id",
+          "estimate"
+        ],
+        "title": "PacingEstimateResponse",
+        "type": "object"
+      },
+      "PromptTemplateCreate": {
+        "properties": {
+          "is_default": {
+            "default": false,
+            "title": "Is Default",
+            "type": "boolean"
+          },
+          "kind": {
+            "default": "summary",
+            "enum": [
+              "summary",
+              "chapters",
+              "qa",
+              "cleanup"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "output_schema_json": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Schema Json"
+          },
+          "preferred_llm_json": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred Llm Json"
+          },
+          "system_prompt": {
+            "title": "System Prompt",
+            "type": "string"
+          },
+          "user_prompt_template": {
+            "title": "User Prompt Template",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "system_prompt",
+          "user_prompt_template"
+        ],
+        "title": "PromptTemplateCreate",
+        "type": "object"
+      },
+      "PromptTemplatePatch": {
+        "properties": {
+          "is_default": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Default"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "summary",
+                  "chapters",
+                  "qa",
+                  "cleanup"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "output_schema_json": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Schema Json"
+          },
+          "preferred_llm_json": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred Llm Json"
+          },
+          "system_prompt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "System Prompt"
+          },
+          "user_prompt_template": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Prompt Template"
+          }
+        },
+        "title": "PromptTemplatePatch",
+        "type": "object"
+      },
+      "PromptTemplateResponse": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_default": {
+            "title": "Is Default",
+            "type": "boolean"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "output_schema_json": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Schema Json"
+          },
+          "preferred_llm_json": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred Llm Json"
+          },
+          "system_prompt": {
+            "title": "System Prompt",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "user_prompt_template": {
+            "title": "User Prompt Template",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "system_prompt",
+          "user_prompt_template",
+          "is_default",
+          "updated_at"
+        ],
+        "title": "PromptTemplateResponse",
+        "type": "object"
+      },
+      "QARequest": {
+        "properties": {
+          "llm_provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Llm Provider"
+          },
+          "question": {
+            "maxLength": 2000,
+            "minLength": 2,
+            "title": "Question",
+            "type": "string"
+          },
+          "transcript_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transcript Id"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "QARequest",
+        "type": "object"
+      },
+      "QAResponse": {
+        "properties": {
+          "answer_md": {
+            "title": "Answer Md",
+            "type": "string"
+          },
+          "citations": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "cost_usd_micros": {
+            "default": 0,
+            "title": "Cost Usd Micros",
+            "type": "integer"
+          },
+          "llm_model": {
+            "title": "Llm Model",
+            "type": "string"
+          },
+          "llm_provider": {
+            "title": "Llm Provider",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "transcript_id": {
+            "title": "Transcript Id",
+            "type": "string"
+          },
+          "video_id": {
+            "title": "Video Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "video_id",
+          "transcript_id",
+          "question",
+          "answer_md",
+          "llm_provider",
+          "llm_model"
+        ],
+        "title": "QAResponse",
+        "type": "object"
+      },
+      "RenderJobCreateRequest": {
+        "properties": {
+          "chapter_range_end_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chapter Range End Ms"
+          },
+          "chapter_range_start_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chapter Range Start Ms"
+          },
+          "compute_target": {
+            "default": "local_daemon",
+            "enum": [
+              "local_daemon",
+              "hetzner_cpu"
+            ],
+            "title": "Compute Target",
+            "type": "string"
+          },
+          "in_rss_feed": {
+            "default": false,
+            "title": "In Rss Feed",
+            "type": "boolean"
+          },
+          "job_type": {
+            "default": "car_m4a",
+            "enum": [
+              "pace_mp4",
+              "car_m4a",
+              "rss_publish"
+            ],
+            "title": "Job Type",
+            "type": "string"
+          },
+          "pacing_overrides": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pacing Overrides"
+          }
+        },
+        "title": "RenderJobCreateRequest",
+        "type": "object"
+      },
+      "RenderJobResponse": {
+        "properties": {
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "compute_target": {
+            "title": "Compute Target",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "in_rss_feed": {
+            "title": "In Rss Feed",
+            "type": "boolean"
+          },
+          "job_type": {
+            "title": "Job Type",
+            "type": "string"
+          },
+          "output_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Bytes"
+          },
+          "output_duration_sec": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Duration Sec"
+          },
+          "output_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Path"
+          },
+          "params_json": {
+            "additionalProperties": true,
+            "title": "Params Json",
+            "type": "object"
+          },
+          "progress_pct": {
+            "title": "Progress Pct",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "time_map_json": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "type": "integer"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Map Json"
+          },
+          "transcript_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transcript Id"
+          },
+          "video_id": {
+            "title": "Video Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "video_id",
+          "job_type",
+          "compute_target",
+          "params_json",
+          "status",
+          "progress_pct",
+          "in_rss_feed",
+          "created_at"
+        ],
+        "title": "RenderJobResponse",
+        "type": "object"
+      },
+      "RotateRSSTokenResponse": {
+        "properties": {
+          "feed_url": {
+            "title": "Feed Url",
+            "type": "string"
+          },
+          "rss_token": {
+            "title": "Rss Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rss_token",
+          "feed_url"
+        ],
+        "title": "RotateRSSTokenResponse",
+        "type": "object"
+      },
+      "SearchHitResponse": {
+        "properties": {
+          "end_ms": {
+            "title": "End Ms",
+            "type": "integer"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "number"
+          },
+          "segment_id": {
+            "title": "Segment Id",
+            "type": "string"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "speaker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speaker"
+          },
+          "start_ms": {
+            "title": "Start Ms",
+            "type": "integer"
+          },
+          "text_codemix": {
+            "title": "Text Codemix",
+            "type": "string"
+          },
+          "text_english": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text English"
+          },
+          "text_native": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text Native"
+          },
+          "text_translit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text Translit"
+          },
+          "transcript_id": {
+            "title": "Transcript Id",
+            "type": "string"
+          },
+          "video_id": {
+            "title": "Video Id",
+            "type": "string"
+          },
+          "video_title": {
+            "title": "Video Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "segment_id",
+          "transcript_id",
+          "video_id",
+          "video_title",
+          "seq",
+          "start_ms",
+          "end_ms",
+          "text_codemix",
+          "rank"
+        ],
+        "title": "SearchHitResponse",
+        "type": "object"
+      },
+      "SearchResponse": {
+        "properties": {
+          "hits": {
+            "items": {
+              "$ref": "#/components/schemas/SearchHitResponse"
+            },
+            "title": "Hits",
+            "type": "array"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query",
+          "hits"
+        ],
+        "title": "SearchResponse",
+        "type": "object"
+      },
+      "SummaryResponse": {
+        "properties": {
+          "content_md": {
+            "title": "Content Md",
+            "type": "string"
+          },
+          "cost_usd_micros": {
+            "title": "Cost Usd Micros",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "input_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Tokens"
+          },
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms"
+          },
+          "llm_model": {
+            "title": "Llm Model",
+            "type": "string"
+          },
+          "llm_provider": {
+            "title": "Llm Provider",
+            "type": "string"
+          },
+          "output_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Tokens"
+          },
+          "prompt_template_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Template Id"
+          },
+          "structured_json": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Structured Json"
+          },
+          "transcript_id": {
+            "title": "Transcript Id",
+            "type": "string"
+          },
+          "video_id": {
+            "title": "Video Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "video_id",
+          "transcript_id",
+          "llm_provider",
+          "llm_model",
+          "content_md",
+          "cost_usd_micros",
+          "created_at"
+        ],
+        "title": "SummaryResponse",
+        "type": "object"
+      },
+      "ToolProbeStatus": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "available"
+        ],
+        "title": "ToolProbeStatus",
+        "type": "object"
+      },
+      "TranscriptResponse": {
+        "properties": {
+          "cost_usd_micros": {
+            "title": "Cost Usd Micros",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "diarized": {
+            "title": "Diarized",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "keyterm_pack_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keyterm Pack Id"
+          },
+          "language_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language Code"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/TranscriptSegmentContract"
+            },
+            "title": "Segments",
+            "type": "array"
+          },
+          "timestamp_granularity": {
+            "enum": [
+              "word",
+              "chunk",
+              "interpolated"
+            ],
+            "title": "Timestamp Granularity",
+            "type": "string"
+          },
+          "video_id": {
+            "title": "Video Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "video_id",
+          "provider",
+          "mode",
+          "timestamp_granularity",
+          "diarized",
+          "is_active",
+          "cost_usd_micros",
+          "segments",
+          "created_at"
+        ],
+        "title": "TranscriptResponse",
+        "type": "object"
+      },
+      "TranscriptSegmentContract": {
+        "description": "Port-level transcript utterance with optional multi-script text and word timings.",
+        "properties": {
+          "avg_confidence": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Confidence"
+          },
+          "end_ms": {
+            "minimum": 0.0,
+            "title": "End Ms",
+            "type": "integer"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "seq": {
+            "minimum": 0.0,
+            "title": "Seq",
+            "type": "integer"
+          },
+          "speaker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speaker"
+          },
+          "start_ms": {
+            "minimum": 0.0,
+            "title": "Start Ms",
+            "type": "integer"
+          },
+          "text_codemix": {
+            "title": "Text Codemix",
+            "type": "string"
+          },
+          "text_english": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text English"
+          },
+          "text_native": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text Native"
+          },
+          "text_translit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text Translit"
+          },
+          "words": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/WordTiming"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Words"
+          }
+        },
+        "required": [
+          "seq",
+          "start_ms",
+          "end_ms",
+          "text_codemix"
+        ],
+        "title": "TranscriptSegmentContract",
+        "type": "object"
+      },
+      "TranscriptTransformRequest": {
+        "properties": {
+          "end_ms": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Ms"
+          },
+          "start_ms": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Ms"
+          },
+          "target_script": {
+            "enum": [
+              "native",
+              "translit",
+              "english"
+            ],
+            "title": "Target Script",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target_script"
+        ],
+        "title": "TranscriptTransformRequest",
+        "type": "object"
+      },
+      "UnifiedJobStatusResponse": {
+        "properties": {
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "details": {
+            "additionalProperties": true,
+            "title": "Details",
+            "type": "object"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "render",
+              "voice"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "output_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Path"
+          },
+          "progress_pct": {
+            "title": "Progress Pct",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "video_id": {
+            "title": "Video Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "video_id",
+          "status",
+          "progress_pct",
+          "created_at"
+        ],
+        "title": "UnifiedJobStatusResponse",
+        "type": "object"
+      },
+      "UserResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "has_rss_token": {
+            "title": "Has Rss Token",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_admin": {
+            "title": "Is Admin",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "display_name",
+          "is_admin",
+          "has_rss_token",
+          "created_at"
+        ],
+        "title": "UserResponse",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
+      "VideoDetailResponse": {
+        "properties": {
+          "active_transcript_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Transcript Id"
+          },
+          "channel_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel Id"
+          },
+          "channel_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel Name"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "detected_langs": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detected Langs"
+          },
+          "duration_sec": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Sec"
+          },
+          "effective_config": {
+            "$ref": "#/components/schemas/EffectiveVideoConfig"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "matched_preset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched Preset Id"
+          },
+          "overrides": {
+            "additionalProperties": true,
+            "title": "Overrides",
+            "type": "object"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "source_platform": {
+            "title": "Source Platform",
+            "type": "string"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "summary_count": {
+            "default": 0,
+            "title": "Summary Count",
+            "type": "integer"
+          },
+          "thumbnail_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumbnail Url"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "source_platform",
+          "source_id",
+          "source_url",
+          "title",
+          "status",
+          "created_at",
+          "updated_at",
+          "overrides",
+          "effective_config"
+        ],
+        "title": "VideoDetailResponse",
+        "type": "object"
+      },
+      "VideoIngestRequest": {
+        "properties": {
+          "captions_format": {
+            "default": "json3",
+            "enum": [
+              "json3",
+              "vtt"
+            ],
+            "title": "Captions Format",
+            "type": "string"
+          },
+          "captions_raw": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Captions Raw"
+          },
+          "channel_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel Id"
+          },
+          "channel_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel Name"
+          },
+          "duration_sec": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Sec"
+          },
+          "language_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language Code"
+          },
+          "segments": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Segments"
+          },
+          "thumbnail_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumbnail Url"
+          },
+          "timestamp_granularity": {
+            "default": "chunk",
+            "enum": [
+              "word",
+              "chunk",
+              "interpolated"
+            ],
+            "title": "Timestamp Granularity",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "VideoIngestRequest",
+        "type": "object"
+      },
+      "VideoIngestResponse": {
+        "properties": {
+          "canonical_url": {
+            "title": "Canonical Url",
+            "type": "string"
+          },
+          "deduplicated": {
+            "title": "Deduplicated",
+            "type": "boolean"
+          },
+          "matched_preset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched Preset Id"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "source_platform": {
+            "title": "Source Platform",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "transcript_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transcript Id"
+          },
+          "video_id": {
+            "title": "Video Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "video_id",
+          "source_platform",
+          "source_id",
+          "canonical_url",
+          "status",
+          "deduplicated"
+        ],
+        "title": "VideoIngestResponse",
+        "type": "object"
+      },
+      "VideoOverridesPatchRequest": {
+        "properties": {
+          "overrides": {
+            "additionalProperties": true,
+            "title": "Overrides",
+            "type": "object"
+          },
+          "quick_preset": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quick Preset"
+          }
+        },
+        "required": [
+          "overrides"
+        ],
+        "title": "VideoOverridesPatchRequest",
+        "type": "object"
+      },
+      "VideoSummaryItem": {
+        "properties": {
+          "channel_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel Id"
+          },
+          "channel_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel Name"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "detected_langs": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detected Langs"
+          },
+          "duration_sec": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Sec"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "matched_preset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched Preset Id"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "source_platform": {
+            "title": "Source Platform",
+            "type": "string"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "thumbnail_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumbnail Url"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "source_platform",
+          "source_id",
+          "source_url",
+          "title",
+          "status",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "VideoSummaryItem",
+        "type": "object"
+      },
+      "VoiceConfirmRequest": {
+        "description": "Explicit user confirmation payload unlocking full-length Voice/GPU execution.",
+        "properties": {
+          "approved_max_cost_micros": {
+            "minimum": 0.0,
+            "title": "Approved Max Cost Micros",
+            "type": "integer"
+          },
+          "confirmation_token": {
+            "minLength": 16,
+            "title": "Confirmation Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "confirmation_token",
+          "approved_max_cost_micros"
+        ],
+        "title": "VoiceConfirmRequest",
+        "type": "object"
+      },
+      "VoiceEstimateRequest": {
+        "description": "Dry-run cost estimator request.",
+        "properties": {
+          "audio_provider": {
+            "default": "elevenlabs_vc_v2",
+            "enum": [
+              "elevenlabs_vc_v2",
+              "krisp_ac",
+              "sarvam_dub",
+              "fish_s2_pro"
+            ],
+            "title": "Audio Provider",
+            "type": "string"
+          },
+          "duration_sec": {
+            "exclusiveMinimum": 0.0,
+            "title": "Duration Sec",
+            "type": "number"
+          },
+          "heygen_precision": {
+            "default": false,
+            "title": "Heygen Precision",
+            "type": "boolean"
+          },
+          "lipsync_provider": {
+            "anyOf": [
+              {
+                "enum": [
+                  "musetalk_1_5",
+                  "heygen"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lipsync Provider"
+          },
+          "talking_head_ratio": {
+            "default": 0.6,
+            "maximum": 1.0,
+            "minimum": 0.05,
+            "title": "Talking Head Ratio",
+            "type": "number"
+          }
+        },
+        "required": [
+          "duration_sec"
+        ],
+        "title": "VoiceEstimateRequest",
+        "type": "object"
+      },
+      "VoiceEstimateResponse": {
+        "properties": {
+          "full_run": {
+            "$ref": "#/components/schemas/CostEstimate"
+          },
+          "preview_30s": {
+            "$ref": "#/components/schemas/CostEstimate"
+          }
+        },
+        "required": [
+          "preview_30s",
+          "full_run"
+        ],
+        "title": "VoiceEstimateResponse",
+        "type": "object"
+      },
+      "VoiceJobRecord": {
+        "description": "Transport DTO for voice jobs across the kural_voice port boundary.",
+        "properties": {
+          "actual_cost_micros": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Actual Cost Micros",
+            "type": "integer"
+          },
+          "audio_provider": {
+            "title": "Audio Provider",
+            "type": "string"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "confirmation_expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmation Expires At"
+          },
+          "confirmation_token_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmation Token Hash"
+          },
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "estimated_cost_micros": {
+            "minimum": 0.0,
+            "title": "Estimated Cost Micros",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "lipsync_provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lipsync Provider"
+          },
+          "output_asset_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Asset Path"
+          },
+          "params_json": {
+            "additionalProperties": true,
+            "title": "Params Json",
+            "type": "object"
+          },
+          "preview_asset_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Asset Path"
+          },
+          "preview_duration_sec": {
+            "default": 30,
+            "maximum": 60.0,
+            "minimum": 5.0,
+            "title": "Preview Duration Sec",
+            "type": "integer"
+          },
+          "preview_start_ms": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Preview Start Ms",
+            "type": "integer"
+          },
+          "range_end_ms": {
+            "exclusiveMinimum": 0.0,
+            "title": "Range End Ms",
+            "type": "integer"
+          },
+          "range_start_ms": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Range Start Ms",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "preview_running",
+              "awaiting_confirmation",
+              "confirmed_queued",
+              "running",
+              "completed",
+              "failed",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "transcript_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transcript Id"
+          },
+          "video_id": {
+            "title": "Video Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "video_id",
+          "audio_provider",
+          "range_end_ms",
+          "status",
+          "estimated_cost_micros",
+          "created_at"
+        ],
+        "title": "VoiceJobRecord",
+        "type": "object"
+      },
+      "VoicePreviewRequest": {
+        "description": "Request to synthesize a mandatory 30 s preview before any full-length paid run.",
+        "properties": {
+          "audio_provider": {
+            "default": "elevenlabs_vc_v2",
+            "enum": [
+              "elevenlabs_vc_v2",
+              "krisp_ac",
+              "sarvam_dub",
+              "fish_s2_pro"
+            ],
+            "title": "Audio Provider",
+            "type": "string"
+          },
+          "heygen_precision": {
+            "default": false,
+            "title": "Heygen Precision",
+            "type": "boolean"
+          },
+          "lipsync_provider": {
+            "anyOf": [
+              {
+                "enum": [
+                  "musetalk_1_5",
+                  "heygen"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lipsync Provider"
+          },
+          "params": {
+            "additionalProperties": true,
+            "title": "Params",
+            "type": "object"
+          },
+          "preview_duration_sec": {
+            "default": 30,
+            "maximum": 60.0,
+            "minimum": 5.0,
+            "title": "Preview Duration Sec",
+            "type": "integer"
+          },
+          "preview_start_ms": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Preview Start Ms",
+            "type": "integer"
+          },
+          "range_end_ms": {
+            "exclusiveMinimum": 0.0,
+            "title": "Range End Ms",
+            "type": "integer"
+          },
+          "range_start_ms": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Range Start Ms",
+            "type": "integer"
+          },
+          "talking_head_ratio": {
+            "default": 0.6,
+            "maximum": 1.0,
+            "minimum": 0.05,
+            "title": "Talking Head Ratio",
+            "type": "number"
+          },
+          "transcript_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transcript Id"
+          },
+          "video_id": {
+            "title": "Video Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "video_id",
+          "range_end_ms"
+        ],
+        "title": "VoicePreviewRequest",
+        "type": "object"
+      },
+      "VoicePreviewResponse": {
+        "description": "Returned after 30 s preview completes; includes 15-min one-time confirmation token.",
+        "properties": {
+          "confirmation_expires_at": {
+            "format": "date-time",
+            "title": "Confirmation Expires At",
+            "type": "string"
+          },
+          "confirmation_token": {
+            "title": "Confirmation Token",
+            "type": "string"
+          },
+          "estimated_full_cost_micros": {
+            "title": "Estimated Full Cost Micros",
+            "type": "integer"
+          },
+          "estimated_full_cost_usd": {
+            "title": "Estimated Full Cost Usd",
+            "type": "number"
+          },
+          "job": {
+            "$ref": "#/components/schemas/VoiceJobRecord"
+          },
+          "preview_cost_micros": {
+            "title": "Preview Cost Micros",
+            "type": "integer"
+          },
+          "preview_cost_usd": {
+            "title": "Preview Cost Usd",
+            "type": "number"
+          },
+          "preview_url": {
+            "title": "Preview Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job",
+          "preview_url",
+          "preview_cost_micros",
+          "preview_cost_usd",
+          "estimated_full_cost_micros",
+          "estimated_full_cost_usd",
+          "confirmation_token",
+          "confirmation_expires_at"
+        ],
+        "title": "VoicePreviewResponse",
+        "type": "object"
+      },
+      "WordTiming": {
+        "description": "Word-level timestamp span inside a transcript segment.",
+        "properties": {
+          "c": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Confidence 0..1",
+            "title": "C"
+          },
+          "e": {
+            "description": "End time in milliseconds",
+            "minimum": 0.0,
+            "title": "E",
+            "type": "integer"
+          },
+          "s": {
+            "description": "Start time in milliseconds",
+            "minimum": 0.0,
+            "title": "S",
+            "type": "integer"
+          },
+          "w": {
+            "title": "W",
+            "type": "string"
+          }
+        },
+        "required": [
+          "w",
+          "s",
+          "e"
+        ],
+        "title": "WordTiming",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Indic code-mixed ASR, ToS-safe LLM insights, breath-safe natural pacing, and decoupled preview-gated Voice Studio.",
+    "title": "Kural Video Studio API",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/auth/login": {
+      "post": {
+        "operationId": "login_api_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Login",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "operationId": "logout_api_auth_logout_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Logout",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "operationId": "get_me_api_auth_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Me",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/rss-token/rotate": {
+      "post": {
+        "operationId": "rotate_rss_token_api_auth_rss_token_rotate_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotateRSSTokenResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Rotate Rss Token",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/tokens": {
+      "get": {
+        "operationId": "list_api_tokens_api_auth_tokens_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/APITokenResponse"
+                  },
+                  "title": "Response List Api Tokens Api Auth Tokens Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Api Tokens",
+        "tags": [
+          "auth"
+        ]
+      },
+      "post": {
+        "operationId": "create_api_token_api_auth_tokens_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAPITokenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedAPITokenResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Api Token",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/tokens/{token_id}": {
+      "delete": {
+        "operationId": "revoke_api_token_api_auth_tokens__token_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token_id",
+            "required": true,
+            "schema": {
+              "title": "Token Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke Api Token",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/cost/ledger": {
+      "get": {
+        "operationId": "list_cost_ledger_api_cost_ledger_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CostLedgerEntryResponse"
+                  },
+                  "title": "Response List Cost Ledger Api Cost Ledger Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Cost Ledger",
+        "tags": [
+          "cost"
+        ]
+      }
+    },
+    "/api/cost/summary": {
+      "get": {
+        "operationId": "get_cost_summary_api_cost_summary_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CostSummaryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Cost Summary",
+        "tags": [
+          "cost"
+        ]
+      }
+    },
+    "/api/daemon/pair-token": {
+      "post": {
+        "operationId": "create_daemon_pair_token_api_daemon_pair_token_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DaemonPairTokenResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Create Daemon Pair Token",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/api/daemon/status": {
+      "get": {
+        "operationId": "get_daemon_status_api_daemon_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DaemonStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Daemon Status",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/api/devices/modules": {
+      "get": {
+        "operationId": "list_device_modules_api_devices_modules_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DeviceModulePrefResponse"
+                  },
+                  "title": "Response List Device Modules Api Devices Modules Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Device Modules",
+        "tags": [
+          "config"
+        ]
+      }
+    },
+    "/api/devices/{profile}/modules": {
+      "get": {
+        "operationId": "get_device_modules_api_devices__profile__modules_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile",
+            "required": true,
+            "schema": {
+              "title": "Profile",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceModulePrefResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Device Modules",
+        "tags": [
+          "config"
+        ]
+      },
+      "put": {
+        "operationId": "update_device_modules_api_devices__profile__modules_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile",
+            "required": true,
+            "schema": {
+              "title": "Profile",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceModulePrefUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceModulePrefResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Device Modules",
+        "tags": [
+          "config"
+        ]
+      }
+    },
+    "/api/events/jobs/{job_id}": {
+      "get": {
+        "operationId": "stream_job_events_api_events_jobs__job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Emit current status + keepalive and close.",
+            "in": "query",
+            "name": "once",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Emit current status + keepalive and close.",
+              "title": "Once",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stream Job Events",
+        "tags": [
+          "pacing"
+        ]
+      }
+    },
+    "/api/health": {
+      "get": {
+        "operationId": "health_check_api_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health Check",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/api/health/llm/{target}": {
+      "get": {
+        "operationId": "probe_local_llm_api_health_llm__target__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "target",
+            "required": true,
+            "schema": {
+              "enum": [
+                "ollama",
+                "lmstudio",
+                "apple_fm",
+                "claude_cli"
+              ],
+              "title": "Target",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LLMProbeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Probe Local Llm",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/api/jobs/{job_id}": {
+      "get": {
+        "operationId": "get_job_status_api_jobs__job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnifiedJobStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Job Status",
+        "tags": [
+          "pacing"
+        ]
+      }
+    },
+    "/api/keyterm-packs": {
+      "get": {
+        "operationId": "list_keyterm_packs_api_keyterm_packs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/KeytermPackResponse"
+                  },
+                  "title": "Response List Keyterm Packs Api Keyterm Packs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Keyterm Packs",
+        "tags": [
+          "config"
+        ]
+      },
+      "post": {
+        "operationId": "create_keyterm_pack_api_keyterm_packs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeytermPackCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeytermPackResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Keyterm Pack",
+        "tags": [
+          "config"
+        ]
+      }
+    },
+    "/api/keyterm-packs/{pack_id}": {
+      "delete": {
+        "operationId": "delete_keyterm_pack_api_keyterm_packs__pack_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pack_id",
+            "required": true,
+            "schema": {
+              "title": "Pack Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Keyterm Pack",
+        "tags": [
+          "config"
+        ]
+      },
+      "get": {
+        "operationId": "get_keyterm_pack_api_keyterm_packs__pack_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pack_id",
+            "required": true,
+            "schema": {
+              "title": "Pack Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeytermPackResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Keyterm Pack",
+        "tags": [
+          "config"
+        ]
+      },
+      "patch": {
+        "operationId": "update_keyterm_pack_api_keyterm_packs__pack_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pack_id",
+            "required": true,
+            "schema": {
+              "title": "Pack Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeytermPackPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeytermPackResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Keyterm Pack",
+        "tags": [
+          "config"
+        ]
+      }
+    },
+    "/api/presets": {
+      "get": {
+        "operationId": "list_presets_api_presets_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ChannelPresetResponse"
+                  },
+                  "title": "Response List Presets Api Presets Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Presets",
+        "tags": [
+          "config"
+        ]
+      },
+      "post": {
+        "operationId": "create_preset_api_presets_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChannelPresetCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelPresetResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Preset",
+        "tags": [
+          "config"
+        ]
+      }
+    },
+    "/api/presets/{preset_id}": {
+      "delete": {
+        "operationId": "delete_preset_api_presets__preset_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "preset_id",
+            "required": true,
+            "schema": {
+              "title": "Preset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Preset",
+        "tags": [
+          "config"
+        ]
+      },
+      "get": {
+        "operationId": "get_preset_api_presets__preset_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "preset_id",
+            "required": true,
+            "schema": {
+              "title": "Preset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelPresetResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Preset",
+        "tags": [
+          "config"
+        ]
+      },
+      "patch": {
+        "operationId": "update_preset_api_presets__preset_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "preset_id",
+            "required": true,
+            "schema": {
+              "title": "Preset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChannelPresetPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelPresetResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Preset",
+        "tags": [
+          "config"
+        ]
+      }
+    },
+    "/api/prompt-templates": {
+      "get": {
+        "operationId": "list_prompt_templates_api_prompt_templates_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PromptTemplateResponse"
+                  },
+                  "title": "Response List Prompt Templates Api Prompt Templates Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Prompt Templates",
+        "tags": [
+          "config"
+        ]
+      },
+      "post": {
+        "operationId": "create_prompt_template_api_prompt_templates_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromptTemplateCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromptTemplateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Prompt Template",
+        "tags": [
+          "config"
+        ]
+      }
+    },
+    "/api/prompt-templates/{template_id}": {
+      "delete": {
+        "operationId": "delete_prompt_template_api_prompt_templates__template_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "title": "Template Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Prompt Template",
+        "tags": [
+          "config"
+        ]
+      },
+      "get": {
+        "operationId": "get_prompt_template_api_prompt_templates__template_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "title": "Template Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromptTemplateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Prompt Template",
+        "tags": [
+          "config"
+        ]
+      },
+      "patch": {
+        "operationId": "update_prompt_template_api_prompt_templates__template_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "title": "Template Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromptTemplatePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromptTemplateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Prompt Template",
+        "tags": [
+          "config"
+        ]
+      }
+    },
+    "/api/queues": {
+      "get": {
+        "operationId": "list_batch_queues_api_queues_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BatchQueueResponse"
+                  },
+                  "title": "Response List Batch Queues Api Queues Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Batch Queues",
+        "tags": [
+          "queues"
+        ]
+      },
+      "post": {
+        "operationId": "create_batch_queue_api_queues_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchQueueCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchQueueResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Batch Queue",
+        "tags": [
+          "queues"
+        ]
+      }
+    },
+    "/api/queues/{queue_id}": {
+      "get": {
+        "operationId": "get_batch_queue_api_queues__queue_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "queue_id",
+            "required": true,
+            "schema": {
+              "title": "Queue Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchQueueResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Batch Queue",
+        "tags": [
+          "queues"
+        ]
+      }
+    },
+    "/api/queues/{queue_id}/cancel": {
+      "post": {
+        "operationId": "cancel_batch_queue_api_queues__queue_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "queue_id",
+            "required": true,
+            "schema": {
+              "title": "Queue Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchQueueResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Batch Queue",
+        "tags": [
+          "queues"
+        ]
+      }
+    },
+    "/api/queues/{queue_id}/pause": {
+      "post": {
+        "operationId": "pause_batch_queue_api_queues__queue_id__pause_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "queue_id",
+            "required": true,
+            "schema": {
+              "title": "Queue Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchQueueResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pause Batch Queue",
+        "tags": [
+          "queues"
+        ]
+      }
+    },
+    "/api/queues/{queue_id}/resume": {
+      "post": {
+        "operationId": "resume_batch_queue_api_queues__queue_id__resume_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "queue_id",
+            "required": true,
+            "schema": {
+              "title": "Queue Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchQueueResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resume Batch Queue",
+        "tags": [
+          "queues"
+        ]
+      }
+    },
+    "/api/renders": {
+      "get": {
+        "operationId": "list_render_jobs_api_renders_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "video_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Video Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RenderJobResponse"
+                  },
+                  "title": "Response List Render Jobs Api Renders Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Render Jobs",
+        "tags": [
+          "pacing"
+        ]
+      }
+    },
+    "/api/renders/{job_id}/cancel": {
+      "post": {
+        "operationId": "cancel_render_job_api_renders__job_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RenderJobResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Render Job",
+        "tags": [
+          "pacing"
+        ]
+      }
+    },
+    "/api/search": {
+      "get": {
+        "operationId": "search_transcripts_api_search_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "video_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Video Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search Transcripts",
+        "tags": [
+          "videos"
+        ]
+      }
+    },
+    "/api/settings": {
+      "get": {
+        "operationId": "get_global_settings_api_settings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GlobalSettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Global Settings",
+        "tags": [
+          "config"
+        ]
+      },
+      "patch": {
+        "operationId": "patch_global_settings_api_settings_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GlobalSettingsPatchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GlobalSettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Patch Global Settings",
+        "tags": [
+          "config"
+        ]
+      }
+    },
+    "/api/videos": {
+      "get": {
+        "operationId": "list_videos_api_videos_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/VideoSummaryItem"
+                  },
+                  "title": "Response List Videos Api Videos Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Videos",
+        "tags": [
+          "videos"
+        ]
+      }
+    },
+    "/api/videos/demo-seed": {
+      "post": {
+        "operationId": "demo_seed_videos_api_videos_demo_seed_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/VideoSummaryItem"
+                  },
+                  "title": "Response Demo Seed Videos Api Videos Demo Seed Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Demo Seed Videos",
+        "tags": [
+          "videos"
+        ]
+      }
+    },
+    "/api/videos/ingest": {
+      "post": {
+        "operationId": "ingest_video_api_videos_ingest_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VideoIngestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoIngestResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ingest Video",
+        "tags": [
+          "videos"
+        ]
+      }
+    },
+    "/api/videos/{video_id}": {
+      "delete": {
+        "operationId": "delete_video_api_videos__video_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "title": "Video Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Video",
+        "tags": [
+          "videos"
+        ]
+      },
+      "get": {
+        "operationId": "get_video_api_videos__video_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "title": "Video Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Video",
+        "tags": [
+          "videos"
+        ]
+      }
+    },
+    "/api/videos/{video_id}/export": {
+      "get": {
+        "operationId": "export_video_api_videos__video_id__export_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "title": "Video Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "md",
+              "enum": [
+                "md",
+                "srt",
+                "vtt",
+                "json"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Video",
+        "tags": [
+          "videos"
+        ]
+      }
+    },
+    "/api/videos/{video_id}/overrides": {
+      "patch": {
+        "operationId": "patch_video_overrides_api_videos__video_id__overrides_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "title": "Video Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VideoOverridesPatchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Patch Video Overrides",
+        "tags": [
+          "videos"
+        ]
+      }
+    },
+    "/api/videos/{video_id}/pacing/estimate": {
+      "get": {
+        "operationId": "get_pacing_estimate_api_videos__video_id__pacing_estimate_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "title": "Video Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PacingEstimateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Pacing Estimate",
+        "tags": [
+          "pacing"
+        ]
+      },
+      "post": {
+        "operationId": "post_pacing_estimate_api_videos__video_id__pacing_estimate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "title": "Video Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PacingEstimateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PacingEstimateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Pacing Estimate",
+        "tags": [
+          "pacing"
+        ]
+      }
+    },
+    "/api/videos/{video_id}/qa": {
+      "post": {
+        "operationId": "qa_video_api_videos__video_id__qa_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "title": "Video Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QARequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QAResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Qa Video",
+        "tags": [
+          "videos"
+        ]
+      }
+    },
+    "/api/videos/{video_id}/render": {
+      "post": {
+        "operationId": "create_render_job_api_videos__video_id__render_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "title": "Video Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenderJobCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RenderJobResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Render Job",
+        "tags": [
+          "pacing"
+        ]
+      }
+    },
+    "/api/videos/{video_id}/summaries": {
+      "get": {
+        "operationId": "list_summaries_api_videos__video_id__summaries_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "title": "Video Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SummaryResponse"
+                  },
+                  "title": "Response List Summaries Api Videos  Video Id  Summaries Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Summaries",
+        "tags": [
+          "videos"
+        ]
+      },
+      "post": {
+        "operationId": "create_summary_api_videos__video_id__summaries_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "title": "Video Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSummaryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SummaryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Summary",
+        "tags": [
+          "videos"
+        ]
+      }
+    },
+    "/api/videos/{video_id}/transcript": {
+      "get": {
+        "operationId": "get_video_transcript_api_videos__video_id__transcript_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "title": "Video Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "transcript_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Transcript Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscriptResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Video Transcript",
+        "tags": [
+          "videos"
+        ]
+      }
+    },
+    "/api/videos/{video_id}/transcript/transform": {
+      "post": {
+        "operationId": "transform_video_transcript_api_videos__video_id__transcript_transform_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "title": "Video Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TranscriptTransformRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscriptResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Transform Video Transcript",
+        "tags": [
+          "videos"
+        ]
+      }
+    },
+    "/api/voice/estimate": {
+      "post": {
+        "operationId": "estimate_cost_api_voice_estimate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceEstimateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceEstimateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Estimate Cost",
+        "tags": [
+          "voice"
+        ]
+      }
+    },
+    "/api/voice/jobs": {
+      "get": {
+        "operationId": "list_voice_jobs_api_voice_jobs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "video_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Video Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/VoiceJobRecord"
+                  },
+                  "title": "Response List Voice Jobs Api Voice Jobs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Voice Jobs",
+        "tags": [
+          "voice"
+        ]
+      }
+    },
+    "/api/voice/jobs/preview": {
+      "post": {
+        "operationId": "create_voice_preview_api_voice_jobs_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoicePreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoicePreviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Voice Preview",
+        "tags": [
+          "voice"
+        ]
+      }
+    },
+    "/api/voice/jobs/{job_id}": {
+      "get": {
+        "operationId": "get_voice_job_api_voice_jobs__job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceJobRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Voice Job",
+        "tags": [
+          "voice"
+        ]
+      }
+    },
+    "/api/voice/jobs/{job_id}/cancel": {
+      "post": {
+        "operationId": "cancel_voice_job_api_voice_jobs__job_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceJobRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Voice Job",
+        "tags": [
+          "voice"
+        ]
+      }
+    },
+    "/api/voice/jobs/{job_id}/confirm": {
+      "post": {
+        "operationId": "confirm_voice_job_api_voice_jobs__job_id__confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceConfirmRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceJobRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm Voice Job",
+        "tags": [
+          "voice"
+        ]
+      }
+    },
+    "/api/voice/providers": {
+      "get": {
+        "operationId": "list_voice_providers_api_voice_providers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "items": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "title": "Response List Voice Providers Api Voice Providers Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Voice Providers",
+        "tags": [
+          "voice"
+        ]
+      }
+    },
+    "/rss/{token}/feed.xml": {
+      "get": {
+        "operationId": "private_rss_feed_rss__token__feed_xml_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Private Rss Feed",
+        "tags": [
+          "rss"
+        ]
+      }
+    }
+  }
+}

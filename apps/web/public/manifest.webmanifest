@@ -1,0 +1,28 @@
+{
+  "name": "Kural Video Studio",
+  "short_name": "Kural",
+  "description": "Multilingual transcripts, cadence-honest smart pacing, Car M4A/RSS listening, and gated Voice Studio for YouTube and X discourses.",
+  "start_url": "/app",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#103736",
+  "background_color": "#F2F4EE",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "share_target": {
+    "action": "/app?share=1",
+    "method": "GET",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  }
+}
