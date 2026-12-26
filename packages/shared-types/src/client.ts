@@ -415,6 +415,39 @@ export function createKuralApiClient(
       return mapTranscriptFromApi(row);
     },
 
+    runAsr: async (
+      videoId: string,
+      body: {
+        provider_chain?: string[];
+        mode?: AsrMode;
+        language_code?: string;
+        keyterm_pack_id?: string | null;
+        extra_keyterms?: string[];
+        diarize?: boolean;
+      } = {},
+    ): Promise<{
+      video_id: string;
+      transcript: Transcript;
+      cost_ledger_id?: string | null;
+      metadata: Record<string, unknown>;
+    }> => {
+      const res = await request<{
+        video_id: string;
+        transcript: JsonDict;
+        cost_ledger_id?: string | null;
+        metadata?: Record<string, unknown>;
+      }>(`/api/videos/${encodeURIComponent(videoId)}/asr`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      });
+      return {
+        video_id: res.video_id,
+        transcript: mapTranscriptFromApi(res.transcript),
+        cost_ledger_id: res.cost_ledger_id ?? null,
+        metadata: res.metadata ?? {},
+      };
+    },
+
     searchTranscripts: (
       q: string,
       videoId?: string,
@@ -839,6 +872,12 @@ export function createKuralApiClient(
     }> => request('/api/daemon/pair-token', { method: 'POST' }),
 
     // Exports (v1: Markdown, SRT, VTT, JSON — Obsidian & Kosha deferred past v1)
+    renderMediaUrl: (jobId: string): string =>
+      `${normalizedBase}/api/renders/${encodeURIComponent(jobId)}/media`,
+
+    jobEventsUrl: (jobId: string): string =>
+      `${normalizedBase}/api/events/jobs/${encodeURIComponent(jobId)}`,
+
     exportTranscriptUrl: (
       videoId: string,
       format: 'md' | 'srt' | 'vtt' | 'json',

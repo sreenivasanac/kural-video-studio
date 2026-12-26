@@ -15,6 +15,14 @@ from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from kural_core.asr import (
+    ASRRouter,
+    CaptionsASRAdapter,
+    IndicConformerAdapter,
+    KaptureV3Adapter,
+    SarvamSaarasV4Adapter,
+    ShrutiAdapter,
+)
 from kural_core.budget import BudgetGuard
 from kural_core.config import AppSettings
 from kural_core.contracts import (
@@ -133,6 +141,20 @@ def build_llm_router(settings: AppSettings) -> LLMRouter:
     router.register("ollama", OllamaAdapter())
     router.register("lmstudio", LMStudioAdapter())
     router.register("apple_fm", AppleFMAdapter())
+    return router
+
+
+def build_asr_router(settings: AppSettings) -> ASRRouter:
+    """Construct the pluggable ``ASRRouter`` from environment settings.
+
+    Note: ``GeminiASRAdapter`` is omitted until audio upload (Files API) lands in M3.
+    """
+    router = ASRRouter()
+    router.register(CaptionsASRAdapter())
+    router.register(SarvamSaarasV4Adapter(settings.sarvam_api_key))
+    router.register(IndicConformerAdapter())
+    router.register(ShrutiAdapter())
+    router.register(KaptureV3Adapter(settings.kapture_api_key))
     return router
 
 

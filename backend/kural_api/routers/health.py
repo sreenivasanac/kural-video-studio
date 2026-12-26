@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 import platform
-import secrets
 import shutil
 import time
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -31,20 +30,6 @@ class LLMProbeResponse(BaseModel):
     models: list[str] = []
 
 
-class DaemonStatusResponse(BaseModel):
-    online: bool
-    hostname: str | None = None
-    tailscale_url: str | None = None
-    last_heartbeat_at: datetime | None = None
-    capabilities: list[str] = []
-
-
-class DaemonPairTokenResponse(BaseModel):
-    token: str
-    expires_at: datetime
-    command: str
-
-
 async def _probe_http(url: str) -> tuple[bool, str]:
     try:
         async with httpx.AsyncClient(timeout=0.35) as client:
@@ -61,6 +46,7 @@ def probe_cli_tool(name: str) -> ToolProbeStatus:
 
 @router.get("/api/health", response_model=HealthResponse)
 async def health_check(
+    request: Request,
     session: AsyncSession = Depends(get_db_session),
     settings: AppSettings = Depends(get_app_settings),
 ) -> HealthResponse:
@@ -69,12 +55,15 @@ async def health_check(
     try:
         await session.execute(text("SELECT 1"))
         cutoff = datetime.now(UTC) - timedelta(seconds=45)
-        online_daemons = int(
+        db_count = int(
             await session.scalar(
                 select(func.count(PairedDaemon.id)).where(PairedDaemon.last_heartbeat_at >= cutoff)
             )
             or 0
         )
+        daemon_hub = getattr(request.app.state, "daemon_hub", None)
+        ws_count = daemon_hub.online_count() if daemon_hub is not None else 0
+        online_daemons = max(db_count, ws_count)
     except Exception:  # noqa: BLE001
         db_ok = False
 
@@ -210,7 +199,7 @@ async def probe_local_llm(
         is_macos = platform.system() == "Darwin"
         latency = int((time.monotonic() - started) * 1000)
         if online_daemon is not None or is_macos:
-            host_label = online_daemon.hostname if online_daemon is not None else platform.node() or "local macOS"
+            host_label = online_daemon.name if online_daemon is not None else platform.node() or "local macOS"
             return LLMProbeResponse(
                 target=target,
                 status="connected",
@@ -226,40 +215,3 @@ async def probe_local_llm(
         )
 
     raise HTTPException(status_code=404, detail=f"Unknown LLM probe target '{target}'.")
-
-
-@router.get("/api/daemon/status", response_model=DaemonStatusResponse)
-async def get_daemon_status(
-    _user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db_session),
-) -> DaemonStatusResponse:
-    daemon = await session.scalar(
-        select(PairedDaemon).order_by(PairedDaemon.last_heartbeat_at.desc())
-    )
-    if daemon is None:
-        return DaemonStatusResponse(online=False, hostname=None, tailscale_url=None, last_heartbeat_at=None, capabilities=[])
-    cutoff = datetime.now(UTC) - timedelta(seconds=45)
-    hb = daemon.last_heartbeat_at
-    hb_utc = hb if (hb is None or hb.tzinfo is not None) else hb.replace(tzinfo=UTC)
-    online = hb_utc is not None and hb_utc >= cutoff
-    caps = list(daemon.capabilities_json or []) if isinstance(daemon.capabilities_json, list) else []
-    return DaemonStatusResponse(
-        online=online,
-        hostname=daemon.hostname,
-        tailscale_url=daemon.tailscale_url,
-        last_heartbeat_at=hb_utc,
-        capabilities=[str(c) for c in caps],
-    )
-
-
-@router.post("/api/daemon/pair-token", response_model=DaemonPairTokenResponse)
-async def create_daemon_pair_token(
-    _user: User = Depends(get_current_user),
-) -> DaemonPairTokenResponse:
-    token = f"kural_pair_{secrets.token_urlsafe(24)}"
-    expires_at = datetime.now(UTC) + timedelta(minutes=10)
-    return DaemonPairTokenResponse(
-        token=token,
-        expires_at=expires_at,
-        command=f"uv run kural-daemon pair --server https://kural.pragnyalabs.com --token {token}",
-    )

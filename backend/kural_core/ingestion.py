@@ -327,6 +327,43 @@ class YtDlpWrapper:
             raise RuntimeError(f"yt-dlp metadata failed ({rc}): {stderr.strip()}")
         return json.loads(stdout)
 
+    async def probe_duration_sec(self, media_path: Path) -> int:
+        """Probe integer media duration in seconds using ``ffprobe`` (0 if unavailable)."""
+        ffprobe = shutil.which("ffprobe")
+        if not ffprobe or not media_path.exists():
+            return 0
+        proc = await asyncio.create_subprocess_exec(
+            ffprobe,
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration",
+            "-of",
+            "default=noprint_wrappers=1:nokey=1",
+            str(media_path),
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        try:
+            stdout_b, _ = await asyncio.wait_for(proc.communicate(), timeout=20.0)
+        except TimeoutError:
+            with contextlib.suppress(ProcessLookupError):
+                proc.kill()
+            await proc.wait()
+            return 0
+        except asyncio.CancelledError:
+            with contextlib.suppress(ProcessLookupError):
+                proc.kill()
+            await proc.wait()
+            raise
+        if proc.returncode != 0:
+            return 0
+        raw = stdout_b.decode("utf-8", errors="replace").strip()
+        try:
+            return max(0, int(round(float(raw))))
+        except ValueError:
+            return 0
+
     async def download_audio(self, url: str, video_id: str, out_dir: Path) -> MediaRef:
         out_dir.mkdir(parents=True, exist_ok=True)
         out_template = str(out_dir / f"{video_id}.%(ext)s")
@@ -345,18 +382,68 @@ class YtDlpWrapper:
         if rc != 0:
             raise RuntimeError(f"yt-dlp audio download failed ({rc}): {stderr.strip()}")
 
-        matches = sorted(out_dir.glob(f"{video_id}.*"))
+        matches = sorted(
+            p for p in out_dir.glob(f"{video_id}.*") if p.suffix.lower() not in {".part", ".ytdl"}
+        )
         if not matches:
             raise RuntimeError("yt-dlp completed but no output audio file was created.")
         audio_path = matches[0]
         raw_bytes = audio_path.read_bytes()
+        duration_sec = await self.probe_duration_sec(audio_path)
         return MediaRef(
             video_id=video_id,
             local_path=str(audio_path),
             remote_url=url,
-            mime_type="audio/mp4" if audio_path.suffix == ".m4a" else "audio/webm",
+            mime_type="audio/mp4" if audio_path.suffix.lower() == ".m4a" else "audio/webm",
+            duration_sec=duration_sec,
             byte_size=len(raw_bytes),
             sha256=hashlib.sha256(raw_bytes).hexdigest(),
+            cache_host="daemon",
+        )
+
+    async def download_video(self, url: str, video_id: str, out_dir: Path) -> MediaRef:
+        """Download up to 1080p MP4 video for local paced MP4 rendering."""
+        out_dir.mkdir(parents=True, exist_ok=True)
+        out_template = str(out_dir / f"{video_id}_video.%(ext)s")
+        rc, _stdout, stderr = await self._run(
+            [
+                "-f",
+                "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[height<=1080][ext=mp4]/best[height<=1080]",
+                "--merge-output-format",
+                "mp4",
+                "--no-playlist",
+                "--no-warnings",
+                "-o",
+                out_template,
+                url,
+            ],
+            timeout_sec=600.0,
+        )
+        if rc != 0:
+            raise RuntimeError(f"yt-dlp video download failed ({rc}): {stderr.strip()}")
+
+        matches = sorted(
+            p
+            for p in out_dir.glob(f"{video_id}_video.*")
+            if p.suffix.lower() not in {".part", ".ytdl"}
+        )
+        if not matches:
+            raise RuntimeError("yt-dlp completed but no output video file was created.")
+        video_path = matches[0]
+        duration_sec = await self.probe_duration_sec(video_path)
+        byte_size = video_path.stat().st_size
+        hasher = hashlib.sha256()
+        with video_path.open("rb") as fh:
+            for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+                hasher.update(chunk)
+        return MediaRef(
+            video_id=video_id,
+            local_path=str(video_path),
+            remote_url=url,
+            mime_type="video/mp4",
+            duration_sec=duration_sec,
+            byte_size=byte_size,
+            sha256=hasher.hexdigest(),
             cache_host="daemon",
         )
 

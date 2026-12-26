@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Switch } from '@base-ui/react/switch';
-import { Car, Check, Copy, Film, Headphones, RefreshCw, Rss } from 'lucide-react';
+import { Car, Check, Copy, Download, Film, Headphones, Play, RefreshCw, Rss } from 'lucide-react';
 import {
   estimatePacedDuration,
   formatDuration,
@@ -21,6 +21,9 @@ export interface PaceViewProps {
   onRenderPacedMp4: () => void;
   onRotateRss: () => void;
   onOpenCarListen: () => void;
+  onPlayArtifact?: (job: RenderJob) => void;
+  mediaUrlForJob?: (jobId: string) => string;
+  activeMediaJobId?: string | null;
   daemonOnline: boolean;
 }
 
@@ -35,6 +38,9 @@ export function PaceView({
   onRenderPacedMp4,
   onRotateRss,
   onOpenCarListen,
+  onPlayArtifact,
+  mediaUrlForJob,
+  activeMediaJobId,
   daemonOnline,
 }: PaceViewProps) {
   const [copiedRss, setCopiedRss] = useState(false);
@@ -291,46 +297,81 @@ export function PaceView({
               <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--ink-muted)', marginBottom: '6px' }}>
                 Rendered artifacts
               </div>
-              {renderJobs.map((job) => (
-                <div
-                  key={job.id}
-                  style={{
-                    padding: '10px 0',
-                    borderBottom: '1px solid var(--border)',
-                    display: 'grid',
-                    gridTemplateColumns: 'minmax(0, 1fr) auto auto',
-                    gap: '12px',
-                    alignItems: 'center',
-                    fontSize: '13px',
-                  }}
-                >
-                  <div>
-                    <div style={{ fontWeight: 500 }}>
-                      {job.job_type === 'car_m4a' ? 'Car M4A (-16 LUFS)' : 'Pause-Cut 1080p MP4'}
-                    </div>
-                    <div style={{ fontSize: '12px', color: 'var(--ink-muted)' }}>
-                      {job.compute_target === 'local_daemon' ? 'M4 Pro Daemon' : 'Hetzner CPU'}
-                    </div>
-                  </div>
-                  <span className="kural-mono" style={{ fontSize: '12px', color: 'var(--ink-secondary)' }}>
-                    {job.output_duration_sec ? formatDuration(job.output_duration_sec) : `${job.progress_pct}%`}
-                  </span>
-                  <span
-                    className={
-                      job.status === 'failed' || job.status === 'waiting_daemon'
-                        ? 'kural-badge-exception'
-                        : 'kural-mono'
-                    }
-                    style={
-                      job.status === 'completed'
-                        ? { fontSize: '12px', color: 'var(--jade)', fontWeight: 600 }
-                        : { fontSize: '12px' }
-                    }
+              {renderJobs.map((job) => {
+                const isPlayable = job.status === 'completed' && Boolean(job.output_path);
+                const mediaHref = isPlayable && mediaUrlForJob ? mediaUrlForJob(job.id) : null;
+                return (
+                  <div
+                    key={job.id}
+                    style={{
+                      padding: '10px 0',
+                      borderBottom: '1px solid var(--border)',
+                      display: 'grid',
+                      gridTemplateColumns: 'minmax(0, 1fr) auto auto auto',
+                      gap: '12px',
+                      alignItems: 'center',
+                      fontSize: '13px',
+                    }}
                   >
-                    {job.status}
-                  </span>
-                </div>
-              ))}
+                    <div>
+                      <div style={{ fontWeight: 500 }}>
+                        {job.job_type === 'car_m4a' ? 'Car M4A (-16 LUFS)' : 'Pause-Cut 1080p MP4'}
+                      </div>
+                      <div style={{ fontSize: '12px', color: 'var(--ink-muted)' }}>
+                        {job.compute_target === 'local_daemon' ? 'M4 Pro Daemon' : 'Hetzner CPU'}
+                      </div>
+                    </div>
+                    <span className="kural-mono" style={{ fontSize: '12px', color: 'var(--ink-secondary)' }}>
+                      {job.status === 'completed' && job.output_duration_sec
+                        ? formatDuration(job.output_duration_sec)
+                        : `${job.progress_pct}%`}
+                    </span>
+                    <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                      {isPlayable && onPlayArtifact && (
+                        <button
+                          type="button"
+                          className="kural-btn-outline"
+                          style={{ minHeight: '32px', padding: '4px 10px', fontSize: '12px' }}
+                          onClick={() => onPlayArtifact(job)}
+                        >
+                          <Play size={12} aria-hidden="true" />
+                          {activeMediaJobId === job.id ? 'Loaded' : 'Play'}
+                        </button>
+                      )}
+                      {mediaHref && (
+                        <a
+                          href={mediaHref}
+                          download
+                          className="kural-btn-outline"
+                          style={{
+                            minHeight: '32px',
+                            padding: '4px 10px',
+                            fontSize: '12px',
+                            textDecoration: 'none',
+                          }}
+                        >
+                          <Download size={12} aria-hidden="true" />
+                          Save
+                        </a>
+                      )}
+                    </div>
+                    <span
+                      className={
+                        job.status === 'failed' || job.status === 'waiting_daemon'
+                          ? 'kural-badge-exception'
+                          : 'kural-mono'
+                      }
+                      style={
+                        job.status === 'completed'
+                          ? { fontSize: '12px', color: 'var(--jade)', fontWeight: 500 }
+                          : { fontSize: '12px' }
+                      }
+                    >
+                      {job.status}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>

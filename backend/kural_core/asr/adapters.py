@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import importlib.util
+import json
 import math
+import time
 from pathlib import Path
 from typing import Any
 
@@ -19,8 +22,26 @@ from kural_core.contracts import (
 from kural_core.ingestion import parse_webvtt, parse_youtube_json3
 
 MAX_SARVAM_KEYTERMS = 50
+MAX_SARVAM_KEYTERM_CHARS = 64
 SARVAM_SYNC_LIMIT_SEC = 30
 SARVAM_BATCH_LIMIT_SEC = 7200  # 2 hours
+_SENTENCE_END_CHARS = (".", "?", "!", "।")
+
+
+def _infer_audio_mime(name_or_path: str) -> str:
+    suffix = Path(name_or_path).suffix.lower()
+    return {
+        ".wav": "audio/wav",
+        ".m4a": "audio/mp4",
+        ".mp4": "audio/mp4",
+        ".mp3": "audio/mpeg",
+        ".mpeg": "audio/mpeg",
+        ".webm": "audio/webm",
+        ".ogg": "audio/ogg",
+        ".opus": "audio/ogg",
+        ".flac": "audio/flac",
+        ".aac": "audio/aac",
+    }.get(suffix, "audio/wav")
 
 
 class CaptionsASRAdapter:
@@ -82,10 +103,14 @@ class SarvamSaarasV4Adapter:
         *,
         client: httpx.AsyncClient | None = None,
         timeout_sec: float = 60.0,
+        poll_interval_sec: float = 2.0,
+        max_wait_sec: float = 300.0,
     ) -> None:
         self.api_key = api_key
         self._external_client = client
         self.timeout_sec = timeout_sec
+        self.poll_interval_sec = poll_interval_sec
+        self.max_wait_sec = max_wait_sec
 
     def is_available(self) -> bool:
         return bool(self.api_key)
@@ -98,11 +123,11 @@ class SarvamSaarasV4Adapter:
 
     @staticmethod
     def normalize_keyterms(keyterms: list[str]) -> list[str]:
-        """Deduplicate, strip, and strictly cap keyterms at 50 for Sarvam saaras:v4."""
+        """Deduplicate, strip, cap each term at 64 chars, and cap total count at 50."""
         seen: set[str] = set()
         result: list[str] = []
         for term in keyterms:
-            cleaned = term.strip()
+            cleaned = term.strip()[:MAX_SARVAM_KEYTERM_CHARS].strip()
             if not cleaned:
                 continue
             low = cleaned.lower()
@@ -114,13 +139,20 @@ class SarvamSaarasV4Adapter:
                 break
         return result
 
+    @classmethod
+    def _resolve_mode_and_granularity(cls, opts: ASROptions) -> tuple[str, str]:
+        mode = opts.mode if opts.mode in cls.VALID_MODES else "codemix"
+        # Sarvam saaras:v4 returns HTTP 400 if timestamp_granularity="word" with mode="translate"
+        granularity = "segment" if mode == "translate" else "word"
+        return mode, granularity
+
     def build_rest_payload(self, opts: ASROptions) -> dict[str, Any]:
-        mode = opts.mode if opts.mode in self.VALID_MODES else "codemix"
+        mode, granularity = self._resolve_mode_and_granularity(opts)
         payload: dict[str, Any] = {
             "model": "saaras:v4",
             "mode": mode,
             "language_code": opts.language_code or "unknown",
-            "with_timestamps": True,
+            "timestamp_granularity": granularity,
         }
         capped = self.normalize_keyterms(opts.keyterms)
         if capped:
@@ -128,78 +160,228 @@ class SarvamSaarasV4Adapter:
         return payload
 
     def build_batch_payload(self, audio: MediaRef, opts: ASROptions) -> dict[str, Any]:
-        mode = opts.mode if opts.mode in self.VALID_MODES else "codemix"
+        _ = audio
+        mode, granularity = self._resolve_mode_and_granularity(opts)
         job_params: dict[str, Any] = {
             "model": "saaras:v4",
             "mode": mode,
             "language_code": opts.language_code or "unknown",
-            "with_timestamps": True,
+            "timestamp_granularity": granularity,
             "with_diarization": opts.diarize,
         }
         capped = self.normalize_keyterms(opts.keyterms)
         if capped:
             job_params["keyterms"] = capped
-        return {
-            "job_parameters": job_params,
-            "input": {
-                "video_id": audio.video_id,
-                "duration_sec": audio.duration_sec,
-                "remote_url": audio.remote_url,
-                "local_path": audio.local_path,
-            },
-        }
+        return {"job_parameters": job_params}
 
-    def _parse_response_segments(
+    @staticmethod
+    def _read_audio_file(audio: MediaRef) -> tuple[str, bytes, str]:
+        if audio.local_path and Path(audio.local_path).exists():
+            path = Path(audio.local_path)
+            filename = path.name
+            mime_type = _infer_audio_mime(filename)
+            return filename, path.read_bytes(), mime_type
+        filename = f"{audio.video_id}.wav"
+        return filename, b"RIFF\x00\x00\x00\x00WAVEfmt ", "audio/wav"
+
+    @staticmethod
+    def _group_word_entries(
+        raw_words: list[dict[str, Any]], duration_sec: int
+    ) -> tuple[list[TranscriptSegmentContract], TimestampGranularity, dict[str, int]]:
+        total_words = 0
+        timed_words = 0
+        null_words = 0
+
+        parsed_items: list[tuple[str, int | None, int | None, float | None]] = []
+        for w in raw_words:
+            if not isinstance(w, dict):
+                continue
+            token = str(w.get("text", w.get("word", w.get("w", "")))).strip()
+            if not token:
+                continue
+            total_words += 1
+            raw_s = w.get("start", w.get("start_time_seconds"))
+            raw_e = w.get("end", w.get("end_time_seconds"))
+            conf_raw = w.get("confidence", w.get("c"))
+            conf = float(conf_raw) if isinstance(conf_raw, int | float) else None
+            if raw_s is not None and raw_e is not None:
+                ws = max(0, int(round(float(raw_s) * 1000)))
+                we = max(ws, int(round(float(raw_e) * 1000)))
+                timed_words += 1
+                parsed_items.append((token, ws, we, conf))
+            elif "s" in w and "e" in w and w.get("s") is not None and w.get("e") is not None:
+                ws = max(0, int(w["s"]))
+                we = max(ws, int(w["e"]))
+                timed_words += 1
+                parsed_items.append((token, ws, we, conf))
+            else:
+                null_words += 1
+                parsed_items.append((token, None, None, conf))
+
+        segments: list[TranscriptSegmentContract] = []
+        current_tokens: list[str] = []
+        current_timed: list[WordTiming] = []
+        prev_end_ms: int | None = None
+        last_emitted_end_ms = 0
+
+        def _flush() -> None:
+            nonlocal last_emitted_end_ms
+            if not current_tokens:
+                return
+            if current_timed:
+                seg_start = current_timed[0].s
+                seg_end = max(seg_start, current_timed[-1].e)
+            else:
+                seg_start = last_emitted_end_ms
+                seg_end = max(seg_start + 500, duration_sec * 1000 if not segments else seg_start + 500)
+            last_emitted_end_ms = seg_end
+            segments.append(
+                TranscriptSegmentContract(
+                    seq=len(segments),
+                    start_ms=seg_start,
+                    end_ms=seg_end,
+                    text_codemix=" ".join(current_tokens).strip(),
+                    words=list(current_timed) if current_timed else None,
+                )
+            )
+            current_tokens.clear()
+            current_timed.clear()
+
+        for token, ws, we, conf in parsed_items:
+            if (
+                current_tokens
+                and ws is not None
+                and prev_end_ms is not None
+                and (ws - prev_end_ms) >= 800
+            ):
+                _flush()
+
+            current_tokens.append(token)
+            if ws is not None and we is not None:
+                current_timed.append(WordTiming(w=token, s=ws, e=we, c=conf))
+                prev_end_ms = we
+
+            if len(current_tokens) >= 28 or token.endswith(_SENTENCE_END_CHARS):
+                _flush()
+
+        _flush()
+        granularity: TimestampGranularity = "word" if timed_words > 0 else "chunk"
+        stats = {
+            "total_words": total_words,
+            "timed_words": timed_words,
+            "null_words": null_words,
+        }
+        return segments, granularity, stats
+
+    def _parse_response_with_stats(
         self, data: dict[str, Any], duration_sec: int
-    ) -> tuple[list[TranscriptSegmentContract], TimestampGranularity]:
+    ) -> tuple[list[TranscriptSegmentContract], TimestampGranularity, dict[str, Any]]:
         segments: list[TranscriptSegmentContract] = []
         granularity: TimestampGranularity = "chunk"
+        stats: dict[str, Any] = {"raw_keys": sorted(data.keys())}
 
-        raw_segments = data.get("segments") or data.get("diarized_transcript", {}).get("entries")
+        raw_segments = data.get("segments")
+        diarized = data.get("diarized_transcript")
+        if not raw_segments and isinstance(diarized, dict):
+            raw_segments = diarized.get("entries")
         timestamps = data.get("timestamps")
+        raw_words_top = data.get("words")
 
         if isinstance(raw_segments, list) and raw_segments:
             has_words = False
+            total_words = 0
+            timed_words = 0
+            null_words = 0
             for idx, item in enumerate(raw_segments):
-                start_ms = int(item.get("start_ms", round(float(item.get("start_time_seconds", 0.0)) * 1000)))
-                end_ms = int(item.get("end_ms", round(float(item.get("end_time_seconds", 0.0)) * 1000)))
-                if end_ms < start_ms:
-                    end_ms = start_ms
+                if not isinstance(item, dict):
+                    continue
+                if "start_ms" in item:
+                    start_ms = max(0, int(item["start_ms"]))
+                elif item.get("start_time_seconds") is not None:
+                    start_ms = max(0, int(round(float(item["start_time_seconds"]) * 1000)))
+                else:
+                    start_ms = max(0, int(round(float(item.get("start") or 0.0) * 1000)))
+
+                if "end_ms" in item:
+                    end_ms = max(start_ms, int(item["end_ms"]))
+                elif item.get("end_time_seconds") is not None:
+                    end_ms = max(start_ms, int(round(float(item["end_time_seconds"]) * 1000)))
+                else:
+                    end_ms = max(start_ms, int(round(float(item.get("end") or 0.0) * 1000)))
+
                 raw_words = item.get("words")
                 words: list[WordTiming] | None = None
                 if isinstance(raw_words, list) and raw_words:
-                    has_words = True
-                    words = [
-                        WordTiming(
-                            w=str(w.get("word", w.get("w", ""))),
-                            s=int(w.get("s", round(float(w.get("start", 0.0)) * 1000))),
-                            e=int(w.get("e", round(float(w.get("end", 0.0)) * 1000))),
-                            c=w.get("c", w.get("confidence")),
+                    built: list[WordTiming] = []
+                    for w in raw_words:
+                        if not isinstance(w, dict):
+                            continue
+                        total_words += 1
+                        w_text = str(w.get("text", w.get("word", w.get("w", "")))).strip()
+                        raw_ws = w.get("s", w.get("start"))
+                        raw_we = w.get("e", w.get("end"))
+                        if raw_ws is None or raw_we is None:
+                            null_words += 1
+                            continue
+                        if "s" in w and "e" in w:
+                            ws, we = max(0, int(w["s"])), max(0, int(w["e"]))
+                        else:
+                            ws = max(0, int(round(float(raw_ws) * 1000)))
+                            we = max(ws, int(round(float(raw_we) * 1000)))
+                        timed_words += 1
+                        built.append(
+                            WordTiming(
+                                w=w_text,
+                                s=ws,
+                                e=max(ws, we),
+                                c=w.get("c", w.get("confidence")),
+                            )
                         )
-                        for w in raw_words
-                    ]
+                    if built:
+                        has_words = True
+                        words = built
+                text_val = str(item.get("text", item.get("transcript", ""))).strip()
+                if not text_val and words:
+                    text_val = " ".join(w.w for w in words)
                 segments.append(
                     TranscriptSegmentContract(
                         seq=idx,
                         start_ms=start_ms,
                         end_ms=end_ms,
                         speaker=item.get("speaker") or item.get("speaker_id"),
-                        text_codemix=str(item.get("text", item.get("transcript", ""))).strip(),
+                        text_codemix=text_val,
                         words=words,
                         avg_confidence=item.get("confidence"),
                     )
                 )
             granularity = "word" if has_words else "chunk"
-            return segments, granularity
+            stats.update(
+                {
+                    "total_words": total_words,
+                    "timed_words": timed_words,
+                    "null_words": null_words,
+                }
+            )
+            return segments, granularity, stats
 
-        # Handle REST timestamps object: {"words": [...], "start_time_seconds": [...], "end_time_seconds": [...]}
+        # Handle modern Sarvam saaras:v4 top-level `words: [{text, start|null, end|null}]`
+        if isinstance(raw_words_top, list) and raw_words_top:
+            grouped, granularity, word_stats = self._group_word_entries(raw_words_top, duration_sec)
+            stats.update(word_stats)
+            return grouped, granularity, stats
+
+        # Handle legacy REST timestamps object: {"words": [...], "start_time_seconds": [...], "end_time_seconds": [...]}
         if isinstance(timestamps, dict) and timestamps.get("words"):
             word_list = timestamps.get("words") or []
             starts = timestamps.get("start_time_seconds") or []
             ends = timestamps.get("end_time_seconds") or []
             words = []
+            null_count = 0
             for w, s_sec, e_sec in zip(word_list, starts, ends, strict=False):
-                ws = int(round(float(s_sec) * 1000))
+                if s_sec is None or e_sec is None:
+                    null_count += 1
+                    continue
+                ws = max(0, int(round(float(s_sec) * 1000)))
                 we = max(ws, int(round(float(e_sec) * 1000)))
                 words.append(WordTiming(w=str(w), s=ws, e=we))
             transcript_text = str(data.get("transcript", "")).strip() or " ".join(w.w for w in words)
@@ -214,7 +396,14 @@ class SarvamSaarasV4Adapter:
                     words=words or None,
                 )
             )
-            return segments, "word" if words else "chunk"
+            stats.update(
+                {
+                    "total_words": len(word_list),
+                    "timed_words": len(words),
+                    "null_words": null_count,
+                }
+            )
+            return segments, "word" if words else "chunk", stats
 
         transcript_text = str(data.get("transcript", "")).strip()
         if transcript_text:
@@ -226,7 +415,137 @@ class SarvamSaarasV4Adapter:
                     text_codemix=transcript_text,
                 )
             )
-        return segments, "chunk"
+        return segments, "chunk", stats
+
+    def _parse_response_segments(
+        self, data: dict[str, Any], duration_sec: int
+    ) -> tuple[list[TranscriptSegmentContract], TimestampGranularity]:
+        segments, granularity, _stats = self._parse_response_with_stats(data, duration_sec)
+        return segments, granularity
+
+    async def _transcribe_batch(
+        self,
+        client: httpx.AsyncClient,
+        audio: MediaRef,
+        opts: ASROptions,
+        headers: dict[str, str],
+    ) -> tuple[dict[str, Any], str]:
+        filename, audio_bytes, mime_type = self._read_audio_file(audio)
+        payload = self.build_batch_payload(audio, opts)
+
+        # Step 1: Create batch job
+        init_resp = await client.post(
+            self.BATCH_URL,
+            headers=headers,
+            json=payload,
+            timeout=self.timeout_sec,
+        )
+        init_resp.raise_for_status()
+        init_data = init_resp.json()
+        job_id = init_data.get("job_id")
+        if not job_id:
+            raise RuntimeError(f"Sarvam batch init did not return job_id: {init_data}")
+
+        # Step 2: Request presigned upload URL
+        upload_req = await client.post(
+            f"{self.BATCH_URL}/upload-files",
+            headers=headers,
+            json={"job_id": job_id, "files": [filename]},
+            timeout=self.timeout_sec,
+        )
+        upload_req.raise_for_status()
+        upload_meta = upload_req.json()
+        upload_urls = upload_meta.get("upload_urls") or {}
+        entry = upload_urls.get(filename)
+        if isinstance(entry, dict):
+            upload_url = entry.get("file_url")
+            storage_type = str(
+                entry.get("storage_container_type") or upload_meta.get("storage_container_type") or ""
+            )
+        elif isinstance(entry, str):
+            upload_url = entry
+            storage_type = str(upload_meta.get("storage_container_type") or "")
+        else:
+            upload_url = None
+            storage_type = ""
+        if not upload_url:
+            raise RuntimeError(f"Sarvam upload-files missing URL for '{filename}': {upload_meta}")
+
+        # Step 3: PUT raw audio bytes to presigned URL (no api-subscription-key)
+        put_headers = {"Content-Type": mime_type}
+        if "azure" in storage_type.lower() or "blob.core.windows.net" in upload_url.lower():
+            put_headers["x-ms-blob-type"] = "BlockBlob"
+        put_resp = await client.put(
+            upload_url,
+            headers=put_headers,
+            content=audio_bytes,
+            timeout=max(self.timeout_sec, 120.0),
+        )
+        put_resp.raise_for_status()
+
+        # Step 4: Start the job
+        start_resp = await client.post(
+            f"{self.BATCH_URL}/{job_id}/start",
+            headers=headers,
+            json={},
+            timeout=self.timeout_sec,
+        )
+        start_resp.raise_for_status()
+
+        # Step 5: Poll until Completed / PartiallyCompleted / Failed
+        deadline = time.monotonic() + self.max_wait_sec
+        status_data: dict[str, Any] = {}
+        while True:
+            st_resp = await client.get(
+                f"{self.BATCH_URL}/{job_id}/status",
+                headers=headers,
+                timeout=self.timeout_sec,
+            )
+            st_resp.raise_for_status()
+            status_data = st_resp.json()
+            state = str(status_data.get("job_state", ""))
+            if state in {"Completed", "PartiallyCompleted"}:
+                break
+            if state == "Failed":
+                raise RuntimeError(f"Sarvam batch job {job_id} failed: {status_data}")
+            if time.monotonic() >= deadline:
+                raise TimeoutError(
+                    f"Sarvam batch job {job_id} timed out after {self.max_wait_sec}s (last state: {state})."
+                )
+            if self.poll_interval_sec > 0:
+                await asyncio.sleep(self.poll_interval_sec)
+
+        job_details = status_data.get("job_details") or []
+        out_filename: str | None = None
+        if job_details and isinstance(job_details[0], dict):
+            outputs = job_details[0].get("outputs") or []
+            if outputs and isinstance(outputs[0], dict):
+                out_filename = outputs[0].get("file_name")
+        if not out_filename:
+            raise RuntimeError(f"Sarvam batch job {job_id} completed without outputs: {status_data}")
+
+        # Step 6: Request download URL (POST only; GET returns 405) & fetch transcript JSON
+        dl_req = await client.post(
+            f"{self.BATCH_URL}/download-files",
+            headers=headers,
+            json={"job_id": job_id, "files": [out_filename]},
+            timeout=self.timeout_sec,
+        )
+        dl_req.raise_for_status()
+        dl_meta = dl_req.json()
+        dl_urls = dl_meta.get("download_urls") or {}
+        dl_entry = dl_urls.get(out_filename)
+        dl_url = dl_entry.get("file_url") if isinstance(dl_entry, dict) else dl_entry
+        if not dl_url:
+            raise RuntimeError(f"Sarvam download-files missing URL for '{out_filename}': {dl_meta}")
+
+        dl_resp = await client.get(dl_url, timeout=self.timeout_sec)
+        dl_resp.raise_for_status()
+        result_json = dl_resp.json()
+        if not isinstance(result_json, dict):
+            raise RuntimeError(f"Unexpected Sarvam batch output format: {type(result_json).__name__}")
+        result_json.setdefault("job_id", job_id)
+        return result_json, str(job_id)
 
     async def transcribe(self, audio: MediaRef, opts: ASROptions) -> TranscriptDraft:
         if not self.api_key:
@@ -240,34 +559,23 @@ class SarvamSaarasV4Adapter:
                 "split on VAD silence before calling SarvamSaarasV4Adapter."
             )
 
-        async def _send(client: httpx.AsyncClient) -> tuple[dict[str, Any], str]:
+        async def _send(client: httpx.AsyncClient) -> tuple[dict[str, Any], str, str | None]:
             if use_batch:
-                payload = self.build_batch_payload(audio, opts)
-                resp = await client.post(
-                    self.BATCH_URL,
-                    headers=headers,
-                    json=payload,
-                    timeout=self.timeout_sec,
-                )
-                resp.raise_for_status()
-                return resp.json(), "batch"
+                batch_data, job_id = await self._transcribe_batch(client, audio, opts, headers)
+                return batch_data, "batch", job_id
 
             payload = self.build_rest_payload(opts)
-            audio_bytes = (
-                Path(audio.local_path).read_bytes()
-                if audio.local_path and Path(audio.local_path).exists()
-                else b"RIFF\x00\x00\x00\x00WAVEfmt "
-            )
-            files = {"file": (f"{audio.video_id}.wav", audio_bytes, "audio/wav")}
-            # Send scalar form fields + JSON-serialized keyterms for multipart REST compatibility
+            filename, audio_bytes, mime_type = self._read_audio_file(audio)
+            files = {"file": (filename, audio_bytes, mime_type)}
             form_data: dict[str, Any] = {
                 "model": payload["model"],
                 "mode": payload["mode"],
                 "language_code": payload["language_code"],
-                "with_timestamps": "true",
+                "timestamp_granularity": payload["timestamp_granularity"],
             }
             if "keyterms" in payload:
-                form_data["keyterms"] = ",".join(payload["keyterms"])
+                # Sarvam REST multipart expects keyterms as a JSON-encoded array string
+                form_data["keyterms"] = json.dumps(payload["keyterms"])
             resp = await client.post(
                 self.REST_URL,
                 headers=headers,
@@ -276,19 +584,21 @@ class SarvamSaarasV4Adapter:
                 timeout=self.timeout_sec,
             )
             resp.raise_for_status()
-            return resp.json(), "rest"
+            rest_data = resp.json()
+            return rest_data, "rest", rest_data.get("job_id") or rest_data.get("request_id")
 
         if self._external_client is not None:
-            data, route_used = await _send(self._external_client)
+            data, route_used, job_id = await _send(self._external_client)
         else:
             async with httpx.AsyncClient(timeout=self.timeout_sec) as client:
-                data, route_used = await _send(client)
+                data, route_used, job_id = await _send(client)
 
-        segments, granularity = self._parse_response_segments(data, audio.duration_sec)
+        segments, granularity, stats = self._parse_response_with_stats(data, audio.duration_sec)
         est_cost = self.estimate_cost_micros(audio.duration_sec, opts)
+        mode, requested_granularity = self._resolve_mode_and_granularity(opts)
         return TranscriptDraft(
             provider=self.id,
-            mode=opts.mode if opts.mode in self.VALID_MODES else "codemix",
+            mode=mode,  # type: ignore[arg-type]
             language_code=data.get("language_code") or opts.language_code,
             timestamp_granularity=granularity,
             diarized=bool(opts.diarize and route_used == "batch"),
@@ -296,8 +606,10 @@ class SarvamSaarasV4Adapter:
             cost_usd_micros=est_cost,
             metadata={
                 "route": route_used,
-                "job_id": data.get("job_id"),
+                "job_id": job_id,
+                "requested_granularity": requested_granularity,
                 "keyterms_count": len(self.normalize_keyterms(opts.keyterms)),
+                **stats,
             },
         )
 
@@ -322,7 +634,9 @@ class GeminiASRAdapter:
         self._external_client = client
 
     def is_available(self) -> bool:
-        return bool(self.api_key)
+        # Disabled until real audio upload (inlineData / Gemini Files API) lands in M3.
+        # Returning False prevents saving text-only model output as an audio transcript.
+        return False
 
     def estimate_cost_micros(self, duration_sec: int, opts: ASROptions) -> int:
         _ = opts

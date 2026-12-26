@@ -103,6 +103,21 @@ class PairedDaemon(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
 
 
+class DaemonPairToken(Base):
+    __tablename__ = "daemon_pair_tokens"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_ulid)
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    token_hash: Mapped[str] = mapped_column(String(128), nullable=False, unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    redeemed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+    __table_args__ = (Index("ix_daemon_pair_tokens_user_id", "user_id"),)
+
+
 class GlobalSettings(Base):
     __tablename__ = "global_settings"
 

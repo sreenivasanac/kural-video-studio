@@ -161,6 +161,22 @@ class TranscriptTransformRequest(BaseModel):
     end_ms: int | None = Field(None, ge=0)
 
 
+class ASRRunRequest(BaseModel):
+    provider_chain: list[str] | None = None
+    mode: Literal["codemix", "transcribe", "translate", "translit", "verbatim"] = "codemix"
+    language_code: str = "unknown"
+    keyterm_pack_id: str | None = None
+    extra_keyterms: list[str] = Field(default_factory=list)
+    diarize: bool = False
+
+
+class ASRRunResponse(BaseModel):
+    video_id: str
+    transcript: TranscriptResponse
+    cost_ledger_id: str | None = None
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+
 class SearchHitResponse(BaseModel):
     segment_id: str
     transcript_id: str

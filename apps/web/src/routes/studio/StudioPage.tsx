@@ -36,6 +36,8 @@ import {
   estimatePacedDuration,
   formatDuration,
   formatTimestamp,
+  mapOrigToPaced,
+  mapPacedToOrig,
   usdToMicros,
   type BatchQueue,
   type BatchStage,
@@ -133,7 +135,12 @@ export function StudioPage() {
   const [playing, setPlaying] = useState(false);
   const [carSpeedIdx, setCarSpeedIdx] = useState(1);
   const [isAskingQa, setIsAskingQa] = useState(false);
+  const [runningAsr, setRunningAsr] = useState(false);
+  const [selectedMediaJobId, setSelectedMediaJobId] = useState<string | null>(null);
   const playIntervalRef = useRef<number | null>(null);
+  const mediaElRef = useRef<HTMLMediaElement | null>(null);
+  const eventSourcesRef = useRef<Map<string, EventSource>>(new Map());
+  const renderRefreshSeqRef = useRef(0);
 
   const activeDeviceProfile = detectDeviceProfile();
   const activeProfileModules = useMemo(() => {
@@ -354,11 +361,161 @@ export function StudioPage() {
     };
   }, [authenticated, activeVideo, api]);
 
-  // Playback timer
+  const activeMediaJob = useMemo(() => {
+    if (!authenticated || activeVideo.is_sample) return null;
+    if (selectedMediaJobId) {
+      const explicit = renderJobs.find(
+        (j) =>
+          j.id === selectedMediaJobId &&
+          j.video_id === activeVideo.id &&
+          j.status === 'completed' &&
+          Boolean(j.output_path),
+      );
+      if (explicit) return explicit;
+    }
+    return (
+      renderJobs.find(
+        (j) =>
+          j.video_id === activeVideo.id &&
+          j.status === 'completed' &&
+          Boolean(j.output_path),
+      ) ?? null
+    );
+  }, [authenticated, activeVideo.id, activeVideo.is_sample, renderJobs, selectedMediaJobId]);
+
+  const activeMediaSrc = activeMediaJob ? api.renderMediaUrl(activeMediaJob.id) : null;
+
+  // Live SSE subscriptions for non-terminal render jobs (auto-close on terminal/unmount)
+  const nonTerminalRenderIds = useMemo(
+    () =>
+      renderJobs
+        .filter((j) => j.status === 'queued' || j.status === 'running' || j.status === 'waiting_daemon')
+        .map((j) => j.id)
+        .sort()
+        .join(','),
+    [renderJobs],
+  );
+
+  useEffect(() => {
+    if (!authenticated || typeof EventSource === 'undefined') return;
+    const activeIds = new Set(nonTerminalRenderIds ? nonTerminalRenderIds.split(',') : []);
+    const map = eventSourcesRef.current;
+
+    for (const [id, es] of map.entries()) {
+      if (!activeIds.has(id)) {
+        es.close();
+        map.delete(id);
+      }
+    }
+
+    for (const jobId of activeIds) {
+      if (map.has(jobId)) continue;
+      const es = new EventSource(api.jobEventsUrl(jobId), { withCredentials: true });
+      es.addEventListener('status', (ev) => {
+        try {
+          const data = JSON.parse((ev as MessageEvent).data) as {
+            id: string;
+            status: RenderJob['status'];
+            progress_pct: number;
+            output_path?: string | null;
+            error_message?: string | null;
+          };
+          setRenderJobs((prev) =>
+            prev.map((j) =>
+              j.id === data.id
+                ? {
+                    ...j,
+                    status: data.status,
+                    progress_pct: data.progress_pct,
+                    output_path: data.output_path ?? j.output_path,
+                    error_message: data.error_message ?? j.error_message,
+                  }
+                : j,
+            ),
+          );
+          if (
+            data.status === 'completed' ||
+            data.status === 'failed' ||
+            data.status === 'cancelled'
+          ) {
+            es.close();
+            map.delete(jobId);
+            const reqSeq = ++renderRefreshSeqRef.current;
+            void api
+              .listRenderJobs()
+              .then((fresh) => {
+                // Ignore superseded refresh responses so older snapshots never overwrite newer state.
+                if (reqSeq !== renderRefreshSeqRef.current) return;
+                // Merge refreshed jobs by id so newer jobs added after this request began are preserved.
+                setRenderJobs((prev) => {
+                  const isTerminal = (s: RenderJob['status']) =>
+                    s === 'completed' || s === 'failed' || s === 'cancelled';
+                  const byId = new Map(prev.map((item) => [item.id, item]));
+                  for (const item of fresh) {
+                    const existing = byId.get(item.id);
+                    // Hydrate metadata even on already-terminal jobs, while never reverting terminal -> non-terminal.
+                    if (!existing || !isTerminal(existing.status) || isTerminal(item.status)) {
+                      byId.set(item.id, item);
+                    }
+                  }
+                  const ordered: RenderJob[] = [];
+                  const seen = new Set<string>();
+                  for (const item of prev) {
+                    const merged = byId.get(item.id);
+                    if (merged && !seen.has(item.id)) {
+                      ordered.push(merged);
+                      seen.add(item.id);
+                    }
+                  }
+                  for (const item of fresh) {
+                    if (!seen.has(item.id)) {
+                      ordered.push(item);
+                      seen.add(item.id);
+                    }
+                  }
+                  return ordered;
+                });
+              })
+              .catch(() => {});
+          }
+        } catch {
+          // Ignore malformed SSE event payload
+        }
+      });
+      es.onerror = () => {
+        // Leave EventSource open on transient failures so the browser auto-reconnects;
+        // clean up only when the browser permanently transitions to CLOSED.
+        if (es.readyState === EventSource.CLOSED) {
+          es.close();
+          map.delete(jobId);
+        }
+      };
+      map.set(jobId, es);
+    }
+  }, [authenticated, nonTerminalRenderIds, api]);
+
+  useEffect(() => {
+    const map = eventSourcesRef.current;
+    return () => {
+      for (const es of map.values()) es.close();
+      map.clear();
+    };
+  }, []);
+
+  // Playback timer (used only when no real rendered media file is loaded)
   useEffect(() => {
     if (playIntervalRef.current !== null) {
       window.clearInterval(playIntervalRef.current);
       playIntervalRef.current = null;
+    }
+    const el = mediaElRef.current;
+    if (activeMediaSrc && el) {
+      if (playing) {
+        void el.play().catch(() => setPlaying(false));
+      } else {
+        el.pause();
+      }
+      return;
     }
     if (playing) {
       playIntervalRef.current = window.setInterval(() => {
@@ -372,7 +529,60 @@ export function StudioPage() {
         window.clearInterval(playIntervalRef.current);
       }
     };
-  }, [playing, activeTranscript.segments.length]);
+  }, [playing, activeMediaSrc, activeTranscript.segments.length]);
+
+  function seekToSegment(idx: number) {
+    const clamped = Math.max(0, Math.min(activeTranscript.segments.length - 1, idx));
+    setActiveSegmentIdx(clamped);
+    const seg = activeTranscript.segments[clamped];
+    const el = mediaElRef.current;
+    if (seg && el && activeMediaJob) {
+      const pacedMs = mapOrigToPaced(activeMediaJob.time_map_json, seg.start_ms);
+      try {
+        el.currentTime = pacedMs / 1000;
+      } catch {
+        // Ignore seek before metadata loaded
+      }
+    }
+  }
+
+  function handleMediaTimeUpdate() {
+    const el = mediaElRef.current;
+    if (!el || !activeMediaJob) return;
+    const origMs = mapPacedToOrig(activeMediaJob.time_map_json, el.currentTime * 1000);
+    const idx = activeTranscript.segments.findIndex(
+      (s) => origMs >= s.start_ms && origMs <= s.end_ms,
+    );
+    if (idx >= 0 && idx !== activeSegmentIdx) {
+      setActiveSegmentIdx(idx);
+    }
+  }
+
+  async function handleRunIndicAsr() {
+    if (!authenticated || activeVideo.is_sample || runningAsr) return;
+    setRunningAsr(true);
+    try {
+      const res = await api.runAsr(activeVideo.id, {
+        provider_chain: config.asr_provider_chain,
+        mode: 'codemix',
+        keyterm_pack_id: config.keyterm_pack_id,
+        extra_keyterms: config.extra_keyterms,
+      });
+      setTranscripts((prev) => ({ ...prev, [activeVideo.id]: res.transcript }));
+      setVideos((prev) =>
+        prev.map((v) => (v.id === activeVideo.id ? { ...v, status: 'ready' } : v)),
+      );
+      setActiveSegmentIdx(0);
+      setStatusNotice(
+        `Transcribed via ${res.transcript.provider} (${res.transcript.segments.length} segments, ${res.transcript.timestamp_granularity} timestamps).`,
+      );
+      void refreshCosts();
+    } catch (err) {
+      setStatusNotice(err instanceof Error ? err.message : 'Indic ASR run failed.');
+    } finally {
+      setRunningAsr(false);
+    }
+  }
 
   // Visible workspace nav items driven live by Per-Device Module Visibility toggles
   const visibleWorkspaceModes = useMemo(() => {
@@ -508,7 +718,7 @@ export function StudioPage() {
       (s) => Math.abs(s.start_ms - startMs) <= 5000 || s.start_ms >= startMs,
     );
     if (idx >= 0) {
-      setActiveSegmentIdx(idx);
+      seekToSegment(idx);
     }
   }
 
@@ -1057,6 +1267,18 @@ export function StudioPage() {
               {/* Strictly ONE filled primary CTA per view */}
               {mode === 'read' && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  {authenticated &&
+                    !activeVideo.is_sample &&
+                    (activeVideo.status === 'pending' || activeTranscript.provider === 'pending') && (
+                      <button
+                        type="button"
+                        className="kural-btn-outline"
+                        disabled={runningAsr}
+                        onClick={() => void handleRunIndicAsr()}
+                      >
+                        {runningAsr ? 'Running ASR…' : 'Run Indic ASR'}
+                      </button>
+                    )}
                   <button
                     type="button"
                     className="kural-btn-outline"
@@ -1105,7 +1327,7 @@ export function StudioPage() {
                       script={script}
                       onScriptChange={(sc) => updateParams({ script: sc })}
                       activeSegmentIdx={activeSegmentIdx}
-                      onSelectSegment={(idx) => setActiveSegmentIdx(idx)}
+                      onSelectSegment={(idx) => seekToSegment(idx)}
                       searchQuery={searchQuery}
                       onSearchChange={(q) => updateParams({ q: q || null })}
                       layoutIdPrefix="studio-read"
@@ -1143,6 +1365,12 @@ export function StudioPage() {
                       }
                     }}
                     onOpenCarListen={() => updateParams({ mode: 'car' })}
+                    onPlayArtifact={(job) => {
+                      setSelectedMediaJobId(job.id);
+                      setPlaying(true);
+                    }}
+                    mediaUrlForJob={(jobId) => api.renderMediaUrl(jobId)}
+                    activeMediaJobId={activeMediaJob?.id ?? null}
                     daemonOnline={daemonStatus.online}
                   />
                 )}
@@ -1224,17 +1452,13 @@ export function StudioPage() {
               speaker={activeVideo.channel_name ?? ''}
               segments={activeTranscript.segments}
               activeSegmentIdx={activeSegmentIdx}
-              onSelectSegment={(idx) => setActiveSegmentIdx(idx)}
+              onSelectSegment={(idx) => seekToSegment(idx)}
               script={script}
               onScriptChange={(sc) => updateParams({ script: sc })}
               playing={playing}
               onTogglePlay={() => setPlaying((p) => !p)}
-              onSkipBack={() => setActiveSegmentIdx((i) => Math.max(0, i - 1))}
-              onSkipForward={() =>
-                setActiveSegmentIdx((i) =>
-                  Math.min(activeTranscript.segments.length - 1, i + 1),
-                )
-              }
+              onSkipBack={() => seekToSegment(activeSegmentIdx - 1)}
+              onSkipForward={() => seekToSegment(activeSegmentIdx + 1)}
               pacedSec={paceEstimate.paced_sec}
               savedPct={paceEstimate.saved_pct}
               speedPresetIdx={carSpeedIdx}
@@ -1570,17 +1794,79 @@ export function StudioPage() {
           )}
         </main>
 
+        {/* Shared Rendered Media Player (kept mounted across read/pace/voice/car modes) */}
+        {activeMediaSrc && activeMediaJob && (
+          <div
+            aria-label="Rendered media player"
+            style={
+              mode === 'car'
+                ? {
+                    position: 'absolute',
+                    width: '1px',
+                    height: '1px',
+                    overflow: 'hidden',
+                    clipPath: 'inset(50%)',
+                    pointerEvents: 'none',
+                  }
+                : {
+                    padding: '10px 24px',
+                    borderTop: '1px solid var(--border)',
+                    background: 'var(--surface)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                  }
+            }
+          >
+            {mode !== 'car' && (
+              <span
+                className="kural-mono"
+                style={{ fontSize: '12px', color: 'var(--ink-muted)', whiteSpace: 'nowrap' }}
+              >
+                {activeMediaJob.job_type === 'pace_mp4' ? 'Paced MP4' : 'Car M4A'}
+              </span>
+            )}
+            {activeMediaJob.job_type === 'pace_mp4' ? (
+              <video
+                ref={(el) => {
+                  mediaElRef.current = el;
+                }}
+                src={activeMediaSrc}
+                controls
+                preload="metadata"
+                onTimeUpdate={handleMediaTimeUpdate}
+                onPlay={() => setPlaying(true)}
+                onPause={() => setPlaying(false)}
+                style={{
+                  width: mode === 'car' ? '1px' : '100%',
+                  maxHeight: '140px',
+                  borderRadius: 'var(--radius-sm)',
+                }}
+              />
+            ) : (
+              <audio
+                ref={(el) => {
+                  mediaElRef.current = el;
+                }}
+                src={activeMediaSrc}
+                controls
+                preload="metadata"
+                onTimeUpdate={handleMediaTimeUpdate}
+                onPlay={() => setPlaying(true)}
+                onPause={() => setPlaying(false)}
+                style={{ width: '100%' }}
+              />
+            )}
+          </div>
+        )}
+
         {/* Bottom Transport Dock */}
         {showTransport && activeSegment && (
           <TransportDock
             playing={playing}
             onTogglePlay={() => setPlaying((p) => !p)}
-            onSkipBack={() => setActiveSegmentIdx((i) => Math.max(0, i - 1))}
-            onSkipForward={() =>
-              setActiveSegmentIdx((i) =>
-                Math.min(activeTranscript.segments.length - 1, i + 1),
-              )
-            }
+            onSkipBack={() => seekToSegment(activeSegmentIdx - 1)}
+            onSkipForward={() => seekToSegment(activeSegmentIdx + 1)}
             activeTimestamp={formatTimestamp(activeSegment.start_ms)}
             activeSnippet={activeText}
             origSec={paceEstimate.original_sec}

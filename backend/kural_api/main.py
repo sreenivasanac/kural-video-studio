@@ -11,11 +11,14 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from kural_api.deps import (
     bootstrap_owner_user,
+    build_asr_router,
     build_llm_router,
     build_voice_service_deps,
     get_current_user,
 )
-from kural_api.routers import auth, config, cost, health, pacing, queues, rss, videos
+from kural_api.render_worker import RenderWorker
+from kural_api.routers import auth, config, cost, daemon, health, pacing, queues, rss, videos
+from kural_api.routers.daemon import DaemonHub
 from kural_core.config import AppSettings, get_settings
 from kural_core.db import create_engine_and_sessionmaker, init_db
 from kural_core.seed import seed_builtin_data
@@ -27,6 +30,8 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
     cfg = settings or get_settings()
     engine, session_factory = create_engine_and_sessionmaker(cfg.kural_db_url)
     voice_deps = build_voice_service_deps(session_factory, cfg)
+    daemon_hub = DaemonHub()
+    render_worker = RenderWorker(session_factory, cfg)
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
@@ -34,7 +39,9 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
         async with session_factory() as session:
             await seed_builtin_data(session)
             await bootstrap_owner_user(session, cfg)
+        await render_worker.recover_on_startup()
         yield
+        await render_worker.shutdown()
         await engine.dispose()
 
     application = FastAPI(
@@ -51,7 +58,10 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
     application.state.engine = engine
     application.state.session_factory = session_factory
     application.state.llm_router = build_llm_router(cfg)
+    application.state.asr_router = build_asr_router(cfg)
     application.state.voice_deps = voice_deps
+    application.state.daemon_hub = daemon_hub
+    application.state.render_worker = render_worker
 
     application.add_middleware(
         CORSMiddleware,
@@ -69,6 +79,7 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
 
     # Core routers
     application.include_router(health.router)
+    application.include_router(daemon.router)
     application.include_router(auth.router)
     application.include_router(videos.router)
     application.include_router(config.router)

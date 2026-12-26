@@ -28,6 +28,7 @@ def test_settings(tmp_path: Path) -> AppSettings:
         kural_db_url=f"sqlite+aiosqlite:///{db_file}",
         kural_media_dir=str(media_dir),
         kural_dev_mode=True,
+        kural_auto_render_download=False,
     )
 
 
