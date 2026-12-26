@@ -51,7 +51,7 @@ export function SummaryPanel({
     if (!trimmed || isAsking) return;
     try {
       await onAskQuestion(trimmed);
-      setQuestionInput('');
+      setQuestionInput((prev) => (prev.trim() === trimmed ? '' : prev));
     } catch {
       // Preserve draft question so user can retry without retyping.
     }

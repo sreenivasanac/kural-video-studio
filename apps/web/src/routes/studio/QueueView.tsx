@@ -45,6 +45,7 @@ export function QueueView({
   const [stages, setStages] = useState<BatchStage[]>(['ingest', 'asr', 'summary', 'car_m4a']);
   const [maxItemUsd, setMaxItemUsd] = useState(0.5);
   const [maxTotalUsd, setMaxTotalUsd] = useState(3.0);
+  const [submitting, setSubmitting] = useState(false);
 
   function toggleStage(stage: BatchStage) {
     setStages((prev) =>
@@ -59,7 +60,8 @@ export function QueueView({
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     const url = sourceUrl.trim();
-    if (!url) return;
+    if (!url || submitting) return;
+    setSubmitting(true);
     try {
       const ok = await onCreateQueue({
         name: queueName.trim() || 'New Discourse Batch',
@@ -76,6 +78,8 @@ export function QueueView({
       }
     } catch {
       // Keep draft inputs intact so the user can fix or retry.
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -107,6 +111,7 @@ export function QueueView({
               type="text"
               className="kural-field"
               value={sourceUrl}
+              disabled={submitting}
               onChange={(e) => setSourceUrl(e.target.value)}
               placeholder="https://www.youtube.com/playlist?list=PL..."
               required
@@ -122,6 +127,7 @@ export function QueueView({
               type="text"
               className="kural-field"
               value={queueName}
+              disabled={submitting}
               onChange={(e) => setQueueName(e.target.value)}
               placeholder="e.g. Margazhi Series 2026"
             />
@@ -242,9 +248,9 @@ export function QueueView({
             Items estimated over{' '}
             <span className="kural-mono">{formatMicrosUsd(usdToMicros(maxItemUsd))}</span> are skipped automatically before metered ASR/LLM runs.
           </span>
-          <button type="submit" className="kural-btn-primary">
+          <button type="submit" className="kural-btn-primary" disabled={submitting}>
             <Plus size={15} />
-            Queue batch
+            {submitting ? 'Queuing…' : 'Queue batch'}
           </button>
         </div>
       </form>

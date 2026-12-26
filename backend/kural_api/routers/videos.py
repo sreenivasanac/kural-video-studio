@@ -285,9 +285,11 @@ async def ingest_video(
             if raw_words is None:
                 raw_words = raw_seg.get("words_json")
             try:
+                if raw_words is not None and not isinstance(raw_words, list):
+                    raise ValueError("'words' / 'words_json' must be a list when provided.")
                 validated_words = (
                     [WordTiming.model_validate(w) for w in raw_words]
-                    if isinstance(raw_words, list)
+                    if raw_words is not None
                     else None
                 )
                 seg_contract = TranscriptSegmentContract(

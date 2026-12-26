@@ -54,12 +54,15 @@ export const App: React.FC = () => {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [handingOff, setHandingOff] = useState(false);
   const activeTabIdRef = useRef<number | null>(null);
+  const syncSeqRef = useRef(0);
 
   const displayedVideo: ActiveVideoPayload =
     liveVideo ?? SAMPLE_DISCOURSES[sampleId].payload;
 
   const syncFromActiveTab = useCallback(async () => {
+    const reqId = ++syncSeqRef.current;
     const { tabId, payload, pacerState: livePacer } = await fetchActiveTabContext();
+    if (reqId !== syncSeqRef.current) return;
     activeTabIdRef.current = tabId;
     setLiveVideo(payload);
     if (payload) {
