@@ -403,3 +403,57 @@ async def test_api_run_video_asr_persists_transcript_and_cost_ledger(
     ledger = await authed_client.get("/api/cost/ledger")
     assert ledger.status_code == 200
     assert any(entry["id"] == data["cost_ledger_id"] and entry["category"] == "asr" for entry in ledger.json())
+
+
+@pytest.mark.asyncio
+async def test_captions_fallback_still_enforces_budget_and_gemini_disabled(
+    authed_client: httpx.AsyncClient,
+    test_settings: object,
+) -> None:
+    from kural_core.asr import GeminiASRAdapter
+    from kural_core.config import AppSettings
+    from kural_core.db import create_engine_and_sessionmaker
+    from kural_core.models import Video as VideoModel
+
+    # Text-only Gemini adapter must stay unavailable until audio upload lands in M3
+    assert GeminiASRAdapter(api_key="fake-gemini-key").is_available() is False
+
+    assert isinstance(test_settings, AppSettings)
+    wav_path = test_settings.media_path / "audio" / "budget_fb.wav"
+    wav_path.parent.mkdir(parents=True, exist_ok=True)
+    wav_path.write_bytes(b"RIFF\x24\x00\x00\x00WAVEfmt \x10\x00\x00\x00" + b"\x00" * 64)
+
+    ing = await authed_client.post(
+        "/api/videos/ingest",
+        json={
+            "url": "https://www.youtube.com/watch?v=BudgetFb001",
+            "title": "Budget Guard Fallback Test",
+            "duration_sec": 20,
+        },
+    )
+    assert ing.status_code == 202
+    vid_id = ing.json()["video_id"]
+
+    engine, sf = create_engine_and_sessionmaker(test_settings.kural_db_url)
+    try:
+        async with sf() as s:
+            v = await s.get(VideoModel, vid_id)
+            assert v is not None
+            v.media_cache_json = {"local_path": str(wav_path)}
+            await s.commit()
+    finally:
+        await engine.dispose()
+
+    asgi_app = authed_client._transport.app  # type: ignore[attr-defined]
+    asgi_app.state.asr_router.register(SarvamSaarasV4Adapter(api_key="test-sarvam-key"))
+
+    # Tight cap of $0.0001 must reject fallback to Sarvam with HTTP 402 even when chain starts with captions
+    await authed_client.patch(
+        "/api/settings",
+        json={"settings": {"compute_budget": {"max_auto_spend_usd": 0.0001}}},
+    )
+    blocked = await authed_client.post(
+        f"/api/videos/{vid_id}/asr",
+        json={"provider_chain": ["captions", "sarvam:saaras:v4"], "mode": "codemix"},
+    )
+    assert blocked.status_code == 402, blocked.text

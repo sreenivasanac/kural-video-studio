@@ -183,17 +183,20 @@ async def create_render_job(
     await session.commit()
     await session.refresh(job)
 
-    # Dispatch immediately when cached media exists on disk or auto-download is enabled.
+    # Server RenderWorker only executes hetzner_cpu jobs. local_daemon jobs notify paired Macs via WS.
     cache = video.media_cache_json or {}
     cached_key = "video_local_path" if payload.job_type == "pace_mp4" else "local_path"
     has_cached = bool(cache.get(cached_key) and Path(str(cache[cached_key])).exists())
     render_worker = getattr(request.app.state, "render_worker", None)
-    if (
-        render_worker is not None
-        and initial_status == "queued"
-        and (has_cached or settings.kural_auto_render_download)
-    ):
-        render_worker.enqueue(job.id)
+    if effective_target == "hetzner_cpu":
+        if (
+            render_worker is not None
+            and initial_status == "queued"
+            and (has_cached or settings.kural_auto_render_download)
+        ):
+            render_worker.enqueue(job.id)
+    elif daemon_hub is not None and initial_status == "queued":
+        await daemon_hub.broadcast({"type": "job_available", "job_ids": [job.id]})
 
     return _render_job_dto(job)
 

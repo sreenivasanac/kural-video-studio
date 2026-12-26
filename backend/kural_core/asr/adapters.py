@@ -634,7 +634,9 @@ class GeminiASRAdapter:
         self._external_client = client
 
     def is_available(self) -> bool:
-        return bool(self.api_key)
+        # Disabled until real audio upload (inlineData / Gemini Files API) lands in M3.
+        # Returning False prevents saving text-only model output as an audio transcript.
+        return False
 
     def estimate_cost_micros(self, duration_sec: int, opts: ASROptions) -> int:
         _ = opts

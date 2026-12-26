@@ -346,11 +346,16 @@ class YtDlpWrapper:
         )
         try:
             stdout_b, _ = await asyncio.wait_for(proc.communicate(), timeout=20.0)
-        except (TimeoutError, asyncio.CancelledError):
+        except TimeoutError:
             with contextlib.suppress(ProcessLookupError):
                 proc.kill()
             await proc.wait()
             return 0
+        except asyncio.CancelledError:
+            with contextlib.suppress(ProcessLookupError):
+                proc.kill()
+            await proc.wait()
+            raise
         if proc.returncode != 0:
             return 0
         raw = stdout_b.decode("utf-8", errors="replace").strip()

@@ -210,3 +210,47 @@ async def test_render_paced_mp4_with_auto_encoder(tmp_path: Path) -> None:
     probe = await probe_media_info(out_mp4)
     assert probe.has_video and probe.has_audio
     assert probe.duration_ms < 3600
+
+
+@pytest.mark.asyncio
+async def test_chapter_export_reads_source_offset_not_time_zero(tmp_path: Path) -> None:
+    # First 3s are complete silence; 3s-6s contain an audible 440Hz tone.
+    src_wav = tmp_path / "silence_then_tone.wav"
+    out_m4a = tmp_path / "chapter_3_to_6.m4a"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-hide_banner",
+            "-f",
+            "lavfi",
+            "-i",
+            "anullsrc=r=16000:cl=mono:d=3",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=440:duration=3",
+            "-filter_complex",
+            "[0:a][1:a]concat=n=2:v=0:a=1[a]",
+            "-map",
+            "[a]",
+            "-ac",
+            "1",
+            "-ar",
+            "16000",
+            str(src_wav),
+        ],
+        check=True,
+        capture_output=True,
+    )
+
+    cfg = PacingConfig(base_speed=1.0, pause_floor_ms=250, silence_speed=2.0)
+    full_edl = build_edl_from_intervals([SpeechInterval(start_ms=3000, end_ms=6000)], 6000, cfg)
+    chapter_edl = slice_and_rebase_edl(full_edl, 3000, 6000, rebase_orig=False)
+    assert chapter_edl[0].orig_start_ms == 3000
+    assert chapter_edl[0].paced_start_ms == 0
+
+    res = await render_car_m4a(src_wav, out_m4a, chapter_edl, title="Chapter 2")
+    assert res.time_map[0] == [3000, 0]
+    # Audible tone must be present (if renderer had read [0, 3s] silence, loudness would be None / -inf).
+    assert res.lufs_integrated is not None and res.lufs_integrated > -30.0

@@ -10,6 +10,7 @@ import platform
 import plistlib
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -131,6 +132,165 @@ def _http_ws_url(server_url: str, ws_path: str) -> str:
     return ws_base + (ws_path if ws_path.startswith("/") else f"/{ws_path}")
 
 
+async def execute_claimed_job(
+    cfg: dict[str, Any],
+    job_payload: dict[str, Any],
+    ws: Any | None = None,
+) -> None:
+    """Execute a claimed ``local_daemon`` render job locally and upload the artifact."""
+    from kural_core.contracts import PacingConfig
+    from kural_core.ingestion import YtDlpWrapper
+    from kural_pacing import (
+        ChapterMarker,
+        build_edl_from_intervals,
+        detect_speech_intervals,
+        extract_pcm_wav_16k,
+        render_car_m4a,
+        render_paced_mp4,
+        slice_and_rebase_edl,
+    )
+
+    job_id = str(job_payload["job_id"])
+    job_type = str(job_payload["job_type"])
+    video_id = str(job_payload["video_id"])
+    source_url = str(job_payload["source_url"])
+    title = str(job_payload.get("title") or video_id)
+    params = dict(job_payload.get("params_json") or {})
+    raw_chapters = job_payload.get("chapters") or []
+    chapters = [
+        ChapterMarker(
+            title=str(c["title"]),
+            start_ms=max(0, int(c.get("start_ms", 0))),
+            end_ms=int(c["end_ms"]) if c.get("end_ms") is not None else None,
+        )
+        for c in raw_chapters
+        if isinstance(c, dict) and c.get("title")
+    ]
+
+    headers = {
+        "X-Kural-Daemon-Id": str(cfg["daemon_id"]),
+        "X-Kural-Daemon-Secret": str(cfg["hmac_secret"]),
+    }
+    complete_url = f"{str(cfg['server_url']).rstrip('/')}/api/daemon/jobs/{job_id}/complete"
+
+    async def _send_progress(pct: int) -> None:
+        if ws is not None:
+            with contextlib.suppress(Exception):
+                await ws.send(json.dumps({"type": "job_progress", "job_id": job_id, "progress_pct": pct}))
+
+    try:
+        with tempfile.TemporaryDirectory(prefix=f"kural_daemon_{job_id[:8]}_") as tmpdir:
+            tmp = Path(tmpdir)
+            ytdlp = YtDlpWrapper()
+            media_ref = (
+                await ytdlp.download_video(source_url, video_id, tmp)
+                if job_type == "pace_mp4"
+                else await ytdlp.download_audio(source_url, video_id, tmp)
+            )
+            src_path = Path(media_ref.local_path or "")
+            await _send_progress(35)
+
+            pcm_wav = await extract_pcm_wav_16k(src_path, tmp / "pcm16.wav")
+            intervals, total_ms, _engine = await asyncio.to_thread(detect_speech_intervals, pcm_wav)
+            await _send_progress(60)
+
+            pacing_cfg = PacingConfig.model_validate(params.get("pacing") or {})
+            edl = build_edl_from_intervals(intervals, total_ms, pacing_cfg)
+            ch_start = params.get("chapter_range_start_ms")
+            ch_end = params.get("chapter_range_end_ms")
+            if ch_start is not None or ch_end is not None:
+                edl = slice_and_rebase_edl(edl, ch_start, ch_end, rebase_orig=False)
+                if not edl:
+                    raise RuntimeError("Selected chapter range produced an empty EDL.")
+                lo_ms = max(0, int(ch_start)) if ch_start is not None else edl[0].orig_start_ms
+                hi_ms = int(ch_end) if ch_end is not None else edl[-1].orig_end_ms
+                chapters = [
+                    ChapterMarker(
+                        title=ch.title,
+                        start_ms=max(lo_ms, ch.start_ms),
+                        end_ms=min(hi_ms, ch.end_ms) if ch.end_ms is not None else hi_ms,
+                    )
+                    for ch in chapters
+                    if (ch.end_ms is None or ch.end_ms > lo_ms) and ch.start_ms < hi_ms
+                ]
+
+            ext = "mp4" if job_type == "pace_mp4" else "m4a"
+            out_path = tmp / f"{job_id}.{ext}"
+            if job_type == "pace_mp4":
+                res = await render_paced_mp4(src_path, out_path, edl, chapters=chapters or None, title=title)
+            else:
+                res = await render_car_m4a(src_path, out_path, edl, chapters=chapters or None, title=title)
+            await _send_progress(90)
+
+            mime = "video/mp4" if ext == "mp4" else "audio/mp4"
+            form_data = {
+                "status": "completed",
+                "duration_ms": str(res.duration_ms),
+                "time_map_json": json.dumps(res.time_map),
+                "encoder_used": res.encoder_used,
+            }
+            if res.lufs_integrated is not None:
+                form_data["lufs_integrated"] = str(res.lufs_integrated)
+
+            async with httpx.AsyncClient(timeout=300.0) as client:
+                with out_path.open("rb") as fh:
+                    resp = await client.post(
+                        complete_url,
+                        headers=headers,
+                        data=form_data,
+                        files={"file": (out_path.name, fh, mime)},
+                    )
+                    resp.raise_for_status()
+    except Exception as exc:  # noqa: BLE001
+        with contextlib.suppress(Exception):
+            async with httpx.AsyncClient(timeout=20.0) as client:
+                await client.post(
+                    complete_url,
+                    headers=headers,
+                    data={"status": "failed", "error_message": str(exc)[:500]},
+                )
+
+
+async def _claim_and_drain_jobs(
+    cfg: dict[str, Any],
+    ws: Any,
+    claim_sem: asyncio.Semaphore,
+) -> None:
+    if claim_sem.locked():
+        return
+    async with claim_sem:
+        claim_url = f"{str(cfg['server_url']).rstrip('/')}/api/daemon/jobs/claim"
+        headers = {
+            "X-Kural-Daemon-Id": str(cfg["daemon_id"]),
+            "X-Kural-Daemon-Secret": str(cfg["hmac_secret"]),
+        }
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            while True:
+                try:
+                    resp = await client.post(claim_url, headers=headers)
+                    if resp.status_code == 204:
+                        return
+                    resp.raise_for_status()
+                    job_payload = resp.json()
+                except Exception:  # noqa: BLE001
+                    return
+                await execute_claimed_job(cfg, job_payload, ws=ws)
+
+
+async def _heartbeat_sender(ws: Any, heartbeat_sec: float) -> None:
+    """Emit periodic heartbeats on a fixed interval independent of inbound messages."""
+    while True:
+        await asyncio.sleep(heartbeat_sec)
+        await ws.send(
+            json.dumps(
+                {
+                    "type": "heartbeat",
+                    "capabilities": detect_capabilities(),
+                }
+            )
+        )
+
+
 async def start_local_health_server(
     health_fn: Any,
     *,
@@ -196,9 +356,11 @@ async def run_daemon_loop(
     cfg = load_daemon_config(config_path)
     ws_url = _http_ws_url(cfg["server_url"], cfg.get("ws_path", "/api/daemon/ws"))
     local_srv = await start_local_health_server(health_fn, port=port)
+    claim_sem = asyncio.Semaphore(1)
     backoff = 1.0
     try:
         while True:
+            worker_tasks: set[asyncio.Task[None]] = set()
             try:
                 async with websockets.connect(ws_url, ping_interval=20, ping_timeout=20) as ws:
                     await ws.send(
@@ -210,25 +372,58 @@ async def run_daemon_loop(
                             }
                         )
                     )
+                    raw_ready = await asyncio.wait_for(ws.recv(), timeout=15.0)
+                    ready_msg = json.loads(raw_ready)
+                    if ready_msg.get("type") != "ready":
+                        raise RuntimeError(f"Unexpected daemon auth response: {ready_msg}")
                     backoff = 1.0
-                    while True:
-                        await ws.send(
-                            json.dumps(
-                                {
-                                    "type": "heartbeat",
-                                    "capabilities": detect_capabilities(),
-                                }
-                            )
-                        )
-                        try:
-                            await asyncio.wait_for(ws.recv(), timeout=heartbeat_sec)
-                        except TimeoutError:
-                            continue
+
+                    # Drain any waiting/queued local_daemon jobs immediately upon connecting
+                    initial_drain = asyncio.create_task(_claim_and_drain_jobs(cfg, ws, claim_sem))
+                    worker_tasks.add(initial_drain)
+                    initial_drain.add_done_callback(worker_tasks.discard)
+
+                    async def _receiver(
+                        socket: Any = ws,
+                        tasks: set[asyncio.Task[None]] = worker_tasks,
+                    ) -> None:
+                        async for raw in socket:
+                            try:
+                                msg = json.loads(raw)
+                            except json.JSONDecodeError:
+                                continue
+                            if msg.get("type") in {"job_available", "ready"} or msg.get("promoted_jobs"):
+                                drain_task = asyncio.create_task(
+                                    _claim_and_drain_jobs(cfg, socket, claim_sem)
+                                )
+                                tasks.add(drain_task)
+                                drain_task.add_done_callback(tasks.discard)
+
+                    hb_task = asyncio.create_task(_heartbeat_sender(ws, heartbeat_sec))
+                    recv_task = asyncio.create_task(_receiver())
+                    done, pending = await asyncio.wait(
+                        {hb_task, recv_task}, return_when=asyncio.FIRST_COMPLETED
+                    )
+                    for t in pending:
+                        t.cancel()
+                    for t in pending:
+                        with contextlib.suppress(asyncio.CancelledError, Exception):
+                            await t
+                    for t in done:
+                        exc = t.exception()
+                        if exc is not None:
+                            raise exc
             except asyncio.CancelledError:
                 raise
             except Exception:  # noqa: BLE001
                 await asyncio.sleep(backoff)
                 backoff = min(60.0, backoff * 2.0)
+            finally:
+                for t in list(worker_tasks):
+                    t.cancel()
+                for t in list(worker_tasks):
+                    with contextlib.suppress(asyncio.CancelledError, Exception):
+                        await t
     finally:
         local_srv.close()
         await local_srv.wait_closed()

@@ -121,6 +121,36 @@ async def test_daemon_pair_heartbeat_promote_and_apple_fm_probe(
     assert promoted_job.status_code == 200
     assert promoted_job.json()["status"] == "queued"
 
+    # 8. Atomic daemon claim -> second claim returns 204 -> complete uploads artifact -> HTTP 206
+    headers = {"X-Kural-Daemon-Id": daemon_id, "X-Kural-Daemon-Secret": hmac_secret}
+    claimed = await authed_client.post("/api/daemon/jobs/claim", headers=headers)
+    assert claimed.status_code == 200, claimed.text
+    assert claimed.json()["job_id"] == job_id
+
+    empty_claim = await authed_client.post("/api/daemon/jobs/claim", headers=headers)
+    assert empty_claim.status_code == 204
+
+    fake_mp4 = b"\x00\x00\x00\x18ftypmp42" + b"A" * 200
+    done = await authed_client.post(
+        f"/api/daemon/jobs/{job_id}/complete",
+        headers=headers,
+        data={
+            "status": "completed",
+            "duration_ms": "4000",
+            "encoder_used": "h264_videotoolbox",
+            "time_map_json": json.dumps([[0, 0], [5000, 4000]]),
+        },
+        files={"file": ("paced.mp4", fake_mp4, "video/mp4")},
+    )
+    assert done.status_code == 200, done.text
+    assert done.json()["status"] == "completed"
+
+    media = await authed_client.get(
+        f"/api/renders/{job_id}/media", headers={"Range": "bytes=0-31"}
+    )
+    assert media.status_code == 206
+    assert len(media.content) == 32
+
 
 @pytest.mark.asyncio
 async def test_render_worker_and_http_206_range_streaming(

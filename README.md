@@ -39,7 +39,7 @@ Verified in Milestone 2 (building on Milestone 1):
 
 - Live Sarvam `saaras:v4` spike ([results](docs/research/sarvam-spike-results.md)): 3 real YouTube clips (`R3No-fFeiKs` 25 s Tanglish REST in 2.60 s with 46/46 timed words, `G320aawWnH4` 45 s Tamil Upanyasam 5-step Batch on AWS in 8.64 s with 83/83 timed words, and `kRVveygyTfw` 45 s English and Sanskrit 5-step Batch on AWS in 8.64 s with 111/111 timed words). Total estimated cost: `$0.009905`, with `0` null word timestamps across `240` words.
 - M4 Pro pacing render smoke (`G320aawWnH4` 45 s excerpt, `base_speed=1.25`, `pause_floor_ms=250`, `silence_speed=3.0`): `h264_videotoolbox` detected, `pysilero_vad` ran in `0.13 s` (`11` speech intervals), Car M4A rendered in `1.049 s` (`45,000 ms` to `35,000 ms`, `22.22%` trimmed, `287,104 bytes`, `-16.33 LUFS`).
-- Backend tests and contract: `uv run pytest -v` passed 59/59 tests with 0 warnings (including `POST /api/videos/{id}/asr`, 5-step Sarvam Batch, `pysilero_vad` and FFmpeg/VideoToolbox rendering, `DaemonPairToken` pairing and heartbeat promotion, HTTP 206/416 range streaming, and `kural_voice` AST boundary). `uv run ruff check .` reported 0 errors; Alembic upgrades cleanly from `0001_initial_schema` to `0002_daemon_pair_tokens (head)`; `openapi.json` exports OpenAPI 3.1.0 with 56 paths.
+- Backend tests and contract: `uv run pytest -v` passed 61/61 tests with 0 warnings (including `POST /api/videos/{id}/asr`, per-provider budget enforcement on captions fallback, 5-step Sarvam Batch, `pysilero_vad` and FFmpeg/VideoToolbox chapter rendering, atomic `DaemonPairToken` pairing, daemon claim/upload endpoints, HTTP 206/416 range streaming, and `kural_voice` AST boundary). `uv run ruff check .` reported 0 errors; Alembic upgrades cleanly from `0001_initial_schema` to `0002_daemon_pair_tokens (head)`; `openapi.json` exports OpenAPI 3.1.0 with 58 paths.
 - TypeScript and builds: unified `pnpm run typecheck` and `pnpm run build` passed across `packages/shared-types`, `packages/ui`, `apps/web`, and `apps/extension`.
 - Frontend unit tests: `pnpm run test:web` passed 8/8 Vitest tests (including monotonic `mapOrigToPaced` and `mapPacedToOrig` round-trip checks); `pnpm run test:ext` passed 18/18 Vitest tests.
 - Live full-stack browser, SSE, and byte-range check: Playwright against live `kural_api` (`127.0.0.1:8080`) and `@kural/web` preview (`127.0.0.1:4173`) passed desktop (`1440x900`) and phone (`390x844`) checks on `/app?mode=pace` and `/app?mode=read` with rendered `<audio>` playback, Play/Save artifact controls, `0` console errors, `0` page errors, `0` HTTP `>=400` errors, and `0` horizontal overflows. Live SSE emitted `event: status` and `: keepalive` through completion, and both `/api/renders/{id}/media` and `/rss/{token}/media/{id}.m4a` returned HTTP `206 Partial Content` for `Range: bytes=0-63`.
@@ -119,7 +119,7 @@ backend/
   kural_daemon/       Local Mac M4 Pro daemon CLI, pairing, local health server, WS worker, and launchd plist
   alembic/            Database schema migrations (0001_initial_schema, 0002_daemon_pair_tokens)
   scripts/            Live Sarvam Indic spike script
-  tests/              Pytest suite (59 tests)
+  tests/              Pytest suite (61 tests)
 docs/
   DESIGN_PLAN.md      Full engineering specification
   design/             Promoted Direction A prototype, states frames, and archived B/C options

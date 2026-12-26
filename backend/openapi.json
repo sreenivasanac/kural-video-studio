@@ -459,6 +459,87 @@
         "title": "BatchQueueResponse",
         "type": "object"
       },
+      "Body_complete_daemon_job_api_daemon_jobs__job_id__complete_post": {
+        "properties": {
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
+          },
+          "encoder_used": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Encoder Used"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "contentMediaType": "application/octet-stream",
+                "format": "binary",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "lufs_integrated": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lufs Integrated"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "time_map_json": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Map Json"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "Body_complete_daemon_job_api_daemon_jobs__job_id__complete_post",
+        "type": "object"
+      },
       "CarExportConfig": {
         "description": "Feature 5: Car / audio-only fast export (M4A + private podcast RSS).",
         "properties": {
@@ -4627,6 +4708,157 @@
           }
         },
         "summary": "Daemon Heartbeat",
+        "tags": [
+          "daemon"
+        ]
+      }
+    },
+    "/api/daemon/jobs/claim": {
+      "post": {
+        "operationId": "claim_daemon_job_api_daemon_jobs_claim_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-kural-daemon-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Kural-Daemon-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-kural-daemon-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Kural-Daemon-Secret"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Claim Daemon Job Api Daemon Jobs Claim Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Claim Daemon Job",
+        "tags": [
+          "daemon"
+        ]
+      }
+    },
+    "/api/daemon/jobs/{job_id}/complete": {
+      "post": {
+        "operationId": "complete_daemon_job_api_daemon_jobs__job_id__complete_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-kural-daemon-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Kural-Daemon-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-kural-daemon-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Kural-Daemon-Secret"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_complete_daemon_job_api_daemon_jobs__job_id__complete_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Complete Daemon Job Api Daemon Jobs  Job Id  Complete Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Complete Daemon Job",
         "tags": [
           "daemon"
         ]

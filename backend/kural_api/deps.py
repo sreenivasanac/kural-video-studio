@@ -18,7 +18,6 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from kural_core.asr import (
     ASRRouter,
     CaptionsASRAdapter,
-    GeminiASRAdapter,
     IndicConformerAdapter,
     KaptureV3Adapter,
     SarvamSaarasV4Adapter,
@@ -146,12 +145,13 @@ def build_llm_router(settings: AppSettings) -> LLMRouter:
 
 
 def build_asr_router(settings: AppSettings) -> ASRRouter:
-    """Construct the pluggable ``ASRRouter`` from environment settings."""
+    """Construct the pluggable ``ASRRouter`` from environment settings.
+
+    Note: ``GeminiASRAdapter`` is omitted until audio upload (Files API) lands in M3.
+    """
     router = ASRRouter()
     router.register(CaptionsASRAdapter())
     router.register(SarvamSaarasV4Adapter(settings.sarvam_api_key))
-    router.register(GeminiASRAdapter(settings.gemini_api_key, model="gemini-3.5-flash"))
-    router.register(GeminiASRAdapter(settings.gemini_api_key, model="gemini-3-pro"))
     router.register(IndicConformerAdapter())
     router.register(ShrutiAdapter())
     router.register(KaptureV3Adapter(settings.kapture_api_key))

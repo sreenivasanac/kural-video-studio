@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import hmac
 import json
 import secrets
@@ -11,19 +12,25 @@ from typing import Any
 from fastapi import (
     APIRouter,
     Depends,
+    File,
+    Form,
     Header,
     HTTPException,
     Request,
+    Response,
+    UploadFile,
     WebSocket,
     WebSocketDisconnect,
     status,
 )
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kural_api.deps import get_current_user, get_db_session, hash_secret_token
-from kural_core.models import DaemonPairToken, PairedDaemon, RenderJob, User
+from kural_api.deps import get_app_settings, get_current_user, get_db_session, hash_secret_token
+from kural_api.render_worker import _load_chapters
+from kural_core.config import AppSettings
+from kural_core.models import DaemonPairToken, PairedDaemon, RenderJob, User, Video
 
 router = APIRouter(tags=["daemon"])
 
@@ -117,13 +124,19 @@ class DaemonHub:
             self.unregister(daemon_id, ws)
             return False
 
+    async def broadcast(self, payload: dict[str, Any]) -> int:
+        delivered = 0
+        for daemon_id in list(self._connections.keys()):
+            if await self.send_json(daemon_id, payload):
+                delivered += 1
+        return delivered
+
 
 async def _promote_waiting_jobs(
     session: AsyncSession,
-    render_worker: Any | None,
-    *,
-    auto_download: bool = True,
+    daemon_hub: DaemonHub | None,
 ) -> list[str]:
+    """Promote ``waiting_daemon`` jobs to ``queued`` and notify connected daemons (never run on server)."""
     waiting = list(
         (await session.scalars(select(RenderJob).where(RenderJob.status == "waiting_daemon"))).all()
     )
@@ -133,9 +146,8 @@ async def _promote_waiting_jobs(
         promoted_ids.append(job.id)
     if promoted_ids:
         await session.commit()
-        if render_worker is not None and auto_download:
-            for jid in promoted_ids:
-                render_worker.enqueue(jid)
+        if daemon_hub is not None and daemon_hub.is_online():
+            await daemon_hub.broadcast({"type": "job_available", "job_ids": promoted_ids})
     return promoted_ids
 
 
@@ -195,8 +207,23 @@ async def pair_daemon(
     if exp is None or now > exp:
         raise HTTPException(status_code=401, detail="Pairing token expired.")
 
+    # Atomic conditional redemption prevents concurrent pairing requests from reusing one token.
+    # Use synchronize_session=False so SQLite offset-naive datetimes are compared purely in SQL.
+    redeem_result = await session.execute(
+        update(DaemonPairToken)
+        .where(
+            DaemonPairToken.id == row.id,
+            DaemonPairToken.redeemed_at.is_(None),
+            DaemonPairToken.expires_at >= now,
+        )
+        .values(redeemed_at=now)
+        .execution_options(synchronize_session=False)
+    )
+    if redeem_result.rowcount != 1:
+        await session.rollback()
+        raise HTTPException(status_code=409, detail="Pairing token already redeemed or expired.")
+
     hmac_secret = f"kural_dsec_{secrets.token_urlsafe(32)}"
-    row.redeemed_at = now
     daemon = PairedDaemon(
         name=payload.name,
         tailscale_host=payload.tailscale_host,
@@ -237,11 +264,165 @@ async def daemon_heartbeat(
         daemon.capabilities_json = {"capabilities": list(payload.capabilities)}
     await session.commit()
 
-    render_worker = getattr(request.app.state, "render_worker", None)
-    cfg = getattr(request.app.state, "settings", None)
-    auto_dl = bool(getattr(cfg, "kural_auto_render_download", True))
-    promoted = await _promote_waiting_jobs(session, render_worker, auto_download=auto_dl)
+    daemon_hub: DaemonHub | None = getattr(request.app.state, "daemon_hub", None)
+    promoted = await _promote_waiting_jobs(session, daemon_hub)
     return DaemonHeartbeatResponse(ok=True, promoted_jobs=len(promoted), server_time=now)
+
+
+@router.post("/api/daemon/jobs/claim")
+async def claim_daemon_job(
+    x_kural_daemon_id: str | None = Header(default=None),
+    x_kural_daemon_secret: str | None = Header(default=None),
+    session: AsyncSession = Depends(get_db_session),
+) -> Any:
+    daemon = await _verify_daemon_secret(session, x_kural_daemon_id, x_kural_daemon_secret)
+    if daemon is None:
+        raise HTTPException(status_code=401, detail="Invalid daemon credentials.")
+
+    candidates = list(
+        (
+            await session.scalars(
+                select(RenderJob)
+                .where(
+                    RenderJob.compute_target == "local_daemon",
+                    RenderJob.status == "queued",
+                )
+                .order_by(RenderJob.created_at.asc())
+                .limit(5)
+            )
+        ).all()
+    )
+    claimed_job: RenderJob | None = None
+    for cand in candidates:
+        res = await session.execute(
+            update(RenderJob)
+            .where(RenderJob.id == cand.id, RenderJob.status == "queued")
+            .values(status="running", progress_pct=10)
+            .execution_options(synchronize_session=False)
+        )
+        if res.rowcount == 1:
+            await session.commit()
+            claimed_job = await session.get(RenderJob, cand.id, populate_existing=True)
+            break
+
+    if claimed_job is None:
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    video = await session.get(Video, claimed_job.video_id)
+    if video is None:
+        claimed_job.status = "failed"
+        claimed_job.error_message = "Associated video not found."
+        claimed_job.completed_at = datetime.now(UTC)
+        await session.commit()
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    chapters = await _load_chapters(session, video.id)
+    return {
+        "job_id": claimed_job.id,
+        "video_id": video.id,
+        "source_url": video.source_url,
+        "title": video.title,
+        "job_type": claimed_job.job_type,
+        "params_json": dict(claimed_job.params_json or {}),
+        "chapters": [c.model_dump() for c in chapters],
+    }
+
+
+@router.post("/api/daemon/jobs/{job_id}/complete")
+async def complete_daemon_job(
+    job_id: str,
+    status_val: str = Form(..., alias="status"),
+    duration_ms: int | None = Form(default=None),
+    time_map_json: str | None = Form(default=None),
+    encoder_used: str | None = Form(default=None),
+    lufs_integrated: float | None = Form(default=None),
+    error_message: str | None = Form(default=None),
+    file: UploadFile | None = File(default=None),
+    x_kural_daemon_id: str | None = Header(default=None),
+    x_kural_daemon_secret: str | None = Header(default=None),
+    session: AsyncSession = Depends(get_db_session),
+    settings: AppSettings = Depends(get_app_settings),
+) -> dict[str, Any]:
+    daemon = await _verify_daemon_secret(session, x_kural_daemon_id, x_kural_daemon_secret)
+    if daemon is None:
+        raise HTTPException(status_code=401, detail="Invalid daemon credentials.")
+    if status_val not in {"completed", "failed"}:
+        raise HTTPException(status_code=422, detail="status must be 'completed' or 'failed'.")
+
+    job = await session.get(RenderJob, job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail=f"Render job '{job_id}' not found.")
+    if job.compute_target != "local_daemon":
+        raise HTTPException(status_code=409, detail="Job is not targeted to local_daemon.")
+    if job.status == "cancelled":
+        return {"ok": True, "job_id": job.id, "status": "cancelled"}
+
+    now = datetime.now(UTC)
+    if status_val == "failed":
+        job.status = "failed"
+        job.error_message = (error_message or "Daemon render failed.")[:500]
+        job.completed_at = now
+        await session.commit()
+        return {"ok": True, "job_id": job.id, "status": "failed"}
+
+    if file is None:
+        raise HTTPException(status_code=422, detail="Artifact file is required when status='completed'.")
+
+    renders_dir = settings.media_path / "renders"
+    renders_dir.mkdir(parents=True, exist_ok=True)
+    ext = "mp4" if job.job_type == "pace_mp4" else "m4a"
+    rel_out = f"renders/{job.id}.{ext}"
+    abs_out = (settings.media_path / rel_out).resolve()
+    if not abs_out.is_relative_to(settings.media_path.resolve()):
+        raise HTTPException(status_code=400, detail="Invalid job artifact path.")
+
+    byte_count = 0
+    try:
+        with abs_out.open("wb") as fh:
+            while True:
+                chunk = await file.read(65_536)
+                if not chunk:
+                    break
+                byte_count += len(chunk)
+                fh.write(chunk)
+    except Exception:
+        with contextlib.suppress(OSError):
+            abs_out.unlink(missing_ok=True)
+        raise
+
+    parsed_time_map = None
+    if time_map_json:
+        try:
+            loaded = json.loads(time_map_json)
+            if isinstance(loaded, list):
+                parsed_time_map = loaded
+        except json.JSONDecodeError:
+            parsed_time_map = None
+
+    job.status = "completed"
+    job.progress_pct = 100
+    job.output_path = rel_out
+    job.output_bytes = byte_count
+    if duration_ms is not None and duration_ms > 0:
+        job.output_duration_sec = max(1, int(round(duration_ms / 1000.0)))
+    if parsed_time_map is not None:
+        job.time_map_json = parsed_time_map
+    merged_params = dict(job.params_json or {})
+    if encoder_used:
+        merged_params["encoder_used"] = encoder_used
+    if lufs_integrated is not None:
+        merged_params["lufs_integrated"] = lufs_integrated
+    job.params_json = merged_params
+    job.completed_at = now
+    await session.commit()
+
+    return {
+        "ok": True,
+        "job_id": job.id,
+        "status": "completed",
+        "output_path": rel_out,
+        "output_bytes": byte_count,
+    }
 
 
 @router.get("/api/daemon/status", response_model=DaemonStatusResponse)
@@ -282,7 +463,6 @@ async def daemon_websocket(websocket: WebSocket) -> None:
     await websocket.accept()
     session_factory = websocket.app.state.session_factory
     daemon_hub: DaemonHub = websocket.app.state.daemon_hub
-    render_worker = getattr(websocket.app.state, "render_worker", None)
 
     daemon_id = websocket.headers.get("x-kural-daemon-id")
     secret = websocket.headers.get("x-kural-daemon-secret")
@@ -299,8 +479,6 @@ async def daemon_websocket(websocket: WebSocket) -> None:
             await websocket.close(code=4401)
             return
 
-    cfg = getattr(websocket.app.state, "settings", None)
-    auto_dl = bool(getattr(cfg, "kural_auto_render_download", True))
     async with session_factory() as session:
         daemon = await _verify_daemon_secret(session, daemon_id, secret)
         if daemon is None:
@@ -308,7 +486,7 @@ async def daemon_websocket(websocket: WebSocket) -> None:
             return
         daemon.last_heartbeat_at = datetime.now(UTC)
         await session.commit()
-        promoted = await _promote_waiting_jobs(session, render_worker, auto_download=auto_dl)
+        promoted = await _promote_waiting_jobs(session, daemon_hub)
 
     daemon_hub.register(daemon_id, websocket)
     await websocket.send_json({"type": "ready", "daemon_id": daemon_id, "promoted_jobs": promoted})
@@ -330,9 +508,7 @@ async def daemon_websocket(websocket: WebSocket) -> None:
                         if isinstance(caps, list) and caps:
                             row.capabilities_json = {"capabilities": [str(c) for c in caps]}
                         await session.commit()
-                    promoted = await _promote_waiting_jobs(
-                        session, render_worker, auto_download=auto_dl
-                    )
+                    promoted = await _promote_waiting_jobs(session, daemon_hub)
                 await websocket.send_json({"type": "ack", "promoted_jobs": promoted})
             elif mtype == "job_progress" and msg.get("job_id"):
                 async with session_factory() as session:

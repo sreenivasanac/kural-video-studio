@@ -39,6 +39,7 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
         async with session_factory() as session:
             await seed_builtin_data(session)
             await bootstrap_owner_user(session, cfg)
+        await render_worker.recover_on_startup()
         yield
         await render_worker.shutdown()
         await engine.dispose()

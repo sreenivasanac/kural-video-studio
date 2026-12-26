@@ -122,12 +122,56 @@ class RenderWorker:
             await session.commit()
             return True
 
+    async def recover_on_startup(self) -> None:
+        """Recover orphaned ``hetzner_cpu`` render jobs left behind by a previous process."""
+        async with self._session_factory() as session:
+            running = list(
+                (
+                    await session.scalars(
+                        select(RenderJob).where(
+                            RenderJob.status == "running",
+                            RenderJob.compute_target == "hetzner_cpu",
+                        )
+                    )
+                ).all()
+            )
+            for job in running:
+                job.status = "failed"
+                job.error_message = "Interrupted by server restart."
+                job.completed_at = datetime.now(UTC)
+
+            queued = list(
+                (
+                    await session.scalars(
+                        select(RenderJob).where(
+                            RenderJob.status == "queued",
+                            RenderJob.compute_target == "hetzner_cpu",
+                        )
+                    )
+                ).all()
+            )
+            to_enqueue: list[str] = []
+            for job in queued:
+                video = await session.get(Video, job.video_id)
+                cache = (video.media_cache_json or {}) if video is not None else {}
+                local_path = cache.get("local_path")
+                has_cached = bool(local_path and Path(str(local_path)).exists())
+                if has_cached or self._settings.kural_auto_render_download:
+                    to_enqueue.append(job.id)
+            if running:
+                await session.commit()
+        for jid in to_enqueue:
+            self.enqueue(jid)
+
     async def execute_job(self, job_id: str) -> None:
-        async with self._cpu_sem:
-            try:
+        try:
+            async with self._cpu_sem:
                 async with self._session_factory() as session:
                     job = await session.get(RenderJob, job_id)
                     if job is None or job.status in {"cancelled", "completed", "waiting_daemon"}:
+                        return
+                    # Hard architectural guard: never run local_daemon jobs on the API server process.
+                    if job.compute_target == "local_daemon":
                         return
                     video = await session.get(Video, job.video_id)
                     if video is None:
@@ -195,9 +239,22 @@ class RenderWorker:
                 ch_start = params.get("chapter_range_start_ms")
                 ch_end = params.get("chapter_range_end_ms")
                 if ch_start is not None or ch_end is not None:
-                    edl = slice_and_rebase_edl(edl, ch_start, ch_end)
+                    # Keep orig_start_ms/orig_end_ms in absolute source coordinates so FFmpeg
+                    # trims, chapter markers, and time_map all share one coordinate frame.
+                    edl = slice_and_rebase_edl(edl, ch_start, ch_end, rebase_orig=False)
                     if not edl:
                         raise RuntimeError("Selected chapter range produced an empty EDL.")
+                    lo_ms = max(0, int(ch_start)) if ch_start is not None else edl[0].orig_start_ms
+                    hi_ms = int(ch_end) if ch_end is not None else edl[-1].orig_end_ms
+                    chapters = [
+                        ChapterMarker(
+                            title=ch.title,
+                            start_ms=max(lo_ms, ch.start_ms),
+                            end_ms=min(hi_ms, ch.end_ms) if ch.end_ms is not None else hi_ms,
+                        )
+                        for ch in chapters
+                        if (ch.end_ms is None or ch.end_ms > lo_ms) and ch.start_ms < hi_ms
+                    ]
 
                 renders_dir = self._settings.media_path / "renders"
                 renders_dir.mkdir(parents=True, exist_ok=True)
@@ -242,17 +299,20 @@ class RenderWorker:
                         merged_params["lufs_integrated"] = res.lufs_integrated
                     job.params_json = merged_params
                     await session.commit()
-            except asyncio.CancelledError:
-                await self._update_job(
-                    job_id,
-                    status="cancelled",
-                    completed_at=datetime.now(UTC),
+        except asyncio.CancelledError:
+            with contextlib.suppress(Exception):
+                await asyncio.shield(
+                    self._update_job(
+                        job_id,
+                        status="cancelled",
+                        completed_at=datetime.now(UTC),
+                    )
                 )
-                raise
-            except Exception as exc:  # noqa: BLE001
-                await self._update_job(
-                    job_id,
-                    status="failed",
-                    error_message=str(exc)[:500],
-                    completed_at=datetime.now(UTC),
-                )
+            raise
+        except Exception as exc:  # noqa: BLE001
+            await self._update_job(
+                job_id,
+                status="failed",
+                error_message=str(exc)[:500],
+                completed_at=datetime.now(UTC),
+            )

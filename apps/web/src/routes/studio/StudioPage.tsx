@@ -441,7 +441,40 @@ export function StudioPage() {
             map.delete(jobId);
             void api
               .listRenderJobs()
-              .then((fresh) => setRenderJobs(fresh))
+              .then((fresh) => {
+                // Merge refreshed jobs by id so newer jobs added after this request began are preserved.
+                setRenderJobs((prev) => {
+                  const byId = new Map(prev.map((item) => [item.id, item]));
+                  for (const item of fresh) {
+                    const existing = byId.get(item.id);
+                    if (
+                      !existing ||
+                      item.id === data.id ||
+                      existing.status === 'queued' ||
+                      existing.status === 'running' ||
+                      existing.status === 'waiting_daemon'
+                    ) {
+                      byId.set(item.id, item);
+                    }
+                  }
+                  const ordered: RenderJob[] = [];
+                  const seen = new Set<string>();
+                  for (const item of prev) {
+                    const merged = byId.get(item.id);
+                    if (merged && !seen.has(item.id)) {
+                      ordered.push(merged);
+                      seen.add(item.id);
+                    }
+                  }
+                  for (const item of fresh) {
+                    if (!seen.has(item.id)) {
+                      ordered.push(item);
+                      seen.add(item.id);
+                    }
+                  }
+                  return ordered;
+                });
+              })
               .catch(() => {});
           }
         } catch {
@@ -449,8 +482,12 @@ export function StudioPage() {
         }
       });
       es.onerror = () => {
-        es.close();
-        map.delete(jobId);
+        // Leave EventSource open on transient failures so the browser auto-reconnects;
+        // clean up only when the browser permanently transitions to CLOSED.
+        if (es.readyState === EventSource.CLOSED) {
+          es.close();
+          map.delete(jobId);
+        }
       };
       map.set(jobId, es);
     }
@@ -1385,43 +1422,6 @@ export function StudioPage() {
                     </div>
                     <div className="video-caption-overlay">{activeText}</div>
                   </div>
-                  {activeMediaSrc && activeMediaJob && (
-                    <div
-                      style={{
-                        padding: '10px 14px',
-                        borderBottom: '1px solid var(--border)',
-                        background: 'var(--ground)',
-                      }}
-                    >
-                      {activeMediaJob.job_type === 'pace_mp4' ? (
-                        <video
-                          ref={(el) => {
-                            mediaElRef.current = el;
-                          }}
-                          src={activeMediaSrc}
-                          controls
-                          preload="metadata"
-                          onTimeUpdate={handleMediaTimeUpdate}
-                          onPlay={() => setPlaying(true)}
-                          onPause={() => setPlaying(false)}
-                          style={{ width: '100%', borderRadius: 'var(--radius-sm)' }}
-                        />
-                      ) : (
-                        <audio
-                          ref={(el) => {
-                            mediaElRef.current = el;
-                          }}
-                          src={activeMediaSrc}
-                          controls
-                          preload="metadata"
-                          onTimeUpdate={handleMediaTimeUpdate}
-                          onPlay={() => setPlaying(true)}
-                          onPause={() => setPlaying(false)}
-                          style={{ width: '100%' }}
-                        />
-                      )}
-                    </div>
-                  )}
 
                   <SummaryPanel
                     activeTab={inspectorTab}
@@ -1451,7 +1451,7 @@ export function StudioPage() {
               speaker={activeVideo.channel_name ?? ''}
               segments={activeTranscript.segments}
               activeSegmentIdx={activeSegmentIdx}
-              onSelectSegment={(idx) => setActiveSegmentIdx(idx)}
+              onSelectSegment={(idx) => seekToSegment(idx)}
               script={script}
               onScriptChange={(sc) => updateParams({ script: sc })}
               playing={playing}
@@ -1792,6 +1792,72 @@ export function StudioPage() {
             </div>
           )}
         </main>
+
+        {/* Shared Rendered Media Player (kept mounted across read/pace/voice/car modes) */}
+        {activeMediaSrc && activeMediaJob && (
+          <div
+            aria-label="Rendered media player"
+            style={
+              mode === 'car'
+                ? {
+                    position: 'absolute',
+                    width: '1px',
+                    height: '1px',
+                    overflow: 'hidden',
+                    clipPath: 'inset(50%)',
+                    pointerEvents: 'none',
+                  }
+                : {
+                    padding: '10px 24px',
+                    borderTop: '1px solid var(--border)',
+                    background: 'var(--surface)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                  }
+            }
+          >
+            {mode !== 'car' && (
+              <span
+                className="kural-mono"
+                style={{ fontSize: '12px', color: 'var(--ink-muted)', whiteSpace: 'nowrap' }}
+              >
+                {activeMediaJob.job_type === 'pace_mp4' ? 'Paced MP4' : 'Car M4A'}
+              </span>
+            )}
+            {activeMediaJob.job_type === 'pace_mp4' ? (
+              <video
+                ref={(el) => {
+                  mediaElRef.current = el;
+                }}
+                src={activeMediaSrc}
+                controls
+                preload="metadata"
+                onTimeUpdate={handleMediaTimeUpdate}
+                onPlay={() => setPlaying(true)}
+                onPause={() => setPlaying(false)}
+                style={{
+                  width: mode === 'car' ? '1px' : '100%',
+                  maxHeight: '140px',
+                  borderRadius: 'var(--radius-sm)',
+                }}
+              />
+            ) : (
+              <audio
+                ref={(el) => {
+                  mediaElRef.current = el;
+                }}
+                src={activeMediaSrc}
+                controls
+                preload="metadata"
+                onTimeUpdate={handleMediaTimeUpdate}
+                onPlay={() => setPlaying(true)}
+                onPause={() => setPlaying(false)}
+                style={{ width: '100%' }}
+              />
+            )}
+          </div>
+        )}
 
         {/* Bottom Transport Dock */}
         {showTransport && activeSegment && (

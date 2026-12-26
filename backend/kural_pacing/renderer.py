@@ -71,8 +71,15 @@ def slice_and_rebase_edl(
     edl: list[EDLSegment],
     start_ms: int | None = None,
     end_ms: int | None = None,
+    *,
+    rebase_orig: bool = True,
 ) -> list[EDLSegment]:
-    """Slice an EDL to ``[start_ms, end_ms]`` and rebase both original & paced clocks to 0."""
+    """Slice an EDL to ``[start_ms, end_ms]``.
+
+    Always rebases ``paced_*`` timestamps from 0. When ``rebase_orig=False``,
+    keeps ``orig_start_ms``/``orig_end_ms`` in absolute source coordinates so FFmpeg
+    ``atrim``/``trim``, chapter markers, and ``time_map`` share one coordinate frame.
+    """
     if not edl:
         return []
     lo = max(0, start_ms) if start_ms is not None else edl[0].orig_start_ms
@@ -82,6 +89,7 @@ def slice_and_rebase_edl(
 
     sliced: list[EDLSegment] = []
     paced_cursor = 0.0
+    orig_offset = lo if rebase_orig else 0
     for seg in edl:
         if seg.orig_end_ms <= lo or seg.orig_start_ms >= hi:
             continue
@@ -95,8 +103,8 @@ def slice_and_rebase_edl(
         p1 = max(p0 + 1, int(round(paced_cursor)))
         sliced.append(
             EDLSegment(
-                orig_start_ms=os_ - lo,
-                orig_end_ms=oe_ - lo,
+                orig_start_ms=os_ - orig_offset,
+                orig_end_ms=oe_ - orig_offset,
                 paced_start_ms=p0,
                 paced_end_ms=p1,
                 kind=seg.kind,
