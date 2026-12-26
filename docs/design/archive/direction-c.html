@@ -1,0 +1,1690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kural Video Studio — Direction C: Sabha Night Listening Room</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;0,7..72,600;1,7..72,400&family=Noto+Sans+Devanagari:wght@400;500;600&family=Noto+Sans+Tamil:wght@400;500;600&family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ground: #141210;
+    --surface: #1D1A17;
+    --surface-elev: #27221E;
+    --border: #36302A;
+    --border-strong: #4A423A;
+
+    --ink: #F3EDE3;
+    --ink-secondary: #B7ACA0;
+    --ink-muted: #8E8377;
+
+    --brass: #E09B3D;
+    --brass-hover: #EDAE55;
+    --brass-ink: #17120B;
+    --brass-soft: rgba(224, 155, 61, 0.14);
+    --brass-border: rgba(224, 155, 61, 0.42);
+
+    --sage: #58B08C;
+    --sage-soft: rgba(88, 176, 140, 0.14);
+    --sage-border: rgba(88, 176, 140, 0.40);
+
+    --clay: #E07058;
+    --clay-soft: rgba(224, 112, 88, 0.14);
+    --clay-border: rgba(224, 112, 88, 0.42);
+
+    --font-ui: 'Onest', 'Noto Sans Tamil', 'Noto Sans Devanagari', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-read: 'Literata', 'Noto Sans Tamil', 'Noto Sans Devanagari', Georgia, serif;
+    --font-mono: 'Fira Code', ui-monospace, SFMono-Regular, monospace;
+
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+    --r-sm: 8px;
+    --r-md: 12px;
+    --r-lg: 16px;
+    --r-pill: 999px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--font-ui);
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  ::selection { background: var(--brass-soft); color: var(--ink); }
+  button, input, select { font-family: inherit; font-size: inherit; color: inherit; }
+  button { cursor: pointer; background: none; border: none; padding: 0; }
+  :focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+  .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+  /* Floating-feel Minimal Top Studio Bar */
+  .top-shell {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(20, 18, 16, 0.92);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+
+  .brand-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .brand-emblem {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 1px solid var(--brass-border);
+    background: var(--brass-soft);
+    color: var(--brass);
+    display: grid;
+    place-items: center;
+  }
+
+  .brand-text {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+  }
+
+  .pill-nav {
+    display: inline-flex;
+    align-items: center;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r-pill);
+    padding: 3px;
+    gap: 2px;
+  }
+
+  .pill-btn {
+    padding: 6px 14px;
+    border-radius: var(--r-pill);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--ink-secondary);
+    transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
+    white-space: nowrap;
+  }
+
+  .pill-btn[aria-pressed="true"],
+  .pill-btn[aria-selected="true"] {
+    background: var(--surface-elev);
+    color: var(--ink);
+  }
+
+  .mode-pill-wrap {
+    position: relative;
+    display: inline-flex;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r-pill);
+    padding: 3px;
+  }
+
+  .mode-pill-bg {
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    left: 3px;
+    border-radius: var(--r-pill);
+    background: var(--brass);
+    transition: transform 220ms var(--ease-out), width 220ms var(--ease-out);
+    pointer-events: none;
+  }
+
+  .mode-pill-btn {
+    position: relative;
+    z-index: 1;
+    padding: 6px 16px;
+    border-radius: var(--r-pill);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--ink-secondary);
+    transition: color 180ms var(--ease-out);
+  }
+
+  .mode-pill-btn[aria-selected="true"] {
+    background: var(--brass);
+    color: var(--brass-ink);
+  }
+  .mode-pill-wrap.pill-animated .mode-pill-btn[aria-selected="true"] {
+    background: transparent;
+  }
+
+  .btn-ghost {
+    height: 36px;
+    padding: 0 13px;
+    border-radius: var(--r-pill);
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    transition: background-color 150ms var(--ease-out);
+    white-space: nowrap;
+  }
+
+  .btn-brass {
+    height: 38px;
+    padding: 0 16px;
+    border-radius: var(--r-pill);
+    background: var(--brass);
+    color: var(--brass-ink);
+    font-size: 13px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    transition: background-color 150ms var(--ease-out), transform 120ms var(--ease-out);
+    white-space: nowrap;
+  }
+
+  .btn-brass:disabled { opacity: 0.4; cursor: not-allowed; }
+  @media (hover: hover) and (pointer: fine) {
+    .btn-ghost:hover { background: var(--surface-elev); }
+    .btn-brass:hover:not(:disabled) { background: var(--brass-hover); }
+  }
+
+  .demo-chip {
+    font-size: 11px;
+    padding: 2px 9px;
+    border-radius: var(--r-pill);
+    border: 1px solid var(--border-strong);
+    color: var(--ink-secondary);
+    background: var(--surface);
+  }
+
+  /* Surfaces */
+  .surface-view { display: none; }
+  .surface-view.active { display: block; }
+
+  /* Centered Editorial Acoustic Studio */
+  .studio-container {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 22px 24px 120px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .discourse-banner {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .talk-switcher {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+
+  .talk-tab {
+    padding: 6px 12px;
+    border-radius: var(--r-pill);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink-secondary);
+    font-size: 12.5px;
+    font-weight: 500;
+  }
+
+  .talk-tab.active {
+    border-color: var(--brass-border);
+    background: var(--brass-soft);
+    color: var(--ink);
+  }
+
+  .discourse-title {
+    margin: 0;
+    font-family: var(--font-read);
+    font-size: 26px;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+  }
+
+  .meta-line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--ink-secondary);
+  }
+
+  /* Media-Top Acoustic Workspace Grid */
+  .studio-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr);
+    gap: 22px;
+    align-items: start;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    overflow: hidden;
+  }
+
+  .card-head {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  /* Acoustic Waveform Ribbon docked above Read transcript */
+  .acoustic-ribbon-bar {
+    padding: 12px 18px;
+    background: var(--surface-elev);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .wave-track {
+    height: 36px;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+  }
+
+  .w-bar {
+    flex: 1;
+    border-radius: 3px;
+    transition: height 220ms var(--ease-out), background-color 180ms var(--ease-out), opacity 180ms var(--ease-out);
+  }
+
+  .w-bar.speech { background: rgba(243, 237, 227, 0.36); }
+  .w-bar.speech.live { background: var(--brass); }
+  .w-bar.breath { background: var(--sage); opacity: 0.72; }
+  .w-bar.cut { background: var(--clay); opacity: 0.25; }
+
+  .mode-pane { display: none; }
+  .mode-pane.active { display: block; }
+
+  /* Brink-style Luminous Reading Flow */
+  .reading-flow {
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .clause-btn {
+    width: 100%;
+    text-align: left;
+    padding: 16px 18px;
+    border-radius: var(--r-md);
+    border: 1px solid transparent;
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr);
+    gap: 14px;
+    align-items: baseline;
+    transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out), opacity 220ms var(--ease-out);
+  }
+
+  .clause-btn.receded { opacity: 0.48; }
+
+  .clause-btn.active {
+    background: var(--surface-elev);
+    border-color: var(--brass-border);
+    opacity: 1;
+  }
+
+  .clause-ts {
+    font-size: 12px;
+    color: var(--ink-muted);
+  }
+
+  .clause-btn.active .clause-ts { color: var(--brass); }
+
+  .clause-prose {
+    font-family: var(--font-read);
+    font-size: 17px;
+    line-height: 1.7;
+    color: var(--ink);
+    max-width: 64ch;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .clause-btn:hover:not(.active) {
+      opacity: 0.85;
+      background: rgba(255, 255, 255, 0.03);
+    }
+  }
+
+  /* Pace Workspace */
+  .pace-summary-strip {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .pace-cell {
+    padding: 16px 18px;
+    border-right: 1px solid var(--border);
+  }
+  .pace-cell:last-child { border-right: none; }
+
+  .vad-dual {
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .vad-lane {
+    height: 40px;
+    background: var(--ground);
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    padding: 6px;
+    display: flex;
+    gap: 2px;
+  }
+
+  .vl-seg {
+    height: 100%;
+    border-radius: 3px;
+    transition: flex-grow 240ms var(--ease-out);
+  }
+
+  .vl-seg.speech { background: rgba(243, 237, 227, 0.72); }
+  .vl-seg.speech.act { background: var(--brass); }
+  .vl-seg.breath { background: var(--sage-soft); border: 1px solid var(--sage); }
+  .vl-seg.cut { background: var(--clay-soft); border: 1px dashed var(--clay); }
+  .vl-seg.cut-trimmed { background: transparent; border: 1px dotted var(--border-strong); opacity: 0.5; }
+
+  .control-grid {
+    padding: 18px;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 18px;
+  }
+
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--brass);
+    cursor: pointer;
+  }
+
+  /* Voice Workspace */
+  .voice-stack {
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .voice-engines {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+
+  .v-card {
+    text-align: left;
+    padding: 14px;
+    border-radius: var(--r-md);
+    border: 1px solid var(--border);
+    background: var(--ground);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .v-card[aria-pressed="true"] {
+    border-color: var(--brass);
+    background: var(--brass-soft);
+  }
+
+  .badge-clay {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 9px;
+    border-radius: var(--r-pill);
+    background: var(--clay-soft);
+    color: var(--clay);
+    border: 1px solid var(--clay-border);
+  }
+
+  .sw {
+    width: 44px;
+    height: 24px;
+    border-radius: var(--r-pill);
+    background: var(--border-strong);
+    position: relative;
+    flex-shrink: 0;
+    transition: background-color 180ms var(--ease-out);
+  }
+  .sw::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--ink);
+    transition: transform 180ms var(--ease-out);
+  }
+  .sw[aria-checked="true"] { background: var(--brass); }
+  .sw[aria-checked="true"]::after { transform: translateX(20px); background: var(--brass-ink); }
+
+  .gate-card {
+    padding: 16px;
+    border-radius: var(--r-md);
+    border: 1px solid var(--clay-border);
+    background: var(--clay-soft);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .gate-cols {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: var(--r-sm);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    font-size: 12.5px;
+  }
+
+  /* Right Inspector */
+  .video-pane {
+    aspect-ratio: 16 / 9;
+    background:
+      radial-gradient(circle at 70% 25%, rgba(224, 155, 61, 0.22), transparent 50%),
+      linear-gradient(155deg, #241F1A 0%, #100E0C 100%);
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .video-sub {
+    background: rgba(16, 14, 12, 0.86);
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    padding: 9px 11px;
+    font-family: var(--font-read);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  .insp-tabs {
+    display: flex;
+    gap: 16px;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .insp-tab {
+    padding: 11px 0;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--ink-muted);
+    border-bottom: 2px solid transparent;
+  }
+
+  .insp-tab[aria-selected="true"] {
+    color: var(--ink);
+    border-bottom-color: var(--brass);
+  }
+
+  /* Floating Bottom Transport Dock */
+  .dock-wrap {
+    position: fixed;
+    left: 24px;
+    right: 24px;
+    bottom: 14px;
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 18;
+  }
+
+  .dock-bar {
+    pointer-events: auto;
+    width: 100%;
+    max-width: 960px;
+    background: rgba(29, 26, 23, 0.96);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--r-pill);
+    padding: 8px 16px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .dock-circle {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: 1px solid var(--border-strong);
+    display: grid;
+    place-items: center;
+    color: var(--ink);
+  }
+
+  .dock-play {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: var(--brass);
+    color: var(--brass-ink);
+    display: grid;
+    place-items: center;
+  }
+
+  .track-rail {
+    flex: 1;
+    height: 6px;
+    border-radius: var(--r-pill);
+    background: var(--border);
+    overflow: hidden;
+  }
+
+  .track-fill {
+    height: 100%;
+    background: var(--brass);
+    transition: width 180ms linear;
+  }
+
+  /* Surface 2: Side Panel */
+  .sp-wrap {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 20px 24px 40px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 380px;
+    gap: 20px;
+    align-items: start;
+  }
+
+  .ext-shell {
+    width: 380px;
+    max-width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--r-lg);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    height: 680px;
+  }
+
+  /* Surface 3: Car Listen */
+  .car-outer {
+    padding: 22px 16px 36px;
+    display: flex;
+    justify-content: center;
+  }
+
+  .car-theater {
+    width: 100%;
+    max-width: 440px;
+    background: linear-gradient(180deg, #272018 0%, #15120F 100%);
+    border: 1px solid var(--border-strong);
+    border-radius: 26px;
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .car-utterance {
+    font-family: var(--font-read);
+    font-size: 19px;
+    line-height: 1.55;
+    text-align: left;
+    color: rgba(243, 237, 227, 0.34);
+    transition: color 220ms var(--ease-out);
+  }
+
+  .car-utterance.active {
+    color: #FFFDF8;
+    font-size: 21px;
+  }
+
+  .car-transport {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 6px;
+  }
+
+  .car-skip {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    border: 1px solid var(--border-strong);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--ink);
+    font-weight: 600;
+    display: grid;
+    place-items: center;
+  }
+
+  .car-play-main {
+    width: 78px;
+    height: 78px;
+    border-radius: 50%;
+    background: var(--ink);
+    color: var(--ground);
+    display: grid;
+    place-items: center;
+  }
+
+  /* Layer 2 Drawer / Mobile Sheet */
+  .shade {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 220ms var(--ease-out);
+    z-index: 40;
+  }
+  .shade.open { opacity: 1; pointer-events: auto; }
+
+  .sheet {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 430px;
+    max-width: 100vw;
+    background: var(--surface);
+    border-left: 1px solid var(--border-strong);
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    transform: translateX(100%);
+    transition: transform 280ms var(--ease-drawer);
+  }
+  .sheet.open { transform: translateX(0); }
+
+  .sheet-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .dark-field {
+    height: 40px;
+    padding: 0 12px;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--border-strong);
+    background: var(--ground);
+    color: var(--ink);
+    width: 100%;
+  }
+
+  .chip-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: var(--r-pill);
+    border: 1px solid var(--border-strong);
+    background: var(--ground);
+    font-size: 12.5px;
+  }
+
+  .top-right-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  #dockTotals {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 960px) {
+    .top-shell { padding: 10px 14px; gap: 10px; }
+    .brand-row { order: 1; }
+    #openSheetBtn { order: 2; }
+    .surface-pill-nav { order: 3; width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); }
+    .mode-pill-wrap { order: 4; width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); }
+    .top-right-group { display: contents; }
+    .studio-container { padding: 14px 14px 104px; gap: 12px; }
+    .talk-switcher { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; }
+    .talk-tab { font-size: 12px; padding: 6px 8px; text-align: center; }
+    .discourse-title { font-size: 20px; }
+    .studio-columns { grid-template-columns: minmax(0, 1fr); }
+    .pace-summary-strip, .control-grid, .voice-engines, .gate-cols { grid-template-columns: 1fr; }
+    .pace-cell { border-right: none; border-bottom: 1px solid var(--border); }
+    .pace-cell:last-child { border-bottom: none; }
+    .sp-wrap { grid-template-columns: minmax(0, 1fr); padding: 14px; }
+    .ext-shell { width: 100%; height: auto; }
+    #scriptPills { width: 100% !important; display: grid !important; grid-template-columns: repeat(4, 1fr); }
+    .pill-btn, .mode-pill-btn, .btn-ghost, .btn-brass, .talk-tab, .dock-circle { min-height: 44px; }
+    .pill-btn { padding: 6px 6px; font-size: 12px; text-align: center; }
+    .clause-btn { grid-template-columns: 44px minmax(0, 1fr); padding: 12px; }
+    .clause-prose { font-size: 15.5px; }
+    .dock-wrap { left: 10px; right: 10px; bottom: 10px; }
+    .sheet {
+      top: auto;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: 100%;
+      height: 84vh;
+      border-left: none;
+      border-top: 1px solid var(--border-strong);
+      border-radius: 20px 20px 0 0;
+      transform: translateY(100%);
+    }
+    .sheet.open { transform: translateY(0); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 0.01ms !important; }
+  }
+</style>
+</head>
+<body>
+<header class="top-shell">
+  <div class="brand-row">
+    <div class="brand-emblem" aria-hidden="true">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v20"/><path d="M6 7v10"/><path d="M18 7v10"/></svg>
+    </div>
+    <span class="brand-text">Kural Studio</span>
+    <span class="demo-chip">Sample demo data</span>
+  </div>
+
+  <div class="mode-pill-wrap" role="tablist" aria-label="Workspace modes" id="modePillBar">
+    <div class="mode-pill-bg" id="modePillBg"></div>
+    <button class="mode-pill-btn" role="tab" aria-selected="true" data-mode="read">Read</button>
+    <button class="mode-pill-btn" role="tab" aria-selected="false" data-mode="pace">Pace</button>
+    <button class="mode-pill-btn" role="tab" aria-selected="false" data-mode="voice">Voice</button>
+  </div>
+
+  <div class="top-right-group">
+    <div class="pill-nav surface-pill-nav" role="group" aria-label="Surface preview switcher">
+      <button class="pill-btn" data-surface="studio" aria-pressed="true">Web Studio</button>
+      <button class="pill-btn" data-surface="sidepanel" aria-pressed="false">Side Panel 380px</button>
+      <button class="pill-btn" data-surface="car" aria-pressed="false">Car Listen</button>
+    </div>
+    <button class="btn-ghost" id="openSheetBtn">Config</button>
+  </div>
+</header>
+
+<!-- SURFACE 1: WEB STUDIO -->
+<main class="surface-view active" id="surface-studio">
+  <div class="studio-container">
+    <div class="discourse-banner">
+      <div>
+        <div class="talk-switcher">
+          <button class="talk-tab active" data-talk="dushyanth">Dushyanth Sridhar (Tamil / EN)</button>
+          <button class="talk-tab" data-talk="sarvapriyananda">Swami Sarvapriyananda (Sanskrit / EN)</button>
+        </div>
+        <h1 class="discourse-title" id="hTitle">Thiruppavai Pasuram 4: Aazhi Mazhai Kanna</h1>
+        <div class="meta-line">
+          <span id="hSpeaker">Dushyanth Sridhar</span>
+          <span class="mono" style="color:var(--sage);" id="hPaceSummary">1h 24m → 54m (-36%)</span>
+          <span id="hAsr">Sarvam saaras:v4</span>
+          <span class="mono" id="hCompute">Auto: Local M4 Pro ($0)</span>
+        </div>
+      </div>
+      <button class="btn-brass" id="heroActionBtn">Export Car M4A ($0)</button>
+    </div>
+
+    <div class="studio-columns">
+      <!-- Primary Acoustic Theater -->
+      <section class="card">
+        <!-- Live Acoustic VAD Ribbon visible across modes -->
+        <div class="acoustic-ribbon-bar">
+          <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--ink-secondary);">
+            <span>Live speech cadence &amp; preserved breath ribbon</span>
+            <span class="mono" style="color:var(--brass);" id="ribbonClock">00:34</span>
+          </div>
+          <div class="wave-track" id="liveWaveTrack"></div>
+        </div>
+
+        <!-- READ -->
+        <div class="mode-pane active" id="pane-read">
+          <div class="card-head">
+            <span style="font-weight:600;font-size:15px;">Active-Phrase Reading Flow</span>
+            <div class="pill-nav" id="scriptPills" style="width:auto;display:inline-flex;">
+              <button class="pill-btn" data-script="codemix" aria-pressed="true">Codemix</button>
+              <button class="pill-btn" data-script="native" aria-pressed="false">Native</button>
+              <button class="pill-btn" data-script="translit" aria-pressed="false">Translit</button>
+              <button class="pill-btn" data-script="english" aria-pressed="false">English</button>
+            </div>
+          </div>
+          <div class="reading-flow" id="clauseFlow"></div>
+        </div>
+
+        <!-- PACE -->
+        <div class="mode-pane" id="pane-pace">
+          <div class="pace-summary-strip">
+            <div class="pace-cell">
+              <div style="font-size:12px;color:var(--ink-muted);">Original</div>
+              <div class="mono" style="font-size:20px;font-weight:600;margin-top:3px;" id="pOrig">1h 24m</div>
+            </div>
+            <div class="pace-cell">
+              <div style="font-size:12px;color:var(--ink-muted);">Natural Paced</div>
+              <div class="mono" style="font-size:20px;font-weight:600;color:var(--brass);margin-top:3px;" id="pNew">54m</div>
+            </div>
+            <div class="pace-cell">
+              <div style="font-size:12px;color:var(--ink-muted);">Dead air cut</div>
+              <div class="mono" style="font-size:20px;font-weight:600;color:var(--sage);margin-top:3px;" id="pSaved">-36%</div>
+            </div>
+          </div>
+
+          <div class="vad-dual">
+            <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--ink-secondary);">
+              <span>Original recording (60s window)</span>
+              <span class="mono">60.0s</span>
+            </div>
+            <div class="vad-lane" id="laneOrig"></div>
+
+            <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--ink-secondary);">
+              <span>Breath-preserved output</span>
+              <span class="mono" style="color:var(--brass);" id="laneCompSec">38.4s (-36%)</span>
+            </div>
+            <div class="vad-lane" id="laneComp"></div>
+          </div>
+
+          <div class="control-grid">
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:500;margin-bottom:8px;">
+                <label for="cPauseSlider">Pause floor (0.15s–0.50s)</label>
+                <span class="mono" id="cPauseVal">0.25s</span>
+              </div>
+              <input id="cPauseSlider" type="range" min="0.15" max="0.50" step="0.05" value="0.25">
+            </div>
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:500;margin-bottom:8px;">
+                <label for="cBreathSlider">Preserved breath padding</label>
+                <span class="mono" id="cBreathVal">80ms</span>
+              </div>
+              <input id="cBreathSlider" type="range" min="40" max="160" step="20" value="80">
+            </div>
+          </div>
+        </div>
+
+        <!-- VOICE -->
+        <div class="mode-pane" id="pane-voice">
+          <div class="card-head">
+            <span style="font-weight:600;font-size:15px;">Audio-First Voice &amp; Accent Studio</span>
+            <span class="badge-clay">Paid API — 30s Preview Required</span>
+          </div>
+          <div class="voice-stack">
+            <div class="voice-engines">
+              <button class="v-card" data-engine="elevenlabs" aria-pressed="true">
+                <div style="display:flex;justify-content:space-between;font-weight:600;font-size:14px;">
+                  <span>ElevenLabs Voice Changer v2</span>
+                  <span class="mono">$0.42</span>
+                </div>
+                <span style="font-size:12.5px;color:var(--ink-secondary);">Accent, Melody, and Cadence preservation.</span>
+              </button>
+              <button class="v-card" data-engine="sarvam" aria-pressed="false">
+                <div style="display:flex;justify-content:space-between;font-weight:600;font-size:14px;">
+                  <span>Sarvam Dub</span>
+                  <span class="mono">$0.18</span>
+                </div>
+                <span style="font-size:12.5px;color:var(--ink-secondary);">Clean Indic terminology &amp; Tamil/Sanskrit vowels.</span>
+              </button>
+            </div>
+
+            <div class="control-grid" style="padding:0;">
+              <div>
+                <div style="display:flex;justify-content:space-between;font-size:13px;">
+                  <label for="slAcc">Accent clarity</label><span class="mono" id="slAccV">65%</span>
+                </div>
+                <input id="slAcc" type="range" min="0" max="100" value="65">
+              </div>
+              <div>
+                <div style="display:flex;justify-content:space-between;font-size:13px;">
+                  <label for="slMel">Melody</label><span class="mono" id="slMelV">82%</span>
+                </div>
+                <input id="slMel" type="range" min="0" max="100" value="82">
+              </div>
+              <div>
+                <div style="display:flex;justify-content:space-between;font-size:13px;">
+                  <label for="slCad">Cadence lock</label><span class="mono" id="slCadV">90%</span>
+                </div>
+                <input id="slCad" type="range" min="0" max="100" value="90">
+              </div>
+            </div>
+
+            <div style="padding:14px;border-radius:var(--r-md);border:1px solid var(--border);background:var(--ground);display:flex;justify-content:space-between;align-items:center;gap:12px;">
+              <div>
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <span style="font-weight:600;font-size:14px;">MuseTalk 1.5 GPU Lip-Sync</span>
+                  <span class="badge-clay">Opt-in +$0.85</span>
+                </div>
+                <div style="font-size:12.5px;color:var(--ink-secondary);margin-top:3px;">Off by default so conversions stay fast and audio-first.</div>
+              </div>
+              <button class="sw" role="switch" aria-checked="false" aria-label="Toggle MuseTalk 1.5 GPU lip-sync" id="muToggle"></button>
+            </div>
+
+            <div style="padding:14px;border-radius:var(--r-md);border:1px solid var(--border);background:var(--surface-elev);display:flex;align-items:center;gap:12px;">
+              <button class="btn-ghost" id="s30Play">Play 30s sample</button>
+              <div class="track-rail"><div class="track-fill" id="s30Fill" style="width:0%;"></div></div>
+              <span class="mono" style="font-size:12px;color:var(--ink-secondary);" id="s30Time">0:00 / 0:30</span>
+            </div>
+
+            <div class="gate-card">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                <span style="font-weight:600;font-size:14px;color:var(--clay);">Explicit Spend Confirmation Gate</span>
+                <span class="mono" style="font-size:12.5px;" id="cCapStatus">Within $1.00 cap</span>
+              </div>
+              <div class="gate-cols">
+                <div>
+                  <div style="font-size:11px;color:var(--ink-muted);">Voice engine</div>
+                  <div class="mono" style="font-weight:600;" id="cAudio">$0.42</div>
+                </div>
+                <div>
+                  <div style="font-size:11px;color:var(--ink-muted);">MuseTalk GPU</div>
+                  <div class="mono" style="font-weight:600;" id="cGpu">$0.00 (off)</div>
+                </div>
+                <div>
+                  <div style="font-size:11px;color:var(--ink-muted);">Total estimate</div>
+                  <div class="mono" style="font-weight:600;color:var(--clay);" id="cTotal">$0.42</div>
+                </div>
+              </div>
+              <label style="display:flex;gap:10px;align-items:flex-start;font-size:13px;cursor:pointer;">
+                <input type="checkbox" id="cApproveChk" style="margin-top:3px;accent-color:var(--brass);">
+                <span>I reviewed the 30s sample preview and approve spending <strong class="mono" id="cInline">$0.42</strong>.</span>
+              </label>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+                <span id="cJobMsg" style="font-size:12.5px;color:var(--ink-secondary);">Zero spend until explicitly approved.</span>
+                <button class="btn-brass" id="cConfirmBtn" disabled>Approve &amp; Render ($0.42)</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Calm Inspector -->
+      <aside class="card">
+        <div class="video-pane">
+          <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--ink-secondary);">
+            <span>YouTube Source</span>
+            <span class="mono" id="vClock">00:34</span>
+          </div>
+          <div class="video-sub" id="vSub"></div>
+        </div>
+        <div class="insp-tabs" role="tablist">
+          <button class="insp-tab" role="tab" aria-selected="true" data-insp="summary">Summary</button>
+          <button class="insp-tab" role="tab" aria-selected="false" data-insp="chapters">Chapters</button>
+          <button class="insp-tab" role="tab" aria-selected="false" data-insp="keyterms">Keyterms</button>
+        </div>
+        <div id="inspBody" style="padding:16px;display:flex;flex-direction:column;gap:12px;"></div>
+      </aside>
+    </div>
+  </div>
+
+  <div class="dock-wrap">
+    <div class="dock-bar">
+      <button class="dock-circle mono" style="font-size:11px;" id="dBack" aria-label="Skip back 15s">-15</button>
+      <button class="dock-play" id="dPlay" aria-label="Play or pause">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" id="dPlaySvg"><polygon points="6,4 20,12 6,20"/></svg>
+      </button>
+      <button class="dock-circle mono" style="font-size:11px;" id="dFwd" aria-label="Skip forward 30s">+30</button>
+      <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;">
+        <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--ink-secondary);gap:10px;align-items:center;">
+          <span id="dockClause" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">00:34 — Active phrase</span>
+          <span class="mono" id="dockTotals">1h 24m → 54m</span>
+        </div>
+        <div class="track-rail"><div class="track-fill" id="dockFill" style="width:40%;"></div></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- SURFACE 2: SIDE PANEL 380px -->
+<section class="surface-view" id="surface-sidepanel">
+  <div class="sp-wrap">
+    <div class="card">
+      <div style="padding:10px 14px;background:var(--surface-elev);border-bottom:1px solid var(--border);display:flex;gap:10px;align-items:center;font-size:12px;color:var(--ink-secondary);">
+        <span>Comet</span>
+        <span class="mono" id="spUrl" style="color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">youtube.com/watch?v=kural-demo-thiruppavai-04</span>
+      </div>
+      <div class="video-pane" style="padding:20px;">
+        <div style="display:flex;justify-content:space-between;font-size:12px;">
+          <span class="demo-chip">Sample demo data</span>
+          <span class="demo-chip mono" style="border-color:var(--sage-border);color:var(--sage);">Live Pace $0</span>
+        </div>
+        <div class="video-sub" id="spSub"></div>
+      </div>
+      <div style="padding:16px 20px;">
+        <div style="font-family:var(--font-read);font-size:19px;font-weight:500;" id="spTitle">Thiruppavai Pasuram 4: Aazhi Mazhai Kanna</div>
+        <div style="font-size:13px;color:var(--ink-secondary);margin-top:4px;" id="spSpeaker">Dushyanth Sridhar</div>
+      </div>
+    </div>
+
+    <aside class="ext-shell">
+      <div class="card-head" style="background:var(--surface-elev);">
+        <span style="font-weight:600;font-size:14px;">Kural Panel (380px)</span>
+        <button class="btn-ghost" style="height:30px;padding:0 10px;font-size:12px;" id="spOpenStudio">Open in Studio &#8599;</button>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--border);">
+        <button class="insp-tab" style="text-align:center;" data-ext="read" aria-selected="true">Read</button>
+        <button class="insp-tab" style="text-align:center;" data-ext="pace" aria-selected="false">Live Pace ($0)</button>
+      </div>
+      <div id="spBody" style="flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px;"></div>
+      <div style="padding:10px 14px;border-top:1px solid var(--border);background:var(--surface-elev);display:flex;justify-content:space-between;font-size:12px;">
+        <span style="color:var(--sage);">Browser Silero VAD ($0)</span>
+        <span class="mono" id="spSave">1h 24m → 54m</span>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- SURFACE 3: CAR LISTEN MODE -->
+<section class="surface-view" id="surface-car">
+  <div class="car-outer">
+    <div class="car-theater">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <div style="font-size:17px;font-weight:600;" id="carT">Thiruppavai Pasuram 4</div>
+          <div style="font-size:13px;color:var(--ink-secondary);" id="carS">Dushyanth Sridhar</div>
+        </div>
+        <span class="demo-chip">Car Listen</span>
+      </div>
+
+      <div id="carList" style="display:flex;flex-direction:column;gap:16px;min-height:300px;justify-content:center;"></div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn-brass" style="min-height:44px;" id="carSpd">1.25x Natural</button>
+        <button class="btn-ghost" style="min-height:44px;" id="carScr">Script: Codemix</button>
+        <span class="demo-chip mono" style="min-height:44px;display:inline-flex;align-items:center;padding:0 12px;" id="carSav">-36% saved</span>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:5px;">
+        <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--ink-secondary);">
+          <span class="mono" id="carClk">00:34</span>
+          <span class="mono" id="carDur">54m paced</span>
+        </div>
+        <div class="track-rail"><div class="track-fill" id="carBar" style="width:40%;"></div></div>
+      </div>
+
+      <div class="car-transport">
+        <button class="car-skip mono" id="carPrev">-15s</button>
+        <button class="car-play-main" id="carToggle" aria-label="Play or pause">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" id="carPlaySvg"><polygon points="6,4 20,12 6,20"/></svg>
+        </button>
+        <button class="car-skip mono" id="carNext">+30s</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- LAYER 2 CONFIG DRAWER / SHEET -->
+<div class="shade" id="shade"></div>
+<aside class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetH">
+  <div class="card-head">
+    <h2 id="sheetH" style="margin:0;font-size:15px;font-weight:600;">Layer 2 Pipeline Configuration</h2>
+    <button class="btn-ghost" style="height:32px;padding:0 10px;" id="closeSheetBtn">Close</button>
+  </div>
+  <div class="sheet-body">
+    <div>
+      <label for="sAsr" style="display:block;font-size:13px;font-weight:500;margin-bottom:6px;">ASR Provider Router</label>
+      <select id="sAsr" class="dark-field">
+        <option value="Auto">Auto (Indic → Sarvam, EN → Local)</option>
+        <option value="Sarvam saaras:v4" selected>Sarvam saaras:v4</option>
+        <option value="Gemini 3.5 Flash">Gemini 3.5 Flash</option>
+        <option value="IndicConformer">IndicConformer</option>
+        <option value="Kapture V3">Kapture V3</option>
+      </select>
+    </div>
+
+    <div>
+      <div style="font-size:13px;font-weight:500;margin-bottom:6px;">Channel Keyterm Pack</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;" id="sChips"></div>
+      <div style="display:flex;gap:8px;">
+        <input id="sChipInput" class="dark-field" type="text" placeholder="Add term (e.g. Narayana)">
+        <button class="btn-ghost" id="sAddChip" type="button">Add</button>
+      </div>
+    </div>
+
+    <div style="border-top:1px solid var(--border);padding-top:14px;display:flex;flex-direction:column;gap:12px;">
+      <div>
+        <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;">
+          <label for="sPause">Pause floor (0.15s–0.50s)</label>
+          <span class="mono" id="sPauseV">0.25s</span>
+        </div>
+        <input id="sPause" type="range" min="0.15" max="0.50" step="0.05" value="0.25">
+        <div class="mono" style="font-size:12px;color:var(--sage);margin-top:4px;" id="sSaveEst">1h 24m → 54m (-36%)</div>
+      </div>
+
+      <div>
+        <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;">
+          <label for="sBreath">Breath padding</label>
+          <span class="mono" id="sBreathV">80ms</span>
+        </div>
+        <input id="sBreath" type="range" min="40" max="160" step="20" value="80">
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-size:13px;">Filler removal (um / uh / ஆ)</span>
+        <button class="sw" role="switch" aria-checked="true" aria-label="Filler removal" id="sFiller"></button>
+      </div>
+    </div>
+
+    <div style="border-top:1px solid var(--border);padding-top:14px;display:flex;flex-direction:column;gap:12px;">
+      <div>
+        <label for="sTpl" style="display:block;font-size:13px;margin-bottom:6px;">Summary Prompt Template</label>
+        <select id="sTpl" class="dark-field">
+          <option value="commentary" selected>Verse &amp; Commentary</option>
+          <option value="takeaways">Key Takeaways + Quotes</option>
+          <option value="outline">Study Outline</option>
+        </select>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div>
+          <label for="sCap" style="display:block;font-size:13px;margin-bottom:6px;">Per-Job Cost Cap</label>
+          <select id="sCap" class="dark-field mono">
+            <option value="0.50">$0.50</option>
+            <option value="1.00" selected>$1.00</option>
+            <option value="2.00">$2.00</option>
+            <option value="5.00">$5.00</option>
+          </select>
+        </div>
+        <div>
+          <label for="sCompute" style="display:block;font-size:13px;margin-bottom:6px;">Compute Router</label>
+          <select id="sCompute" class="dark-field">
+            <option value="Auto: Local M4 Pro ($0)" selected>Auto: Local M4 Pro / Cloud</option>
+            <option value="Local M4 Pro ($0)">Local M4 Pro Only</option>
+            <option value="Cloud API">Hetzner / Cloud</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div style="padding:14px 20px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;">
+    <button class="btn-brass" id="applySheetBtn">Apply changes</button>
+  </div>
+</aside>
+
+<script>
+const TALKS = {
+  dushyanth: {
+    speaker: 'Dushyanth Sridhar',
+    title: 'Thiruppavai Pasuram 4: Aazhi Mazhai Kanna',
+    shortTitle: 'Thiruppavai Pasuram 4',
+    url: 'youtube.com/watch?v=kural-demo-thiruppavai-04',
+    origMins: 84,
+    lines: [
+      { ts: '00:12', codemix: 'Andal in Thiruppavai நாலாவது பாசுரத்தில் சொல்கிறாள் — ஆழி மழைக்கண்ணா ஒன்று நீ கை கரவேல். She addresses Parjanya Devata as an instrument of Narayana’s grace.', native: 'ஆண்டாள் திருப்பாவை நாலாவது பாசுரத்தில் சொல்கிறாள் — ஆழி மழைக்கண்ணா ஒன்று நீ கை கரவேல். நாராயணனின் கருணையின் வடிவமாக பர்ஜன்ய தேவதையிடம் பேசுகிறாள்.', translit: 'Andal Thiruppavai naalaavadhu paasuratthil solgiraal — Aazhi mazhai kannaa ondru nee kai karavel. Narayananin karunaiyin vadivamaaga Parjanya Devataiyidam pesugiraal.', english: 'In the fourth verse of Thiruppavai, Andal invokes the ocean-cloud: “Hold nothing back.” She addresses Parjanya as an instrument of divine grace.' },
+      { ts: '00:34', codemix: 'Notice how அவள் சொல்ற image எவ்வளவு vivid-ஆ இருக்கு: ஆழியுள் புக்கு முகந்து கொடு ஆர்த்தேறி — dive deep into the ocean, draw the water up, and rise roaring like a monsoon cloud.', native: 'அவள் சொல்லும் காட்சி எவ்வளவு துல்லியமாக இருக்கிறது: ஆழியுள் புக்கு முகந்து கொடு ஆர்த்தேறி — கடலின் ஆழம் சென்று நீரை முகந்து, கார்மேகம் போல் முழங்கி மேலே ஏறி வா.', translit: 'Aval sollum kaatchi evvalavu thulliyamaaga irukkiradhu: Aazhiyul pukku mugandhu kodu aarttheri — kadalin aazham sendru neerai mugandhu mele eri vaa.', english: 'Notice how vivid her imagery is: “Dive into the depths of the ocean, draw up the waters completely, and ascend roaring” like a monsoon cloud.' },
+      { ts: '01:02', codemix: 'ஊழி முதல்வன் உருவம் போல் மெய் கறுத்து — the cloud turns dark like the Primordial Lord, flashing like the Sudarshana Chakram in Padmanabha’s right hand.', native: 'ஊழி முதல்வன் உருவம் போல் மெய் கறுத்து — ஆதி முதல்வனான பத்மநாபனின் திருமேனி போல் கறுத்து, வலக்கரத்துச் சக்கரம் போல் மின்னி ஒளி வீசுகிறது.', translit: 'Oozhi mudhalvan uruvam pol mei karutthu — Padmanabhanin thirumeni pol karutthu, valakkaratthuch chakram pol minni oli veesugiradhu.', english: '“Darkening like the form of the Primordial One” — the raincloud takes on Padmanabha’s deep hue, flashing like the Sudarshana discus.' },
+      { ts: '01:28', codemix: 'இங்கே ஒரு subtle-ஆன philosophical layer இருக்கு. சார்ங்கம் உதைத்த சரமழை போல் — just as arrows from the Sarnga bow never miss, an Acharya’s grace reaches every sincere seeker.', native: 'இங்கே ஒரு நுட்பமான தத்துவ அடுக்கு உள்ளது. சார்ங்கம் உதைத்த சரமழை போல் — சார்ங்க வில்லின் அம்புகள் இலக்கைத் தவறாதது போல், ஆச்சாரியனின் அருள் அனைவரையும் சென்றடையும்.', translit: 'Inge oru nutpamaana thatthuva adukku ulladhu. Saarngam udhaittha saramazhai pol — Aachaariyanin arul anaivaraiyum sendradaiyum.', english: 'There is a subtle philosophical layer here. Like arrows from the Sarnga bow, the teacher’s compassion falls evenly on every receptive heart.' },
+      { ts: '01:58', codemix: 'கடைசி வரியில் Andal concludes: வாழ உலகினில் பெய்திடாய் — pour so the whole world may flourish, not just Ayarpadi. That universal outlook is the heartbeat of Divya Prabandham.', native: 'கடைசி வரியில் ஆண்டாள் முடிக்கிறாள்: வாழ உலகினில் பெய்திடாய் — ஆயர்பாடி மட்டுமல்ல, உலகம் முழுவதும் செழித்து வாழ மழை பொழிய வேண்டும்.', translit: 'Kadaisi variyil Andal mudikkiraal: Vaazha ulaginil peidhidaai — ulagam muzhuvadhum sezhitthu vaazha mazhai pozhiya vendum.', english: 'Andal closes: “Pour down so the entire world may prosper” — not only Ayarpadi, but all beings. That universal outlook defines the Divya Prabandham.' }
+    ],
+    summaries: {
+      commentary: [
+        { ts: '00:12', text: 'Invocation to Parjanya ties ecological rain to Narayana’s grace.' },
+        { ts: '00:34', text: 'Ocean-to-cloud cycle mirrors the Acharya absorbing shastra before sharing.' },
+        { ts: '01:58', text: '“Vaazha ulaginil” widens the benediction to universal welfare.' }
+      ],
+      takeaways: [
+        { ts: '00:34', text: 'Generosity begins with deep absorption before pouring outward.' },
+        { ts: '01:28', text: 'Sarnga bow simile models impartial, steady transmission.' },
+        { ts: '01:58', text: 'Universal flourishing anchors Divya Prabandham.' }
+      ],
+      outline: [
+        { ts: '00:12', text: 'I. Pasuram 4 in Thiruppavai sequence' },
+        { ts: '01:02', text: 'II. Monsoon & Padmanabha metaphors' },
+        { ts: '01:58', text: 'III. Universal benediction' }
+      ]
+    },
+    chapters: [
+      { ts: '00:12', title: 'Invocation to Aazhi Mazhai Kanna', dur: '14m' },
+      { ts: '00:34', title: 'Drawing deep from the ocean', dur: '22m' },
+      { ts: '01:02', title: 'Padmanabha monsoon imagery', dur: '26m' },
+      { ts: '01:58', title: 'Universal welfare closing', dur: '22m' }
+    ]
+  },
+  sarvapriyananda: {
+    speaker: 'Swami Sarvapriyananda',
+    title: 'Who Am I? — Drg-Drsya-Viveka & Advaita Vedanta',
+    shortTitle: 'Drg-Drsya-Viveka',
+    url: 'youtube.com/watch?v=kural-demo-advaita-01',
+    origMins: 72,
+    lines: [
+      { ts: '00:18', codemix: 'In the first verse of दृग्दृश्यविवेक (Drg-Drsya-Viveka), Advaita Vedanta draws its sharpest line: रूपं दृश्यं लोचनं दृक् — form is the seen, the eye is the seer.', native: 'दृग्दृश्यविवेक के प्रथम श्लोक में अद्वैत वेदान्त का मूल भेद बताया गया है — रूपं दृश्यं लोचनं दृक्, तद्दृश्यं दृक्तु मानसम्।', translit: 'Drg-Drsya-Viveka ke pratham shloka mein Advaita Vedanta ka moola bheda hai — Rupam drsyam lochanam drk.', english: 'In the opening verse of Drg-Drsya-Viveka, Advaita Vedanta draws its foundational distinction: external form is the seen, the eye is the seer.' },
+      { ts: '00:44', codemix: 'Then it goes deeper: तद्दृश्यं दृक्तु मानसम् — even the eyes are known by the mind, and every वृत्ति (vritti) is witnessed directly by साक्षी (Sakshi), pure awareness.', native: 'फिर ग्रन्थ एक पग भीतर जाता है: तद्दृश्यं दृक्तु मानसम् — नेत्र भी मन के लिए दृश्य हैं, और मन की प्रत्येक वृत्ति का द्रष्टा केवल साक्षी चैतन्य है।', translit: 'Phir grantha ek pag bheetar jaata hai: Tad-drsyam drk tu maanasam — pratyek vritti ka drashtaa keval Sakshi Chaitanya hai.', english: 'Then the inquiry moves inward: the eyes are known by the mind, and every thought-wave (vritti) is witnessed directly by the Sakshi — pure awareness.' },
+      { ts: '01:15', codemix: 'Notice the consequence: whatever you can observe — anger, fatigue, even doubt about Brahman — is दृश्य (drsya), an object in awareness, never the subject you are.', native: 'इसका गहरा प्रभाव है: जो कुछ भी तुम देख सकते हो — क्रोध, थकान, यहाँ तक कि ब्रह्म के विषय में संदेह — वह सब दृश्य है, द्रष्टा आत्मा नहीं।', translit: 'Jo kuch bhi tum dekh sakte ho — krodh, thakaan, Brahman ke vishay mein sandeh — vah sab drsya hai, drashtaa Atman nahin.', english: 'Notice the consequence: anything you can observe — anger, fatigue, even doubt — is the seen (drsya), never the subject you truly are.' },
+      { ts: '01:41', codemix: 'The Sakshi is never seen as an object. Just as light reveals every chair in this room without needing another lamp, Atman is स्वयंप्रकाश (self-luminous).', native: 'साक्षी स्वयं कभी दृश्य नहीं बनता। जैसे कक्ष का प्रकाश हर वस्तु को प्रकाशित करता है पर प्रकाश के लिए दूसरा दीपक नहीं चाहिए, वैसे ही आत्मा स्वयंप्रकाश है।', translit: 'Sakshi svayam kabhi drsya nahin banta. Jaise prakaash ke liye doosra deepak nahin chaahiye, vaise hi Atman svayamprakaasha hai.', english: 'The witness is never reduced to an object. Like light illuminating a room without needing a second lamp, Atman is self-luminous.' },
+      { ts: '02:09', codemix: 'Verify this right now in direct experience — अपरोक्षानुभूति (aparokshanubhuti). You do not manufacture awareness; you stop misidentifying with passing scenery.', native: 'यहीं रुककर प्रत्यक्ष अनुभव में परखिए — अपरोक्षानुभूति। चैतन्य को बनाना नहीं पड़ता; केवल बदलते दृश्यों से तादात्म्य छोड़ना पर्याप्त है।', translit: 'Yaheen rukkar pratyaksha anubhava mein parakhiye — aparokshanubhuti. Chaitanya ko banaanaa nahin padtaa.', english: 'Verify this now in direct experience (aparokshanubhuti). Awareness is not manufactured; you simply stop misidentifying with passing scenery.' }
+    ],
+    summaries: {
+      commentary: [
+        { ts: '00:18', text: 'Seer-seen discrimination steps inward from form to Sakshi.' },
+        { ts: '01:15', text: 'Emotional noise loosens once recognized as an observed object.' },
+        { ts: '01:41', text: 'Self-luminosity resolves infinite regress in consciousness.' }
+      ],
+      takeaways: [
+        { ts: '00:44', text: '“What is seen is not the seer” applies to every thought-wave.' },
+        { ts: '01:41', text: 'Awareness is the lamp, never an item inside the room.' },
+        { ts: '02:09', text: 'Aparokshanubhuti is immediate verification.' }
+      ],
+      outline: [
+        { ts: '00:18', text: 'I. Verse 1 four-step inquiry' },
+        { ts: '01:15', text: 'II. Psychological freedom from vrittis' },
+        { ts: '02:09', text: 'III. Direct verification' }
+      ]
+    },
+    chapters: [
+      { ts: '00:18', title: 'Verse 1: Seer and Seen', dur: '16m' },
+      { ts: '00:44', title: 'Witnessing vrittis via Sakshi', dur: '20m' },
+      { ts: '01:41', title: 'Atman as self-luminous', dur: '19m' },
+      { ts: '02:09', title: 'Aparokshanubhuti check', dur: '17m' }
+    ]
+  }
+};
+
+const s = {
+  talk: 'dushyanth',
+  mode: 'read',
+  surface: 'studio',
+  script: 'codemix',
+  insp: 'summary',
+  ext: 'read',
+  idx: 1,
+  playing: false,
+  pauseFloor: 0.25,
+  breathPad: 80,
+  filler: true,
+  asr: 'Sarvam saaras:v4',
+  tpl: 'commentary',
+  cap: 1.00,
+  compute: 'Auto: Local M4 Pro ($0)',
+  terms: ['Advaita', 'Brahman', 'Thiruppavai', 'Pasuram'],
+  engine: 'elevenlabs',
+  lipsync: false,
+  spd: 1,
+  s30On: false,
+  s30Sec: 0
+};
+
+const SPEEDS = ['1.1x Natural', '1.25x Natural', '1.45x Crisp'];
+const SCRIPTS = ['codemix', 'native', 'translit', 'english'];
+let playId = null, s30Id = null;
+
+function fmt(m) {
+  const h = Math.floor(m / 60), r = m % 60;
+  return h ? `${h}h ${r}m` : `${r}m`;
+}
+
+function paceInfo() {
+  const t = TALKS[s.talk];
+  const pct = Math.max(18, Math.min(46, Math.round(33 + (0.25 - s.pauseFloor) * 60 + (s.filler ? 3 : 0) - (s.breathPad - 80) * 0.05)));
+  const paced = Math.round(t.origMins * (1 - pct / 100));
+  return { orig: fmt(t.origMins), paced: fmt(paced), pct };
+}
+
+function updateModePill() {
+  const wrap = document.getElementById('modePillBar');
+  const act = document.querySelector(`#modePillBar [data-mode="${s.mode}"]`);
+  const bg = document.getElementById('modePillBg');
+  if (wrap && act && bg) {
+    wrap.classList.add('pill-animated');
+    bg.style.width = `${act.offsetWidth}px`;
+    bg.style.transform = `translateX(${act.offsetLeft - 3}px)`;
+  }
+}
+
+function renderWaves() {
+  const bars = [26, 48, 72, 85, 64, 34, 18, 12, 10, 56, 88, 96, 74, 52, 24, 14, 10, 62, 90, 80, 44, 22, 12, 10, 70, 92, 68, 42];
+  const liveStart = s.idx * 5;
+  const track = document.getElementById('liveWaveTrack');
+  track.innerHTML = bars.map((h, i) => {
+    let cls = 'speech';
+    let height = h;
+    if (h <= 14) { cls = 'cut'; height = Math.max(14, Math.round(h * (s.pauseFloor / 0.25))); }
+    else if (h <= 26) { cls = 'breath'; height = Math.min(48, Math.round(h * (s.breathPad / 80))); }
+    const isLive = cls === 'speech' && i >= liveStart && i < liveStart + 6;
+    return `<div class="w-bar ${cls} ${isLive ? 'live' : ''}" style="height:${Math.min(100, height)}%"></div>`;
+  }).join('');
+
+  const segs = [
+    { t: 'speech', w: 14 }, { t: 'breath', w: 2 }, { t: 'cut', w: 9 },
+    { t: 'speech', w: 19, act: true }, { t: 'breath', w: 2.5 }, { t: 'cut', w: 11 },
+    { t: 'speech', w: 15 }, { t: 'breath', w: 2 }, { t: 'cut', w: 8 }, { t: 'speech', w: 16 }
+  ];
+  const cf = Math.max(0.14, (s.pauseFloor - 0.10) * 1.15);
+  const bf = s.breathPad / 80;
+  document.getElementById('laneOrig').innerHTML = segs.map(g => `<div class="vl-seg ${g.t} ${g.act ? 'act' : ''}" style="flex:${g.w}"></div>`).join('');
+  document.getElementById('laneComp').innerHTML = segs.map(g => {
+    const f = g.t === 'cut' ? Math.max(1.2, g.w * cf) : (g.t === 'breath' ? Math.max(1.5, g.w * bf) : g.w);
+    return `<div class="vl-seg ${g.t === 'cut' ? 'cut-trimmed' : g.t} ${g.act ? 'act' : ''}" style="flex:${f.toFixed(2)}"></div>`;
+  }).join('');
+  const p = paceInfo();
+  document.getElementById('laneCompSec').textContent = `${(60 * (1 - p.pct / 100)).toFixed(1)}s (-${p.pct}%)`;
+}
+
+function renderCosts() {
+  const a = s.engine === 'elevenlabs' ? 0.42 : 0.18;
+  const g = s.lipsync ? 0.85 : 0;
+  const tot = a + g;
+  document.getElementById('cAudio').textContent = `$${a.toFixed(2)}`;
+  document.getElementById('cGpu').textContent = s.lipsync ? `$${g.toFixed(2)}` : '$0.00 (off)';
+  document.getElementById('cTotal').textContent = `$${tot.toFixed(2)}`;
+  document.getElementById('cInline').textContent = `$${tot.toFixed(2)}`;
+  const btn = document.getElementById('cConfirmBtn');
+  btn.textContent = `Approve & Render ($${tot.toFixed(2)})`;
+  const over = tot > s.cap;
+  const st = document.getElementById('cCapStatus');
+  st.textContent = over ? `Exceeds $${s.cap.toFixed(2)} cap` : `Within $${s.cap.toFixed(2)} cap`;
+  st.style.color = over ? 'var(--clay)' : 'var(--sage)';
+  btn.disabled = !document.getElementById('cApproveChk').checked || over;
+}
+
+function renderChips() {
+  const c = document.getElementById('sChips');
+  c.innerHTML = s.terms.map((t, i) => `<span class="chip-tag">${t} <button data-rm="${i}" aria-label="Remove ${t}">&times;</button></span>`).join('');
+  c.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', () => {
+    s.terms.splice(Number(b.dataset.rm), 1);
+    renderChips();
+    renderInspector();
+  }));
+}
+
+function renderInspector() {
+  const talk = TALKS[s.talk];
+  const body = document.getElementById('inspBody');
+  if (s.insp === 'summary') {
+    body.innerHTML = talk.summaries[s.tpl].map(it => `
+      <button style="width:100%;text-align:left;display:grid;grid-template-columns:46px minmax(0,1fr);gap:10px;font-size:13.5px;line-height:1.5;align-items:baseline;" data-jts="${it.ts}">
+        <span class="mono" style="color:var(--brass);font-size:12px;">${it.ts}</span>
+        <span style="color:var(--ink);">${it.text}</span>
+      </button>
+    `).join('');
+  } else if (s.insp === 'chapters') {
+    body.innerHTML = talk.chapters.map(ch => `
+      <button style="width:100%;text-align:left;display:grid;grid-template-columns:46px minmax(0,1fr) 36px;gap:10px;font-size:13.5px;align-items:baseline;" data-jts="${ch.ts}">
+        <span class="mono" style="color:var(--brass);font-size:12px;">${ch.ts}</span>
+        <span style="color:var(--ink);">${ch.title}</span>
+        <span class="mono" style="color:var(--ink-muted);font-size:12px;text-align:right;">${ch.dur}</span>
+      </button>
+    `).join('');
+  } else {
+    body.innerHTML = `
+      <div style="font-size:13px;color:var(--ink-secondary);">Keyterm pack boosted in ${s.asr}:</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;">
+        ${s.terms.map(t => `<span class="chip-tag">${t}</span>`).join('')}
+      </div>
+      <button class="btn-ghost" style="align-self:flex-start;" onclick="openSheet()">Edit keyterms</button>
+    `;
+  }
+  body.querySelectorAll('[data-jts]').forEach(b => b.addEventListener('click', () => {
+    const i = talk.lines.findIndex(l => l.ts === b.dataset.jts);
+    if (i >= 0) { s.idx = i; render(); }
+  }));
+}
+
+function renderSidePanel() {
+  const talk = TALKS[s.talk], p = paceInfo();
+  document.getElementById('spUrl').textContent = talk.url;
+  document.getElementById('spTitle').textContent = talk.title;
+  document.getElementById('spSpeaker').textContent = talk.speaker;
+  document.getElementById('spSub').textContent = talk.lines[s.idx][s.script];
+  document.getElementById('spSave').textContent = `${p.orig} → ${p.paced}`;
+  const b = document.getElementById('spBody');
+  if (s.ext === 'read') {
+    b.innerHTML = `
+      <div class="pill-nav" style="width:100%;display:grid;grid-template-columns:repeat(4,1fr);">
+        ${SCRIPTS.map(sc => `<button class="pill-btn" style="padding:5px 4px;font-size:11.5px;text-align:center;" data-es="${sc}" aria-pressed="${s.script === sc}">${sc[0].toUpperCase() + sc.slice(1)}</button>`).join('')}
+      </div>
+      ${talk.lines.map((l, i) => `
+        <button class="clause-btn ${i === s.idx ? 'active' : 'receded'}" data-ei="${i}" style="grid-template-columns:44px minmax(0,1fr);padding:10px;">
+          <span class="clause-ts mono">${l.ts}</span>
+          <span style="font-family:var(--font-read);font-size:13.5px;line-height:1.5;">${l[s.script]}</span>
+        </button>
+      `).join('')}
+    `;
+    b.querySelectorAll('[data-es]').forEach(x => x.addEventListener('click', () => { s.script = x.dataset.es; render(); }));
+    b.querySelectorAll('[data-ei]').forEach(x => x.addEventListener('click', () => { s.idx = Number(x.dataset.ei); render(); }));
+  } else {
+    b.innerHTML = `
+      <div style="padding:12px;border-radius:var(--r-md);background:var(--sage-soft);border:1px solid var(--sage-border);display:flex;justify-content:space-between;color:var(--sage);font-size:13px;font-weight:600;">
+        <span>Live Smart Pace Active</span><span class="mono">-${p.pct}%</span>
+      </div>
+      <div>
+        <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:6px;">
+          <span>Pause floor</span><span class="mono">${s.pauseFloor.toFixed(2)}s</span>
+        </div>
+        <input type="range" min="0.15" max="0.50" step="0.05" value="${s.pauseFloor}" id="spRange">
+      </div>
+      <div style="font-size:12.5px;color:var(--ink-secondary);line-height:1.55;">
+        Browser Silero VAD trims pauses above ${s.pauseFloor.toFixed(2)}s while preserving ${s.breathPad}ms natural breath margins.
+      </div>
+    `;
+    b.querySelector('#spRange').addEventListener('input', e => { s.pauseFloor = parseFloat(e.target.value); syncRanges(); render(); });
+  }
+}
+
+function renderCar() {
+  const talk = TALKS[s.talk], p = paceInfo();
+  document.getElementById('carT').textContent = talk.shortTitle;
+  document.getElementById('carS').textContent = talk.speaker;
+  document.getElementById('carSpd').textContent = SPEEDS[s.spd];
+  document.getElementById('carScr').textContent = `Script: ${s.script[0].toUpperCase() + s.script.slice(1)}`;
+  document.getElementById('carSav').textContent = `-${p.pct}% saved`;
+  document.getElementById('carClk').textContent = talk.lines[s.idx].ts;
+  document.getElementById('carDur').textContent = `${p.paced} paced`;
+  document.getElementById('carBar').style.width = `${Math.round(((s.idx + 1) / talk.lines.length) * 100)}%`;
+  const start = Math.max(0, s.idx - 1), end = Math.min(talk.lines.length, start + 3);
+  const el = document.getElementById('carList');
+  el.innerHTML = talk.lines.slice(start, end).map((l, o) => {
+    const i = start + o;
+    return `<button class="car-utterance ${i === s.idx ? 'active' : ''}" data-ci="${i}">${l[s.script]}</button>`;
+  }).join('');
+  el.querySelectorAll('[data-ci]').forEach(x => x.addEventListener('click', () => { s.idx = Number(x.dataset.ci); render(); }));
+}
+
+function syncRanges() {
+  const pf = s.pauseFloor.toFixed(2);
+  document.getElementById('cPauseSlider').value = pf;
+  document.getElementById('sPause').value = pf;
+  document.getElementById('cPauseVal').textContent = `${pf}s`;
+  document.getElementById('sPauseV').textContent = `${pf}s`;
+  document.getElementById('cBreathSlider').value = s.breathPad;
+  document.getElementById('sBreath').value = s.breathPad;
+  document.getElementById('cBreathVal').textContent = `${s.breathPad}ms`;
+  document.getElementById('sBreathV').textContent = `${s.breathPad}ms`;
+}
+
+function render() {
+  const talk = TALKS[s.talk], p = paceInfo();
+  document.getElementById('hTitle').textContent = talk.title;
+  document.getElementById('hSpeaker').textContent = talk.speaker;
+  document.getElementById('hPaceSummary').textContent = `${p.orig} → ${p.paced} (-${p.pct}%)`;
+  document.getElementById('hAsr').textContent = s.asr;
+  document.getElementById('hCompute').textContent = s.compute;
+  document.getElementById('pOrig').textContent = p.orig;
+  document.getElementById('pNew').textContent = p.paced;
+  document.getElementById('pSaved').textContent = `-${p.pct}%`;
+  document.getElementById('sSaveEst').textContent = `${p.orig} → ${p.paced} (-${p.pct}%)`;
+
+  const line = talk.lines[s.idx];
+  document.getElementById('ribbonClock').textContent = line.ts;
+  document.getElementById('vClock').textContent = line.ts;
+  document.getElementById('vSub').textContent = line[s.script];
+  document.getElementById('dockClause').textContent = `${line.ts} — ${line[s.script]}`;
+  document.getElementById('dockTotals').textContent = `${p.orig} → ${p.paced}`;
+  document.getElementById('dockFill').style.width = `${Math.round(((s.idx + 1) / talk.lines.length) * 100)}%`;
+
+  const cf = document.getElementById('clauseFlow');
+  cf.innerHTML = talk.lines.map((l, i) => `
+    <button class="clause-btn ${i === s.idx ? 'active' : 'receded'}" data-li="${i}">
+      <span class="clause-ts mono">${l.ts}</span>
+      <span class="clause-prose">${l[s.script]}</span>
+    </button>
+  `).join('');
+  cf.querySelectorAll('[data-li]').forEach(b => b.addEventListener('click', () => { s.idx = Number(b.dataset.li); render(); }));
+
+  document.querySelectorAll('[data-surface]').forEach(b => b.setAttribute('aria-pressed', b.dataset.surface === s.surface));
+  document.querySelectorAll('.surface-view').forEach(v => v.classList.toggle('active', v.id === `surface-${s.surface}`));
+  document.querySelectorAll('#modePillBar [data-mode]').forEach(b => b.setAttribute('aria-selected', b.dataset.mode === s.mode));
+  document.querySelectorAll('.mode-pane').forEach(mp => mp.classList.toggle('active', mp.id === `pane-${s.mode}`));
+  document.querySelectorAll('[data-talk]').forEach(b => b.classList.toggle('active', b.dataset.talk === s.talk));
+  document.querySelectorAll('#scriptPills [data-script]').forEach(b => b.setAttribute('aria-pressed', b.dataset.script === s.script));
+  document.querySelectorAll('[data-insp]').forEach(b => b.setAttribute('aria-selected', b.dataset.insp === s.insp));
+  document.querySelectorAll('[data-ext]').forEach(b => b.setAttribute('aria-selected', b.dataset.ext === s.ext));
+  document.querySelectorAll('[data-engine]').forEach(b => b.setAttribute('aria-pressed', b.dataset.engine === s.engine));
+
+  const svg = s.playing ? '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>' : '<polygon points="6,4 20,12 6,20"/>';
+  document.getElementById('dPlaySvg').innerHTML = svg;
+  document.getElementById('carPlaySvg').innerHTML = svg;
+
+  const hb = document.getElementById('heroActionBtn');
+  hb.textContent = s.mode === 'read' ? 'Export Car M4A ($0)' : (s.mode === 'pace' ? `Render Paced MP4 (${p.paced})` : 'Play 30s Voice Sample');
+
+  updateModePill();
+  renderWaves();
+  renderInspector();
+  renderCosts();
+  renderSidePanel();
+  renderCar();
+}
+
+function togglePlay() {
+  s.playing = !s.playing;
+  clearInterval(playId);
+  if (s.playing) {
+    playId = setInterval(() => {
+      s.idx = (s.idx + 1) % TALKS[s.talk].lines.length;
+      render();
+    }, 3200);
+  }
+  render();
+}
+
+function openSheet() {
+  document.getElementById('shade').classList.add('open');
+  document.getElementById('sheet').classList.add('open');
+  document.getElementById('closeSheetBtn').focus();
+}
+function closeSheet() {
+  document.getElementById('shade').classList.remove('open');
+  document.getElementById('sheet').classList.remove('open');
+}
+
+document.querySelectorAll('[data-surface]').forEach(b => b.addEventListener('click', () => { s.surface = b.dataset.surface; render(); }));
+document.querySelectorAll('#modePillBar [data-mode]').forEach(b => b.addEventListener('click', () => { s.mode = b.dataset.mode; render(); }));
+document.querySelectorAll('[data-talk]').forEach(b => b.addEventListener('click', () => { s.talk = b.dataset.talk; s.idx = 1; render(); }));
+document.querySelectorAll('#scriptPills [data-script]').forEach(b => b.addEventListener('click', () => { s.script = b.dataset.script; render(); }));
+document.querySelectorAll('[data-insp]').forEach(b => b.addEventListener('click', () => { s.insp = b.dataset.insp; render(); }));
+document.querySelectorAll('[data-ext]').forEach(b => b.addEventListener('click', () => { s.ext = b.dataset.ext; render(); }));
+document.querySelectorAll('[data-engine]').forEach(b => b.addEventListener('click', () => { s.engine = b.dataset.engine; render(); }));
+
+document.getElementById('openSheetBtn').addEventListener('click', openSheet);
+document.getElementById('closeSheetBtn').addEventListener('click', closeSheet);
+document.getElementById('applySheetBtn').addEventListener('click', closeSheet);
+document.getElementById('shade').addEventListener('click', closeSheet);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+document.getElementById('spOpenStudio').addEventListener('click', () => { s.surface = 'studio'; render(); });
+
+['cPauseSlider', 'sPause'].forEach(id => document.getElementById(id).addEventListener('input', e => { s.pauseFloor = parseFloat(e.target.value); syncRanges(); render(); }));
+['cBreathSlider', 'sBreath'].forEach(id => document.getElementById(id).addEventListener('input', e => { s.breathPad = parseInt(e.target.value, 10); syncRanges(); render(); }));
+document.getElementById('sFiller').addEventListener('click', e => { s.filler = !s.filler; e.currentTarget.setAttribute('aria-checked', s.filler); render(); });
+document.getElementById('sAsr').addEventListener('change', e => { s.asr = e.target.value; render(); });
+document.getElementById('sTpl').addEventListener('change', e => { s.tpl = e.target.value; render(); });
+document.getElementById('sCap').addEventListener('change', e => { s.cap = parseFloat(e.target.value); render(); });
+document.getElementById('sCompute').addEventListener('change', e => { s.compute = e.target.value; render(); });
+
+document.getElementById('sAddChip').addEventListener('click', () => {
+  const inp = document.getElementById('sChipInput'), v = inp.value.trim();
+  if (v && !s.terms.includes(v)) { s.terms.push(v); inp.value = ''; renderChips(); renderInspector(); }
+});
+
+document.getElementById('slAcc').addEventListener('input', e => document.getElementById('slAccV').textContent = `${e.target.value}%`);
+document.getElementById('slMel').addEventListener('input', e => document.getElementById('slMelV').textContent = `${e.target.value}%`);
+document.getElementById('slCad').addEventListener('input', e => document.getElementById('slCadV').textContent = `${e.target.value}%`);
+document.getElementById('muToggle').addEventListener('click', e => { s.lipsync = !s.lipsync; e.currentTarget.setAttribute('aria-checked', s.lipsync); renderCosts(); });
+document.getElementById('cApproveChk').addEventListener('change', renderCosts);
+document.getElementById('cConfirmBtn').addEventListener('click', () => {
+  const tot = (s.engine === 'elevenlabs' ? 0.42 : 0.18) + (s.lipsync ? 0.85 : 0);
+  document.getElementById('cJobMsg').textContent = `Approved ($${tot.toFixed(2)}) — rendering audio track…`;
+  document.getElementById('cJobMsg').style.color = 'var(--sage)';
+});
+
+document.getElementById('s30Play').addEventListener('click', () => {
+  const b = document.getElementById('s30Play');
+  if (s.s30On) { clearInterval(s30Id); s.s30On = false; b.textContent = 'Play 30s sample'; return; }
+  s.s30On = true; s.s30Sec = 0; b.textContent = 'Pause preview';
+  s30Id = setInterval(() => {
+    s.s30Sec += 1;
+    if (s.s30Sec >= 30) { clearInterval(s30Id); s.s30On = false; b.textContent = 'Replay 30s sample'; }
+    document.getElementById('s30Time').textContent = `0:${String(s.s30Sec).padStart(2, '0')} / 0:30`;
+    document.getElementById('s30Fill').style.width = `${(s.s30Sec / 30) * 100}%`;
+  }, 200);
+});
+
+document.getElementById('heroActionBtn').addEventListener('click', () => {
+  if (s.mode === 'voice') document.getElementById('s30Play').click();
+  else {
+    const b = document.getElementById('heroActionBtn'), o = b.textContent;
+    b.textContent = 'Queued on M4 Pro ($0)';
+    setTimeout(() => b.textContent = o, 1800);
+  }
+});
+
+document.getElementById('dPlay').addEventListener('click', togglePlay);
+document.getElementById('carToggle').addEventListener('click', togglePlay);
+document.getElementById('dBack').addEventListener('click', () => { s.idx = Math.max(0, s.idx - 1); render(); });
+document.getElementById('carPrev').addEventListener('click', () => { s.idx = Math.max(0, s.idx - 1); render(); });
+document.getElementById('dFwd').addEventListener('click', () => { s.idx = Math.min(TALKS[s.talk].lines.length - 1, s.idx + 1); render(); });
+document.getElementById('carNext').addEventListener('click', () => { s.idx = Math.min(TALKS[s.talk].lines.length - 1, s.idx + 1); render(); });
+document.getElementById('carSpd').addEventListener('click', () => { s.spd = (s.spd + 1) % SPEEDS.length; renderCar(); });
+document.getElementById('carScr').addEventListener('click', () => { s.script = SCRIPTS[(SCRIPTS.indexOf(s.script) + 1) % SCRIPTS.length]; render(); });
+
+window.addEventListener('resize', updateModePill);
+renderChips();
+syncRanges();
+render();
+</script>
+</body>
+</html>

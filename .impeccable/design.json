@@ -1,0 +1,645 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-26T12:08:00-08:00",
+  "title": "Design System: Kural Video Studio",
+  "extensions": {
+    "colorMeta": {
+      "ochre-primary": {
+        "role": "primary",
+        "displayName": "Burnished Saffron Ochre",
+        "canonical": "#9F5306",
+        "tonalRamp": [
+          "#2A0C00",
+          "#4B2000",
+          "#763B01",
+          "#A45814",
+          "#C3804F",
+          "#E1AA83",
+          "#FACDAE",
+          "#FFEAD2"
+        ]
+      },
+      "ochre-hover": {
+        "role": "primary",
+        "displayName": "Deep Ochre Hover",
+        "canonical": "#834304",
+        "tonalRamp": [
+          "#280E00",
+          "#472303",
+          "#713E15",
+          "#9D5C28",
+          "#BE8359",
+          "#DCAC8B",
+          "#F6CFB4",
+          "#FFEBD6"
+        ]
+      },
+      "ochre-ink": {
+        "role": "primary",
+        "displayName": "Warm Chalk Ink",
+        "canonical": "#FFFDF9",
+        "tonalRamp": [
+          "#171615",
+          "#2F2E2C",
+          "#4E4D4A",
+          "#706E6B",
+          "#93928F",
+          "#B8B7B5",
+          "#D8D7D5",
+          "#F2F2F0"
+        ]
+      },
+      "ochre-soft": {
+        "role": "primary",
+        "displayName": "Saffron Parchment Tint",
+        "canonical": "#FDF3E4",
+        "tonalRamp": [
+          "#191510",
+          "#322D26",
+          "#534C42",
+          "#766D60",
+          "#999186",
+          "#BDB6AD",
+          "#DCD7CF",
+          "#F5F1EB"
+        ]
+      },
+      "ochre-border": {
+        "role": "primary",
+        "displayName": "Warm Ochre Border",
+        "canonical": "#E5BC86",
+        "tonalRamp": [
+          "#211300",
+          "#3E290A",
+          "#63471E",
+          "#8C6733",
+          "#AD8C61",
+          "#CEB390",
+          "#E9D4B8",
+          "#FFEFD9"
+        ]
+      },
+      "verdigris-rail": {
+        "role": "secondary",
+        "displayName": "Chettinad Oxide Verdigris",
+        "canonical": "#103736",
+        "tonalRamp": [
+          "#0A1919",
+          "#1D3231",
+          "#365352",
+          "#517775",
+          "#799A98",
+          "#A3BEBC",
+          "#C7DCDB",
+          "#E5F6F5"
+        ]
+      },
+      "verdigris-surface": {
+        "role": "secondary",
+        "displayName": "Verdigris Elevated Surface",
+        "canonical": "#174645",
+        "tonalRamp": [
+          "#071A19",
+          "#193332",
+          "#315453",
+          "#4B7877",
+          "#749B99",
+          "#A0BFBD",
+          "#C5DDDC",
+          "#E3F6F5"
+        ]
+      },
+      "verdigris-surface-hover": {
+        "role": "secondary",
+        "displayName": "Verdigris Hover Surface",
+        "canonical": "#1E5352",
+        "tonalRamp": [
+          "#051A19",
+          "#163333",
+          "#2D5554",
+          "#467978",
+          "#719C9A",
+          "#9DBFBE",
+          "#C3DEDD",
+          "#E1F7F6"
+        ]
+      },
+      "verdigris-ink": {
+        "role": "secondary",
+        "displayName": "Rail Mist Ink",
+        "canonical": "#F2F7F6",
+        "tonalRamp": [
+          "#151616",
+          "#2C2E2E",
+          "#4B4E4D",
+          "#6B706F",
+          "#8F9392",
+          "#B5B8B7",
+          "#D5D8D7",
+          "#F0F2F2"
+        ]
+      },
+      "verdigris-muted": {
+        "role": "secondary",
+        "displayName": "Rail Sage Muted",
+        "canonical": "#A9C5C2",
+        "tonalRamp": [
+          "#0E1817",
+          "#233130",
+          "#3E5250",
+          "#5B7572",
+          "#819895",
+          "#AABCBA",
+          "#CCDBD9",
+          "#E9F5F3"
+        ]
+      },
+      "verdigris-accent-tint": {
+        "role": "secondary",
+        "displayName": "Rail Saffron Tint",
+        "canonical": "#F5C384",
+        "tonalRamp": [
+          "#231200",
+          "#412801",
+          "#674512",
+          "#916525",
+          "#B28A58",
+          "#D2B189",
+          "#EDD3B3",
+          "#FFEED5"
+        ]
+      },
+      "verdigris-online": {
+        "role": "secondary",
+        "displayName": "Local Daemon Mint",
+        "canonical": "#48C7A1",
+        "tonalRamp": [
+          "#001E11",
+          "#003A27",
+          "#005E44",
+          "#008563",
+          "#42A788",
+          "#7FC9AF",
+          "#ADE6D1",
+          "#D1FEEC"
+        ]
+      },
+      "stage-obsidian": {
+        "role": "secondary",
+        "displayName": "Monitor Obsidian",
+        "canonical": "#0D2020",
+        "tonalRamp": [
+          "#101818",
+          "#253030",
+          "#415151",
+          "#5F7373",
+          "#849696",
+          "#ACBBBB",
+          "#CEDADA",
+          "#EAF4F4"
+        ]
+      },
+      "mineral-jade": {
+        "role": "tertiary",
+        "displayName": "Mineral Jade",
+        "canonical": "#146E5A",
+        "tonalRamp": [
+          "#001C14",
+          "#03372B",
+          "#18594A",
+          "#2D7F6A",
+          "#61A18E",
+          "#92C4B4",
+          "#BAE2D5",
+          "#DBFAF0"
+        ]
+      },
+      "mineral-jade-soft": {
+        "role": "tertiary",
+        "displayName": "Jade Breath Wash",
+        "canonical": "#E5F3EF",
+        "tonalRamp": [
+          "#121716",
+          "#29302E",
+          "#464F4D",
+          "#66726E",
+          "#8A9592",
+          "#B1BAB7",
+          "#D2D9D7",
+          "#EEF3F2"
+        ]
+      },
+      "mineral-jade-border": {
+        "role": "tertiary",
+        "displayName": "Jade Hairline Border",
+        "canonical": "#A3D4C7",
+        "tonalRamp": [
+          "#071A16",
+          "#19342D",
+          "#31554C",
+          "#4C796E",
+          "#759C91",
+          "#A0BFB7",
+          "#C5DED7",
+          "#E3F7F1"
+        ]
+      },
+      "terracotta-warn": {
+        "role": "tertiary",
+        "displayName": "Terracotta Warn",
+        "canonical": "#B04B19",
+        "tonalRamp": [
+          "#2E0600",
+          "#511900",
+          "#7F3209",
+          "#B04C1C",
+          "#CF7752",
+          "#ECA385",
+          "#FFC8B0",
+          "#FFE6D3"
+        ]
+      },
+      "terracotta-soft": {
+        "role": "tertiary",
+        "displayName": "Terracotta Gate Wash",
+        "canonical": "#FDEEE8",
+        "tonalRamp": [
+          "#1A1513",
+          "#332C29",
+          "#544B47",
+          "#786C66",
+          "#9B8F8B",
+          "#BFB5B1",
+          "#DDD6D2",
+          "#F6F0EE"
+        ]
+      },
+      "terracotta-border": {
+        "role": "tertiary",
+        "displayName": "Terracotta Gate Border",
+        "canonical": "#E7B6A2",
+        "tonalRamp": [
+          "#22110A",
+          "#3F271D",
+          "#654436",
+          "#8E6351",
+          "#AF8878",
+          "#D0AFA2",
+          "#ECD1C6",
+          "#FFEDE4"
+        ]
+      },
+      "limestone-ground": {
+        "role": "neutral",
+        "displayName": "Mineral Limestone Ground",
+        "canonical": "#F2F4EE",
+        "tonalRamp": [
+          "#161614",
+          "#2D2E2B",
+          "#4C4E4A",
+          "#6E6F6A",
+          "#91938E",
+          "#B7B8B4",
+          "#D7D8D5",
+          "#F1F2F0"
+        ]
+      },
+      "chalk-surface": {
+        "role": "neutral",
+        "displayName": "Chalk Reading Surface",
+        "canonical": "#FCFDFB",
+        "tonalRamp": [
+          "#161615",
+          "#2D2E2D",
+          "#4D4D4C",
+          "#6E6F6D",
+          "#929291",
+          "#B7B7B6",
+          "#D7D7D6",
+          "#F1F2F1"
+        ]
+      },
+      "limestone-subtle": {
+        "role": "neutral",
+        "displayName": "Limestone Subtle",
+        "canonical": "#EAECE5",
+        "tonalRamp": [
+          "#161614",
+          "#2D2E2B",
+          "#4C4E49",
+          "#6E6F69",
+          "#91938E",
+          "#B7B8B3",
+          "#D7D8D4",
+          "#F1F2EF"
+        ]
+      },
+      "hairline-border": {
+        "role": "neutral",
+        "displayName": "Limestone Hairline Border",
+        "canonical": "#D6DCD4",
+        "tonalRamp": [
+          "#151714",
+          "#2C2F2B",
+          "#4A4E49",
+          "#6B7069",
+          "#8F948E",
+          "#B5B9B3",
+          "#D5D8D4",
+          "#F0F3EF"
+        ]
+      },
+      "strong-border": {
+        "role": "neutral",
+        "displayName": "Pressed Limestone Border",
+        "canonical": "#B8C3B8",
+        "tonalRamp": [
+          "#131713",
+          "#2A302A",
+          "#484F48",
+          "#687268",
+          "#8C958C",
+          "#B2BAB2",
+          "#D3D9D3",
+          "#EFF3EF"
+        ]
+      },
+      "charcoal-ink": {
+        "role": "neutral",
+        "displayName": "Charcoal-Teal Ink",
+        "canonical": "#11201F",
+        "tonalRamp": [
+          "#111817",
+          "#26302F",
+          "#43504F",
+          "#627371",
+          "#879694",
+          "#AEBAB9",
+          "#D0DAD9",
+          "#ECF4F3"
+        ]
+      },
+      "slate-teal-ink": {
+        "role": "neutral",
+        "displayName": "Slate-Teal Ink",
+        "canonical": "#415553",
+        "tonalRamp": [
+          "#101817",
+          "#25302F",
+          "#41514F",
+          "#5F7471",
+          "#849795",
+          "#ACBBB9",
+          "#CEDAD9",
+          "#EBF4F3"
+        ]
+      },
+      "muted-teal-ink": {
+        "role": "neutral",
+        "displayName": "Muted-Teal Ink",
+        "canonical": "#526764",
+        "tonalRamp": [
+          "#101817",
+          "#25312F",
+          "#41514F",
+          "#5F7471",
+          "#849794",
+          "#ACBBB9",
+          "#CEDAD9",
+          "#EBF4F3"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Public landing page hero headline only (clamp 30px to 44px)."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Active discourse title and Studio route headers (22px desktop, 18px mobile)."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Chalk panel headers, rail brand title, and Config drawer header."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Multilingual Tamil, Devanagari, and English transcript clauses and summaries (66ch measure)."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Buttons, script switcher tabs, insight tabs, form labels, and rail navigation items."
+      },
+      "mono-tabular": {
+        "displayName": "Mono Tabular",
+        "purpose": "Fixed-width timestamps, J-card durations, cost caps, and budget percentages."
+      },
+      "metric-tabular": {
+        "displayName": "Metric Tabular",
+        "purpose": "Three-column Smart Pacing duration and dead-air savings readouts."
+      }
+    },
+    "shadows": [
+      {
+        "name": "panel-flat",
+        "value": "none",
+        "purpose": "Work panels rely on limestone-to-chalk tonal layering and 1px #D6DCD4 hairlines rather than drop shadows."
+      },
+      {
+        "name": "ext-seg-pill",
+        "value": "0 1px 2px rgba(17, 32, 31, 0.08)",
+        "purpose": "Minimal edge separation on the active script pill inside the 380px side panel."
+      },
+      {
+        "name": "ext-drawer",
+        "value": "-8px 0 24px rgba(16, 55, 54, 0.16)",
+        "purpose": "Directional separation for the slide-over SettingsDrawer inside the 380px extension."
+      },
+      {
+        "name": "drawer-scrim",
+        "value": "rgba(12, 26, 26, 0.45)",
+        "purpose": "Backdrop veil behind Layer 2 ConfigDrawer and mobile bottom sheets."
+      },
+      {
+        "name": "caption-scrim",
+        "value": "rgba(11, 24, 24, 0.86)",
+        "purpose": "High-contrast backdrop behind live captions on the 16:9 video monitor stage."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.23, 1, 0.32, 1)",
+        "purpose": "Primary UI micro-interactions: button press, tab indicator glide (180ms-200ms), switch thumb, and VAD ribbon flex."
+      },
+      {
+        "name": "ease-in-out",
+        "value": "cubic-bezier(0.77, 0, 0.175, 1)",
+        "purpose": "Symmetric state transitions and timeline morphs."
+      },
+      {
+        "name": "ease-drawer",
+        "value": "cubic-bezier(0.32, 0.72, 0, 1)",
+        "purpose": "Slide-over ConfigDrawer and mobile bottom sheet entrance and exit."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "0.01ms",
+        "purpose": "Honors prefers-reduced-motion: reduce across all CSS transitions, animations, and Motion spring pills."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "extension",
+        "value": "380px"
+      },
+      {
+        "name": "phone-sm",
+        "value": "640px"
+      },
+      {
+        "name": "mobile-collapse",
+        "value": "980px"
+      },
+      {
+        "name": "landing-container",
+        "value": "1180px"
+      },
+      {
+        "name": "desktop-studio",
+        "value": "1440px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Ochre Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Single filled primary action per view or dialog in burnished saffron ochre.",
+      "html": "<button type=\"button\" class=\"ds-btn-primary\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><polyline points=\"7 10 12 15 17 10\"/><line x1=\"12\" y1=\"15\" x2=\"12\" y2=\"3\"/></svg><span>Export Car M4A ($0)</span></button>",
+      "css": ".ds-btn-primary { font-family: 'Figtree', 'Noto Sans Tamil', 'Noto Sans Devanagari', sans-serif; min-height: 38px; padding: 0 16px; border: 1px solid transparent; border-radius: 10px; background: var(--accent, #9F5306); color: var(--accent-ink, #FFFDF9); font-size: 13.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; cursor: pointer; transition: background-color 150ms cubic-bezier(0.23, 1, 0.32, 1), transform 120ms cubic-bezier(0.23, 1, 0.32, 1); } .ds-btn-primary:hover:not(:disabled) { background: var(--accent-hover, #834304); } .ds-btn-primary:focus-visible { outline: 2px solid var(--accent, #9F5306); outline-offset: 2px; } .ds-btn-primary:active:not(:disabled) { transform: scale(0.985); } .ds-btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary chalk surface action for exports, config drawer, and sample previews.",
+      "html": "<button type=\"button\" class=\"ds-btn-outline\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><line x1=\"21\" y1=\"4\" x2=\"14\" y2=\"4\"/><line x1=\"10\" y1=\"4\" x2=\"3\" y2=\"4\"/><line x1=\"21\" y1=\"12\" x2=\"12\" y2=\"12\"/><line x1=\"8\" y1=\"12\" x2=\"3\" y2=\"12\"/><line x1=\"21\" y1=\"20\" x2=\"16\" y2=\"20\"/><line x1=\"12\" y1=\"20\" x2=\"3\" y2=\"20\"/><line x1=\"14\" y1=\"2\" x2=\"14\" y2=\"6\"/><line x1=\"8\" y1=\"10\" x2=\"8\" y2=\"14\"/><line x1=\"16\" y1=\"18\" x2=\"16\" y2=\"22\"/></svg><span>Config</span></button>",
+      "css": ".ds-btn-outline { font-family: 'Figtree', 'Noto Sans Tamil', 'Noto Sans Devanagari', sans-serif; min-height: 36px; padding: 0 12px; border: 1px solid var(--border-strong, #B8C3B8); border-radius: 10px; background: var(--surface, #FCFDFB); color: var(--ink, #11201F); font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; cursor: pointer; transition: background-color 150ms cubic-bezier(0.23, 1, 0.32, 1), border-color 150ms cubic-bezier(0.23, 1, 0.32, 1); } .ds-btn-outline:hover:not(:disabled) { background: var(--surface-subtle, #EAECE5); border-color: var(--ink-muted, #526764); } .ds-btn-outline:focus-visible { outline: 2px solid var(--accent, #9F5306); outline-offset: 2px; } .ds-btn-outline:active:not(:disabled) { background: var(--ground, #F2F4EE); }"
+    },
+    {
+      "name": "Rail Navigation Item",
+      "kind": "nav",
+      "refersTo": "rail-nav-item",
+      "description": "Oxide-verdigris workspace mode item with right-aligned J-card tabular metadata.",
+      "html": "<div class=\"ds-rail-wrap\"><button type=\"button\" class=\"ds-rail-item\" aria-current=\"page\"><span class=\"ds-rail-left\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><line x1=\"21\" y1=\"6\" x2=\"3\" y2=\"6\"/><line x1=\"15\" y1=\"12\" x2=\"3\" y2=\"12\"/><line x1=\"17\" y1=\"18\" x2=\"3\" y2=\"18\"/></svg><span>Read</span></span><span class=\"ds-rail-meta\">4 scripts</span></button><button type=\"button\" class=\"ds-rail-item\"><span class=\"ds-rail-left\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><polyline points=\"22 12 18 12 15 21 9 3 6 12 2 12\"/></svg><span>Pace</span></span><span class=\"ds-rail-meta\">-36%</span></button></div>",
+      "css": ".ds-rail-wrap { background: var(--rail-bg, #103736); padding: 10px; border-radius: 12px; width: 216px; display: flex; flex-direction: column; gap: 4px; font-family: 'Figtree', sans-serif; } .ds-rail-item { height: 40px; width: 100%; padding: 0 10px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--rail-muted, #A9C5C2); font-size: 14px; font-weight: 500; display: flex; align-items: center; justify-content: space-between; cursor: pointer; transition: color 150ms cubic-bezier(0.23, 1, 0.32, 1), background-color 150ms cubic-bezier(0.23, 1, 0.32, 1); } .ds-rail-item:hover { color: var(--rail-ink, #F2F7F6); background: rgba(255, 255, 255, 0.06); } .ds-rail-item[aria-current='page'] { background: var(--rail-surface, #174645); border-color: rgba(236, 245, 243, 0.2); color: var(--rail-ink, #F2F7F6); } .ds-rail-item:focus-visible { outline: 2px solid var(--rail-accent-tint, #F5C384); outline-offset: 2px; } .ds-rail-item:active { background: var(--rail-surface-hover, #1E5352); } .ds-rail-left { display: inline-flex; align-items: center; gap: 10px; } .ds-rail-meta { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 11px; color: var(--rail-muted, #A9C5C2); } .ds-rail-item[aria-current='page'] .ds-rail-meta { color: var(--rail-accent-tint, #F5C384); }"
+    },
+    {
+      "name": "Script Switcher Tabs",
+      "kind": "nav",
+      "refersTo": "script-tab-group",
+      "description": "Weight-invariant four-script segmented control for Codemix, Native, Translit, and English views.",
+      "html": "<div class=\"ds-seg-group\" role=\"group\" aria-label=\"Transcript script mode\"><button type=\"button\" class=\"ds-seg-btn\" aria-pressed=\"true\">Codemix</button><button type=\"button\" class=\"ds-seg-btn\" aria-pressed=\"false\">Native</button><button type=\"button\" class=\"ds-seg-btn\" aria-pressed=\"false\">Translit</button><button type=\"button\" class=\"ds-seg-btn\" aria-pressed=\"false\">English</button></div>",
+      "css": ".ds-seg-group { display: inline-flex; align-items: center; background: var(--surface-subtle, #EAECE5); border: 1px solid var(--border, #D6DCD4); border-radius: 10px; padding: 2px; font-family: 'Figtree', sans-serif; } .ds-seg-btn { padding: 5px 11px; min-height: 30px; border: 1px solid transparent; background: transparent; border-radius: 7px; font-size: 12.5px; font-weight: 500; color: var(--ink-secondary, #415553); cursor: pointer; white-space: nowrap; transition: color 150ms cubic-bezier(0.23, 1, 0.32, 1), background-color 150ms cubic-bezier(0.23, 1, 0.32, 1); } .ds-seg-btn:hover { color: var(--ink, #11201F); } .ds-seg-btn[aria-pressed='true'] { background: var(--surface, #FCFDFB); border-color: var(--border, #D6DCD4); color: var(--ink, #11201F); } .ds-seg-btn:focus-visible { outline: 2px solid var(--accent, #9F5306); outline-offset: 2px; } .ds-seg-btn:active { background: var(--ground, #F2F4EE); }"
+    },
+    {
+      "name": "Transcript Clause Row",
+      "kind": "card",
+      "refersTo": "transcript-clause",
+      "description": "Full-width clickable multilingual clause row with saffron spotlight isolation and right-aligned duration.",
+      "html": "<div class=\"ds-clause-stack\"><button type=\"button\" class=\"ds-clause ds-clause-active\" aria-current=\"true\"><span class=\"ds-clause-stamp\">00:34</span><span class=\"ds-clause-text\">Notice how அவள் சொல்ற image எவ்வளவு vivid-ஆ இருக்கு: ஆழியுள் புக்கு முகந்து கொடு ஆர்த்தேறி — dive deep into the ocean and rise like a monsoon cloud.</span><span class=\"ds-clause-dur\">22s</span></button></div>",
+      "css": ".ds-clause-stack { background: var(--surface, #FCFDFB); padding: 10px; border-radius: 14px; border: 1px solid var(--border, #D6DCD4); max-width: 560px; } .ds-clause { width: 100%; text-align: left; padding: 13px 16px; border-radius: 10px; border: 1px solid transparent; background: transparent; display: grid; grid-template-columns: 56px minmax(0, 1fr) 44px; gap: 12px; align-items: baseline; cursor: pointer; font-family: 'Figtree', 'Noto Sans Tamil', 'Noto Sans Devanagari', sans-serif; transition: background-color 160ms cubic-bezier(0.23, 1, 0.32, 1), border-color 160ms cubic-bezier(0.23, 1, 0.32, 1); } .ds-clause:hover:not(.ds-clause-active) { background: var(--surface-subtle, #EAECE5); border-color: var(--border, #D6DCD4); } .ds-clause.ds-clause-active { background: var(--accent-soft, #FDF3E4); border-color: var(--accent-border, #E5BC86); } .ds-clause:focus-visible { outline: 2px solid var(--accent, #9F5306); outline-offset: 2px; } .ds-clause:active { border-color: var(--accent, #9F5306); } .ds-clause-stamp { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 500; color: var(--ink-muted, #526764); padding: 2px 6px; border-radius: 5px; background: var(--surface-subtle, #EAECE5); text-align: center; } .ds-clause.ds-clause-active .ds-clause-stamp { background: var(--accent, #9F5306); color: var(--accent-ink, #FFFDF9); } .ds-clause-text { font-size: 15px; line-height: 1.65; color: var(--ink, #11201F); } .ds-clause-dur { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 11.5px; color: var(--ink-muted, #526764); text-align: right; }"
+    },
+    {
+      "name": "VAD Cadence Legend & Ribbon",
+      "kind": "chip",
+      "refersTo": "vad-cadence-chip",
+      "description": "Fill-and-stroke coded acoustic cadence bar showing spoken phrases, preserved jade breaths, and trimmed dead air.",
+      "html": "<div class=\"ds-vad-box\"><div class=\"ds-vad-head\"><span class=\"ds-vad-legend-item\"><span class=\"ds-vad-swatch ds-swatch-speech\"></span>Spoken phrase</span><span class=\"ds-vad-legend-item\"><span class=\"ds-vad-swatch ds-swatch-breath\"></span>Preserved breath</span><span class=\"ds-vad-legend-item\"><span class=\"ds-vad-swatch ds-swatch-cut\"></span>Cut dead air</span><span class=\"ds-vad-chip\">$0 Local</span></div><div class=\"ds-vad-ribbon\" role=\"img\" aria-label=\"VAD cadence comparison\"><span class=\"ds-vad-seg ds-seg-speech\" style=\"flex:14\"></span><span class=\"ds-vad-seg ds-seg-breath\" style=\"flex:2.5\"></span><span class=\"ds-vad-seg ds-seg-cut\" style=\"flex:7\"></span><span class=\"ds-vad-seg ds-seg-speech ds-seg-active\" style=\"flex:18\"></span><span class=\"ds-vad-seg ds-seg-breath\" style=\"flex:2.5\"></span><span class=\"ds-vad-seg ds-seg-cut\" style=\"flex:8\"></span><span class=\"ds-vad-seg ds-seg-speech\" style=\"flex:15\"></span></div></div>",
+      "css": ".ds-vad-box { display: flex; flex-direction: column; gap: 10px; max-width: 520px; font-family: 'Figtree', sans-serif; } .ds-vad-head { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; font-size: 12px; color: var(--ink-secondary, #415553); } .ds-vad-legend-item { display: inline-flex; align-items: center; gap: 6px; } .ds-vad-swatch { width: 14px; height: 10px; border-radius: 3px; display: inline-block; } .ds-swatch-speech { background: var(--rail-bg, #103736); } .ds-swatch-breath { background: var(--jade-soft, #E5F3EF); border: 1.5px solid var(--jade, #146E5A); } .ds-swatch-cut { background: var(--warn-soft, #FDEEE8); border: 1px dashed var(--warn, #B04B19); } .ds-vad-chip { margin-left: auto; font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 11px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--jade-soft, #E5F3EF); color: var(--jade, #146E5A); border: 1px solid var(--jade-border, #A3D4C7); } .ds-vad-ribbon { height: 44px; border-radius: 10px; border: 1px solid var(--border, #D6DCD4); background: var(--ground, #F2F4EE); padding: 6px; display: flex; align-items: center; gap: 2px; } .ds-vad-seg { height: 100%; border-radius: 4px; min-width: 2px; transition: opacity 160ms cubic-bezier(0.23, 1, 0.32, 1); } .ds-seg-speech { background: var(--rail-bg, #103736); } .ds-seg-speech.ds-seg-active { background: var(--accent, #9F5306); } .ds-seg-breath { background: var(--jade-soft, #E5F3EF); border: 1.5px solid var(--jade, #146E5A); } .ds-seg-cut { background: var(--warn-soft, #FDEEE8); border: 1px dashed var(--warn, #B04B19); } .ds-vad-ribbon:hover .ds-seg-cut { opacity: 0.7; }"
+    },
+    {
+      "name": "Voice Spend Gate Banner",
+      "kind": "custom",
+      "refersTo": "voice-spend-gate",
+      "description": "Flush terracotta confirmation band gating paid Voice and MuseTalk GPU renders behind 30s preview and cap check.",
+      "html": "<div class=\"ds-gate\"><div class=\"ds-gate-top\"><span class=\"ds-gate-title\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z\"/><line x1=\"12\" y1=\"9\" x2=\"12\" y2=\"13\"/><line x1=\"12\" y1=\"17\" x2=\"12.01\" y2=\"17\"/></svg>Explicit Spend Confirmation Gate</span><span class=\"ds-gate-cap\">Within $1.00 cap</span></div><div class=\"ds-gate-grid\"><div><span class=\"ds-gate-k\">Audio voice engine</span><strong class=\"ds-gate-v\">$0.36</strong></div><div><span class=\"ds-gate-k\">MuseTalk 1.5 GPU</span><strong class=\"ds-gate-v\">$0.00 (off)</strong></div><div><span class=\"ds-gate-k\">Estimated total</span><strong class=\"ds-gate-v ds-gate-total\">$0.36</strong></div></div><div class=\"ds-gate-foot\"><label class=\"ds-gate-check\"><input type=\"checkbox\" checked /><span>I listened to the 30-second sample and approve spending up to $0.36.</span></label><button type=\"button\" class=\"ds-gate-cta\">Approve &amp; Render ($0.36)</button></div></div>",
+      "css": ".ds-gate { background: var(--warn-soft, #FDEEE8); border-top: 1px solid var(--warn-border, #E7B6A2); border-radius: 0 0 14px 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; font-family: 'Figtree', sans-serif; color: var(--ink, #11201F); max-width: 580px; } .ds-gate-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; } .ds-gate-title { font-weight: 600; font-size: 14px; color: var(--warn, #B04B19); display: inline-flex; align-items: center; gap: 6px; } .ds-gate-cap { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 12.5px; font-weight: 600; color: var(--jade, #146E5A); } .ds-gate-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 10px 0; border-top: 1px solid var(--warn-border, #E7B6A2); border-bottom: 1px solid var(--warn-border, #E7B6A2); } .ds-gate-k { display: block; font-size: 11.5px; color: var(--ink-secondary, #415553); } .ds-gate-v { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600; } .ds-gate-total { color: var(--warn, #B04B19); } .ds-gate-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; } .ds-gate-check { display: inline-flex; align-items: flex-start; gap: 8px; font-size: 12.5px; cursor: pointer; } .ds-gate-check input { accent-color: var(--accent, #9F5306); margin-top: 2px; } .ds-gate-cta { min-height: 38px; padding: 0 16px; border: 1px solid transparent; border-radius: 10px; background: var(--accent, #9F5306); color: var(--accent-ink, #FFFDF9); font-size: 13px; font-weight: 600; cursor: pointer; transition: background-color 150ms cubic-bezier(0.23, 1, 0.32, 1), transform 120ms cubic-bezier(0.23, 1, 0.32, 1); } .ds-gate-cta:hover { background: var(--accent-hover, #834304); } .ds-gate-cta:focus-visible { outline: 2px solid var(--accent, #9F5306); outline-offset: 2px; } .ds-gate-cta:active { transform: scale(0.985); }"
+    },
+    {
+      "name": "Switch Toggle",
+      "kind": "input",
+      "refersTo": "switch-toggle",
+      "description": "Base UI binary toggle styled in pressed limestone and burnished ochre.",
+      "html": "<div class=\"ds-switch-row\"><button type=\"button\" role=\"switch\" aria-checked=\"true\" aria-label=\"Tier C adaptive syllable curve\" class=\"ds-switch\" data-checked=\"true\"><span class=\"ds-switch-thumb\"></span></button><button type=\"button\" role=\"switch\" aria-checked=\"false\" aria-label=\"MuseTalk 1.5 GPU Lip-Sync\" class=\"ds-switch\"><span class=\"ds-switch-thumb\"></span></button></div>",
+      "css": ".ds-switch-row { display: inline-flex; align-items: center; gap: 12px; } .ds-switch { width: 44px; height: 24px; padding: 0; border: none; border-radius: 999px; background: var(--border-strong, #B8C3B8); position: relative; display: inline-flex; align-items: center; cursor: pointer; transition: background-color 180ms cubic-bezier(0.23, 1, 0.32, 1); } .ds-switch:hover { filter: brightness(0.96); } .ds-switch[data-checked='true'] { background: var(--accent, #9F5306); } .ds-switch:focus-visible { outline: 2px solid var(--accent, #9F5306); outline-offset: 2px; } .ds-switch-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--surface, #FCFDFB); transform: translateX(3px); transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1); } .ds-switch[data-checked='true'] .ds-switch-thumb { transform: translateX(23px); } .ds-switch:active .ds-switch-thumb { width: 20px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Oxide-Verdigris Study Room",
+    "overview": "Kural Video Studio is a calm daylight architectural study room (Direction A, `seed:6fd98e25b8f91970`): a deep Chettinad oxide-verdigris navigation rail beside warm mineral-limestone paper and chalk reading sheets. Long-form Tamil, Devanagari, and English discourses sit comfortably alongside cadence sliders, local daemon telemetry, and spend gates without fatigue.\n\nThis visual world rejects both bright-white indigo SaaS clutter and near-black glowing neon waveform costumes. Five catalog disciplines anchor every screen: split-flap fixed-width tabular timing honesty, J-card right-aligned running-time anchors, botanical folio registered dual-baseline cadence comparison, streaming-wall spotlight active-clause isolation, and Labanotation proportional fill-coded acoustic states.\n\nOne shared stylesheet (`packages/ui/src/tokens.css`), extended by `apps/web/src/styles/app.css` and mirrored in `apps/extension/src/sidepanel/styles.css`, unifies the responsive Web PWA and 380px Chrome/Comet side panel while isolating paid Voice/GPU jobs behind unmistakable terracotta spend gates.",
+    "keyCharacteristics": [
+      "Deep Chettinad oxide-verdigris rail (`#103736`) paired with daylight mineral-limestone ground (`#F2F4EE`) and chalk reading panels (`#FCFDFB`).",
+      "Burnished saffron-ochre primary action and active-clause spotlight (`#9F5306`, >= 5.5:1 AA contrast), strictly one filled button per view.",
+      "Mineral jade (`#146E5A`) reserved exclusively for preserved breath margins, `$0` local compute, and duration savings.",
+      "Terracotta warning family (`#B04B19` on `#FDEEE8`) isolating paid Voice/GPU spend gates, cap breaches, and exceptions.",
+      "Multilingual `Figtree` + `Noto Sans Tamil` + `Noto Sans Devanagari` prose paired with tabular `JetBrains Mono` timings and costs.",
+      "Flat `1px solid #D6DCD4` hairlines, zero nested cards, pointer-gated hovers, and `>= 44px` mobile/Car touch targets."
+    ],
+    "rules": [
+      {
+        "name": "The One Filled Ochre Rule",
+        "body": "Every view—and every dialog or drawer treated as its own view—permits at most one filled burnished-ochre primary button (`#9F5306`); peer actions use chalk outline (`#FCFDFB` + `#B8C3B8`) or ghost buttons.",
+        "section": "colors"
+      },
+      {
+        "name": "The Semantic Color Isolation Rule",
+        "body": "Ochre signals primary action and active reading position, jade exclusively marks `$0` local compute and preserved breaths, and terracotta exclusively guards paid Voice/GPU spend gates and exceptions.",
+        "section": "colors"
+      },
+      {
+        "name": "The Multilingual Baseline Rule",
+        "body": "Code-mixed transcript rows keep `line-height: 1.65` (`1.55` in the 380px side panel) and `max-width: 66ch` so Tamil *uyirmei* and Devanagari *shirorekha* glyphs never clip across wrapped lines.",
+        "section": "typography"
+      },
+      {
+        "name": "The Weight-Invariant Selection Rule",
+        "body": "Selecting or hovering tabs, script switchers, rail items, or demo chips never changes `font-weight` or `font-size` (isolated Car Listen vertical spotlight excepted), preventing layout shift.",
+        "section": "typography"
+      },
+      {
+        "name": "The Zero-Nested-Cards Rule",
+        "body": "Never nest a bordered card inside another bordered card; separate internal zones (Pace metrics, Voice Spend Gate, Settings rows) with flush `1px` dividers and `#F2F4EE` or `#FDEEE8` tonal bands.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do consume tokens from `packages/ui/src/tokens.css` (mirrored in `apps/extension/src/sidepanel/styles.css`)—never raw hex literals in components.",
+      "Do make every interactive row (transcript clauses, chapters, rail discourses, extension summary points) clickable across its full width via a real `<button>` or `<a>` with an always-visible cue.",
+      "Do keep open mode, talk, script, inspector tab, and search query in URL params (`?talk=&mode=&script=&q=&tab=`) with zero personal data so reload, Back, and shared links restore exact state.",
+      "Do permit strictly one filled `#9F5306` primary button per view (and per dialog/drawer); style sibling actions as chalk outline or ghost buttons.",
+      "Do reserve badges (`.kural-badge-exception`, `.kural-badge-sample`) for exceptions, paid gates, and sample disclaimers—render normal statuses (`completed`, `queued`, `done`) as plain tabular text.",
+      "Do keep only decision-guiding counts/metrics and separate adjacent facts with flex/grid spacing or columns rather than strings joined by `·` or `|`.",
+      "Do show one single-shape loading skeleton matching the final desktop two-column or mobile single-column layout—never a second skeleton or premature empty state.",
+      "Do keep `font-weight` and `font-size` invariant on hover/selection across tabs, script switchers, rail items, and chips so adjacent controls never shift.",
+      "Do keep `ConfigDrawer` and `SettingsDrawer` single-level (never a dialog inside a dialog) and apply shared pattern fixes across Web Studio, Landing, States Review, and the 380px extension together.",
+      "Do enforce `>= 44px` touch targets on mobile (`<= 980px`) and Car Listen, honor `prefers-reduced-motion: reduce`, and gate hover rules to `@media (hover: hover) and (pointer: fine)`."
+    ],
+    "donts": [
+      "Don't use bright-white indigo SaaS themes, near-black neon waveforms, or drop-shadow cards on limestone surfaces.",
+      "Don't nest bordered cards inside bordered cards; use flush `1px solid #D6DCD4` dividers and `#F2F4EE` or `#FDEEE8` tonal bands.",
+      "Don't add paid Voice/GPU controls or batch queues to the 380px Chrome/Comet side panel—keep it strictly `Read`, `$0` live `Pace`, and `Open in Studio ↗`.",
+      "Don't allow one-tap paid Voice or MuseTalk 1.5 GPU runs; always require the 30-second sample preview, within-cap dollar estimate, and explicit checkbox confirmation.",
+      "Don't join side-by-side metadata with `·` or `|`, or let muted text drop below WCAG AA `4.5:1` (`#526764` minimum on `#EAECE5`).",
+      "Don't fabricate testimonials, metrics, or unlabeled mock talks—offline/unauthenticated previews must show `Sample demo data`."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "06f99006469241fe37e7fc6363f0ab96e22c02f9ec6f23ded3bae138acdd7239"
+  }
+}
