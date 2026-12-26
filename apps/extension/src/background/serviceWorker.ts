@@ -106,8 +106,8 @@ async function handleOpenInStudio(
     }
   }
 
-  // Always open the Studio UI URL (cloud studio hosts `/app`, or local daemon web UI if online)
-  const studioBaseUrl = route.daemonOnline ? route.daemonUrl : route.cloudUrl;
+  // Always open the Studio UI URL (kural_api does not serve /app directly until M2 local UI)
+  const studioBaseUrl = route.cloudUrl;
   const studioUrl = buildStudioHandoffUrl({
     studioBaseUrl,
     sourceUrl: payload.sourceUrl,

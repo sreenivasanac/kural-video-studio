@@ -276,7 +276,45 @@ async def ingest_video(
         video.status = "ready"
         transcript_id = trn.id
     elif payload.segments:
-        # Accept pre-parsed caption segments from the Chrome/Comet extension
+        # Validate every pre-parsed segment strictly before modifying DB state
+        validated_segments: list[TranscriptSegmentContract] = []
+        for idx, raw_seg in enumerate(payload.segments):
+            if not isinstance(raw_seg, dict):
+                raise HTTPException(status_code=422, detail=f"Segment at index {idx} must be an object.")
+            raw_words = raw_seg.get("words")
+            if raw_words is None:
+                raw_words = raw_seg.get("words_json")
+            try:
+                validated_words = (
+                    [WordTiming.model_validate(w) for w in raw_words]
+                    if isinstance(raw_words, list)
+                    else None
+                )
+                seg_contract = TranscriptSegmentContract(
+                    seq=int(raw_seg.get("seq", idx)),
+                    start_ms=int(raw_seg.get("start_ms", 0)),
+                    end_ms=int(raw_seg.get("end_ms", raw_seg.get("start_ms", 0))),
+                    speaker=raw_seg.get("speaker"),
+                    text_codemix=str(raw_seg.get("text_codemix", "")),
+                    text_native=raw_seg.get("text_native"),
+                    text_translit=raw_seg.get("text_translit"),
+                    text_english=raw_seg.get("text_english"),
+                    words=validated_words,
+                    avg_confidence=raw_seg.get("avg_confidence"),
+                )
+            except Exception as exc:  # noqa: BLE001
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Invalid segment at index {idx}: {exc}",
+                ) from exc
+            if seg_contract.end_ms < seg_contract.start_ms:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Segment at index {idx} has end_ms < start_ms.",
+                )
+            validated_segments.append(seg_contract)
+
+        # Deactivate prior transcripts only after all segments pass validation
         prior = list(
             (await session.scalars(select(Transcript).where(Transcript.video_id == video.id))).all()
         )
@@ -298,26 +336,21 @@ async def ingest_video(
         await session.flush()
 
         last_end_ms = 0
-        for idx, raw_seg in enumerate(payload.segments):
-            start_ms = max(0, int(raw_seg.get("start_ms", 0)))
-            end_ms = max(start_ms, int(raw_seg.get("end_ms", start_ms)))
-            last_end_ms = max(last_end_ms, end_ms)
-            raw_words = raw_seg.get("words")
-            if raw_words is None:
-                raw_words = raw_seg.get("words_json")
+        for seg_contract in validated_segments:
+            last_end_ms = max(last_end_ms, seg_contract.end_ms)
             session.add(
                 TranscriptSegment(
                     transcript_id=trn.id,
-                    seq=int(raw_seg.get("seq", idx)),
-                    start_ms=start_ms,
-                    end_ms=end_ms,
-                    speaker=raw_seg.get("speaker"),
-                    text_codemix=str(raw_seg.get("text_codemix", "")),
-                    text_native=raw_seg.get("text_native"),
-                    text_translit=raw_seg.get("text_translit"),
-                    text_english=raw_seg.get("text_english"),
-                    words_json=raw_words if isinstance(raw_words, list) else None,
-                    avg_confidence=raw_seg.get("avg_confidence"),
+                    seq=seg_contract.seq,
+                    start_ms=seg_contract.start_ms,
+                    end_ms=seg_contract.end_ms,
+                    speaker=seg_contract.speaker,
+                    text_codemix=seg_contract.text_codemix,
+                    text_native=seg_contract.text_native,
+                    text_translit=seg_contract.text_translit,
+                    text_english=seg_contract.text_english,
+                    words_json=[w.model_dump() for w in seg_contract.words] if seg_contract.words else None,
+                    avg_confidence=seg_contract.avg_confidence,
                 )
             )
         if not video.duration_sec and last_end_ms > 0:
@@ -484,6 +517,7 @@ async def transform_video_transcript(
         end_ms=payload.end_ms,
         keyterms=keyterms,
     )
+    await session.commit()
     trn, updated_segs = await _load_active_transcript(session, video_id, trn.id)
     return TranscriptResponse(
         id=trn.id,
@@ -623,7 +657,7 @@ async def create_summary(
         content_md, structured = _extractive_fallback_summary(
             video.title, contract_segs, tpl.name if tpl else "default"
         )
-        llm_provider = provider_chain[0]
+        llm_provider = provider_chain[0] if provider_chain else "unknown"
         llm_model = payload.llm_model or "local-extractive-fallback"
         in_tok, out_tok, cost_micros, latency_ms = 0, 0, 0, 5
 
@@ -765,7 +799,7 @@ async def qa_video(
             transcript_id=trn.id,
             question=payload.question,
             answer_md=f"Relevant transcript excerpts for your question:\n\n{excerpts}",
-            llm_provider=provider_chain[0],
+            llm_provider=provider_chain[0] if provider_chain else "unknown",
             llm_model="local-extractive-fallback",
             citations=citations,
             cost_usd_micros=0,

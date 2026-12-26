@@ -423,6 +423,19 @@ async def test_extension_segments_ingest_delete_renders_devices_and_probes(
     assert len(trn.json()["segments"]) == 1
     assert trn.json()["segments"][0]["words"][0]["w"] == "Vanakkam"
 
+    # Malformed words_json is rejected with 422 and preserves prior active transcript
+    bad_ing = await authed_client.post(
+        "/api/videos/ingest",
+        json={
+            "url": "https://www.youtube.com/watch?v=ExtSegTest1",
+            "segments": [{"seq": 0, "start_ms": 0, "end_ms": 1000, "text_codemix": "bad", "words": [{}]}],
+        },
+    )
+    assert bad_ing.status_code == 422
+    still_good = await authed_client.get(f"/api/videos/{vid_id}/transcript")
+    assert still_good.status_code == 200
+    assert still_good.json()["segments"][0]["words"][0]["w"] == "Vanakkam"
+
     # 2. List all device modules in one call
     mods = await authed_client.get("/api/devices/modules")
     assert mods.status_code == 200

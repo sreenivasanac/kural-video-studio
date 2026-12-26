@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   ActiveVideoPayload,
   DaemonRouteResult,
@@ -53,12 +53,14 @@ export const App: React.FC = () => {
   const [activeTimeMs, setActiveTimeMs] = useState<number>(34000);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [handingOff, setHandingOff] = useState(false);
+  const activeTabIdRef = useRef<number | null>(null);
 
   const displayedVideo: ActiveVideoPayload =
     liveVideo ?? SAMPLE_DISCOURSES[sampleId].payload;
 
   const syncFromActiveTab = useCallback(async () => {
-    const { payload, pacerState: livePacer } = await fetchActiveTabContext();
+    const { tabId, payload, pacerState: livePacer } = await fetchActiveTabContext();
+    activeTabIdRef.current = tabId;
     setLiveVideo(payload);
     if (payload) {
       setActiveTimeMs(payload.currentTimeMs);
@@ -99,8 +101,18 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (typeof chrome === 'undefined' || !chrome.runtime?.onMessage) return;
 
-    const onMessage = (msg: ExtensionMessage) => {
+    const onMessage = (
+      msg: ExtensionMessage,
+      sender: chrome.runtime.MessageSender
+    ) => {
       if (msg?.type === 'PACER_STATE_UPDATE' && msg.state) {
+        if (
+          sender.tab?.id != null &&
+          activeTabIdRef.current != null &&
+          sender.tab.id !== activeTabIdRef.current
+        ) {
+          return;
+        }
         setPacerState(msg.state);
         if (msg.state.currentTimeMs > 0) {
           setActiveTimeMs(msg.state.currentTimeMs);

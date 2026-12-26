@@ -16,7 +16,7 @@ def _probe_http_sync(url: str) -> bool:
     try:
         with httpx.Client(timeout=0.4) as client:
             resp = client.get(url)
-            return resp.status_code < 500
+            return 200 <= resp.status_code < 300
     except Exception:  # noqa: BLE001
         return False
 

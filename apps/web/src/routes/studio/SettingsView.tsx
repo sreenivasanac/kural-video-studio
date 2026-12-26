@@ -97,9 +97,20 @@ export function SettingsView({
   const [patLabel, setPatLabel] = useState('');
   const [pairCmd, setPairCmd] = useState<string | null>(null);
 
-  const profileConfig =
+  const profileConfig: DeviceModulesConfig =
     deviceModules.find((d) => d.device_profile === selectedProfile) ??
-    deviceModules[0];
+    deviceModules[0] ?? {
+      device_profile: selectedProfile,
+      read: true,
+      live_pace: true,
+      render_pace: true,
+      car_audio: true,
+      voice_accent: false,
+      voice_lipsync: false,
+      batch_queue: true,
+      default_tab: 'read',
+      compact_density: false,
+    };
 
   const activeTemplate =
     templates.find((t) => t.id === editingTplId) ?? templates[0];

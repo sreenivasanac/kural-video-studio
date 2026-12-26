@@ -30,12 +30,13 @@ async function getActiveTabId(): Promise<number | null> {
 }
 
 export async function fetchActiveTabContext(): Promise<{
+  tabId: number | null;
   payload: ActiveVideoPayload | null;
   pacerState: PacerState | null;
 }> {
   const tabId = await getActiveTabId();
   if (tabId === null) {
-    return { payload: null, pacerState: null };
+    return { tabId: null, payload: null, pacerState: null };
   }
 
   try {
@@ -46,6 +47,7 @@ export async function fetchActiveTabContext(): Promise<{
       | undefined;
     if (res?.ok) {
       return {
+        tabId,
         payload: res.payload ?? null,
         pacerState: res.pacerState ?? null,
       };
@@ -54,7 +56,7 @@ export async function fetchActiveTabContext(): Promise<{
     // Active tab is not a YouTube/X page or content script isn't injected there.
   }
 
-  return { payload: null, pacerState: null };
+  return { tabId, payload: null, pacerState: null };
 }
 
 export async function seekActiveTabVideo(timeMs: number): Promise<boolean> {

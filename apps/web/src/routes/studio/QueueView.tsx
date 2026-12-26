@@ -26,7 +26,7 @@ export interface QueueViewProps {
     stages: BatchStage[];
     maxItemUsd: number;
     maxTotalUsd: number;
-  }) => void;
+  }) => Promise<boolean | void> | boolean | void;
   onToggleQueueStatus: (queueId: string) => void;
   onCancelQueue: (queueId: string) => void;
 }
@@ -56,21 +56,27 @@ export function QueueView({
     );
   }
 
-  function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     const url = sourceUrl.trim();
     if (!url) return;
-    onCreateQueue({
-      name: queueName.trim() || 'New Discourse Batch',
-      source_type: sourceType,
-      source_url: url,
-      preset_id: presetId || null,
-      stages,
-      maxItemUsd,
-      maxTotalUsd,
-    });
-    setSourceUrl('');
-    setQueueName('');
+    try {
+      const ok = await onCreateQueue({
+        name: queueName.trim() || 'New Discourse Batch',
+        source_type: sourceType,
+        source_url: url,
+        preset_id: presetId || null,
+        stages,
+        maxItemUsd,
+        maxTotalUsd,
+      });
+      if (ok !== false) {
+        setSourceUrl('');
+        setQueueName('');
+      }
+    } catch {
+      // Keep draft inputs intact so the user can fix or retry.
+    }
   }
 
   return (

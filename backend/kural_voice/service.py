@@ -190,6 +190,11 @@ class VoiceService:
 
         now = datetime.now(UTC)
         job_id = str(ULID())
+        persisted_params = {
+            **req.params,
+            "talking_head_ratio": req.talking_head_ratio,
+            "heygen_precision": req.heygen_precision,
+        }
         job = VoiceJobRecord(
             id=job_id,
             video_id=req.video_id,
@@ -198,7 +203,7 @@ class VoiceService:
             lipsync_provider=req.lipsync_provider,
             range_start_ms=req.range_start_ms,
             range_end_ms=req.range_end_ms,
-            params_json=req.params,
+            params_json=persisted_params,
             status="preview_running",
             preview_start_ms=req.preview_start_ms,
             preview_duration_sec=int(round(preview_sec)),

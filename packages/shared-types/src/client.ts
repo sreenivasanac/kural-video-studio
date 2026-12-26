@@ -506,16 +506,16 @@ export function createKuralApiClient(
 
     updateDeviceModules: async (
       profile: DeviceProfile,
-      config: Partial<DeviceModulesConfig>,
+      config: DeviceModulesConfig,
     ): Promise<DeviceModulesConfig> => {
       const enabledModules: Record<string, boolean> = {
-        read: Boolean(config.read ?? true),
-        live_pace: Boolean(config.live_pace ?? true),
-        render_pace: Boolean(config.render_pace ?? true),
-        car_audio: Boolean(config.car_audio ?? true),
-        voice_accent: Boolean(config.voice_accent ?? false),
-        voice_lipsync: Boolean(config.voice_lipsync ?? false),
-        batch_queue: Boolean(config.batch_queue ?? true),
+        read: config.read,
+        live_pace: config.live_pace,
+        render_pace: config.render_pace,
+        car_audio: config.car_audio,
+        voice_accent: config.voice_accent,
+        voice_lipsync: config.voice_lipsync,
+        batch_queue: config.batch_queue,
       };
       const row = await request<JsonDict>(
         `/api/devices/${encodeURIComponent(profile)}/modules`,
@@ -523,8 +523,8 @@ export function createKuralApiClient(
           method: 'PUT',
           body: JSON.stringify({
             enabled_modules: enabledModules,
-            default_tab: config.default_tab ?? 'read',
-            compact_density: Boolean(config.compact_density ?? false),
+            default_tab: config.default_tab,
+            compact_density: config.compact_density,
           }),
         },
       );

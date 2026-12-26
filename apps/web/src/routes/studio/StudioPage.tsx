@@ -600,7 +600,7 @@ export function StudioPage() {
 
   async function handleVoiceGeneratePreview(payload: VoiceRenderPayload) {
     if (authenticated && !activeVideo.is_sample) {
-      const rangeEndMs = Math.min(120_000, Math.max(30_000, (activeVideo.duration_sec ?? 120) * 1000));
+      const rangeEndMs = Math.max(30_000, (activeVideo.duration_sec ?? 120) * 1000);
       const previewRes = await api.createVoicePreview({
         video_id: activeVideo.id,
         transcript_id: activeTranscript.id,
@@ -1248,10 +1248,10 @@ export function StudioPage() {
               <QueueView
                 queues={queues}
                 presets={presets}
-                onCreateQueue={(draft) => {
+                onCreateQueue={async (draft) => {
                   if (authenticated) {
-                    void api
-                      .createBatchQueue({
+                    try {
+                      const created = await api.createBatchQueue({
                         name: draft.name,
                         source_type: draft.source_type,
                         source_url: draft.source_url,
@@ -1263,19 +1263,18 @@ export function StudioPage() {
                         pipeline_stages: draft.stages as BatchStage[],
                         max_item_cost_micros: usdToMicros(draft.maxItemUsd),
                         max_total_cost_micros: usdToMicros(draft.maxTotalUsd),
-                      })
-                      .then((created) => {
-                        setQueues((prev) => [created, ...prev]);
-                        setStatusNotice(
-                          `Queued batch “${created.name}” with $${draft.maxTotalUsd.toFixed(2)} cap.`,
-                        );
-                      })
-                      .catch((err) =>
-                        setStatusNotice(
-                          err instanceof Error ? err.message : 'Failed to create batch queue.',
-                        ),
+                      });
+                      setQueues((prev) => [created, ...prev]);
+                      setStatusNotice(
+                        `Queued batch “${created.name}” with $${draft.maxTotalUsd.toFixed(2)} cap.`,
                       );
-                    return;
+                      return true;
+                    } catch (err) {
+                      setStatusNotice(
+                        err instanceof Error ? err.message : 'Failed to create batch queue.',
+                      );
+                      return false;
+                    }
                   }
                   const newQueue: BatchQueue = {
                     id: `bq_${Date.now()}`,

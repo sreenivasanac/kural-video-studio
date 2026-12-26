@@ -310,6 +310,10 @@ class YtDlpWrapper:
             proc.kill()
             await proc.wait()
             raise RuntimeError(f"yt-dlp timed out after {timeout_sec}s") from exc
+        except asyncio.CancelledError:
+            proc.kill()
+            await proc.wait()
+            raise
         return proc.returncode or 0, stdout_b.decode("utf-8", errors="replace"), stderr_b.decode(
             "utf-8", errors="replace"
         )
