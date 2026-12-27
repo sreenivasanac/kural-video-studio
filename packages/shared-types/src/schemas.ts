@@ -251,6 +251,8 @@ export const VideoSchema = z.object({
   detected_langs_json: z.array(DetectedLangSchema).default([]),
   media_cache_json: MediaCacheInfoSchema.nullable().optional(),
   matched_preset_id: z.string().nullable().optional(),
+  has_cached_audio: z.boolean().optional(),
+  has_cached_video: z.boolean().optional(),
   overrides_json: z.record(z.unknown()).default({}),
   status: VideoStatusSchema,
   created_at: z.string(),

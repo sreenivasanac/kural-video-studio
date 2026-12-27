@@ -335,10 +335,14 @@ async def test_voice_provider_clients_and_confirmed_execution() -> None:
             assert (el_b, el_ext, el_live) == (b"ID3_MP3_EL", "mp3", True)
             el_body = el_route.calls[0].request.content.decode("utf-8", errors="ignore")
             assert "eleven_voice_changer_v2" in el_body
-            assert "accent_strength" in el_body
+            assert 'name="voice_changer_mode"' in el_body
+            assert 'name="accent_strength"' in el_body
+            assert 'name="melody_strength"' in el_body
+            assert 'name="cadence_strength"' in el_body
+            assert 'name="target_accent"' in el_body
+            assert "american" in el_body  # normalized from "US"
             assert "0.20" in el_body  # melody inverted from 80% preservation
             assert "0.15" in el_body  # cadence inverted from 85% preservation
-            assert "US" in el_body
 
             sv_b, sv_ext, sv_live = await dispatcher.synthesize_audio(
                 "sarvam_dub",
@@ -474,4 +478,70 @@ async def test_voice_provider_clients_and_confirmed_execution() -> None:
     assert await deps.storage.asset_exists(done.output_asset_path)
     assert len(ledger.entries) == 2
     assert done.actual_cost_micros == sum(int(e["actual_cost_micros"]) for e in ledger.entries)  # type: ignore[arg-type]
+
+
+@pytest.mark.asyncio
+async def test_voice_live_key_without_audio_fails_cleanly_and_assets_support_range() -> None:
+    """Live ElevenLabs key with no cached audio must raise 422 (no fake bytes, zero spend); assets support 206 Range."""
+    from kural_core.contracts import VoiceServiceDeps
+    from kural_voice import create_standalone_app
+    from kural_voice.service import VoiceGateError, VoicePreviewRequest, VoiceService
+    from kural_voice.standalone import InMemoryCostLedger, InMemoryJobStore, InMemoryStorage
+
+    ledger = InMemoryCostLedger()
+    storage = InMemoryStorage()
+    jobs = InMemoryJobStore()
+    deps = VoiceServiceDeps(
+        cost_ledger=ledger,
+        storage=storage,
+        jobs=jobs,
+        provider_keys={"elevenlabs": "el-live-key"},
+        auto_execute_confirmed=False,
+    )
+    svc = VoiceService(deps)
+    with pytest.raises(VoiceGateError) as exc_info:
+        await svc.create_preview(
+            VoicePreviewRequest(
+                video_id="vid_missing_audio",
+                audio_provider="elevenlabs_vc_v2",
+                range_start_ms=0,
+                range_end_ms=60_000,
+            )
+        )
+    assert exc_info.value.status_code == 422
+    assert "cached source audio" in str(exc_info.value).lower()
+    assert len(storage.assets) == 0
+    assert ledger.entries[0]["actual_cost_micros"] == 0
+    listed = await jobs.list_voice_jobs("vid_missing_audio")
+    assert listed[0].status == "failed"
+
+    # Range & HEAD support on /api/voice/assets/{path}
+    standalone = create_standalone_app()
+    await standalone.state.voice_deps.storage.save_asset("voice_previews/range_test.mp3", b"0123456789ABCDEF")
+    transport = ASGITransport(app=standalone)
+    async with AsyncClient(transport=transport, base_url="http://voice-standalone") as client:
+        head = await client.head("/api/voice/assets/voice_previews/range_test.mp3")
+        assert head.status_code == 200
+        assert head.headers["accept-ranges"] == "bytes"
+        assert head.headers["content-length"] == "16"
+
+        part = await client.get(
+            "/api/voice/assets/voice_previews/range_test.mp3",
+            headers={"Range": "bytes=2-5"},
+        )
+        assert part.status_code == 206
+        assert part.headers["content-range"] == "bytes 2-5/16"
+        assert part.content == b"2345"
+
+        bad = await client.get(
+            "/api/voice/assets/voice_previews/range_test.mp3",
+            headers={"Range": "bytes=99-120"},
+        )
+        assert bad.status_code == 416
+
+        huge = await client.get(
+            "/api/voice/assets/voice_previews/range_test.mp3",
+            headers={"Range": f"bytes={'9' * 5000}-"},
+        )
+        assert huge.status_code == 416
 

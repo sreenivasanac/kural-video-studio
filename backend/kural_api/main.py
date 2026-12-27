@@ -46,6 +46,14 @@ _CSP_HEADER = (
     "object-src 'none'"
 )
 _ROOT_PUBLIC_ASSETS = ("icon.svg", "manifest.webmanifest", "og-card.png", "robots.txt")
+_SAMPLE_MIME_TYPES = {
+    ".m4a": "audio/mp4",
+    ".mp3": "audio/mpeg",
+    ".wav": "audio/wav",
+    ".mp4": "video/mp4",
+    ".ogg": "audio/ogg",
+    ".webm": "audio/webm",
+}
 
 
 def _resolve_web_dist(settings: AppSettings) -> Path | None:
@@ -238,6 +246,28 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
                     include_in_schema=False,
                 )
 
+        @application.head("/", include_in_schema=False)
+        async def head_spa_root() -> Response:
+            return Response(status_code=200, headers={"Content-Type": "text/html; charset=utf-8"})
+
+        samples_dir = (web_dist / "samples").resolve()
+
+        @application.get("/samples/{sample_path:path}", include_in_schema=False)
+        @application.head("/samples/{sample_path:path}", include_in_schema=False)
+        async def serve_sample_media(sample_path: str, request: Request) -> Response:
+            if not sample_path or sample_path.startswith("/") or "\\" in sample_path:
+                raise HTTPException(status_code=400, detail="Invalid sample path.")
+            target = (samples_dir / sample_path).resolve()
+            if not target.is_relative_to(samples_dir) or not target.is_file():
+                raise HTTPException(status_code=404, detail="Sample asset not found.")
+            media_type = _SAMPLE_MIME_TYPES.get(target.suffix.lower(), "application/octet-stream")
+            return rss.stream_file_with_range(
+                target,
+                request,
+                media_type=media_type,
+                download_filename=target.name,
+            )
+
         @application.get("/{full_path:path}", include_in_schema=False)
         async def serve_spa_fallback(full_path: str) -> Response:
             if (
@@ -245,6 +275,8 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
                 or full_path.startswith("api/")
                 or full_path == "rss"
                 or full_path.startswith("rss/")
+                or full_path == "samples"
+                or full_path.startswith("samples/")
                 or full_path.startswith("u/")
             ):
                 raise HTTPException(status_code=404, detail="Not found.")

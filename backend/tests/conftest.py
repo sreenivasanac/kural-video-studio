@@ -22,6 +22,7 @@ def test_settings(tmp_path: Path) -> AppSettings:
     db_file = tmp_path / "test_kural.db"
     media_dir = tmp_path / "media_cache"
     return AppSettings(
+        _env_file=None,  # type: ignore[call-arg]
         kural_secret_key="test-secret-key-for-kural-pytest",
         kural_admin_email="admin@kural.local",
         kural_admin_password_hash="",

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import {
   DEFAULT_EFFECTIVE_CONFIG,
@@ -12,6 +12,7 @@ import {
 } from '@kural/shared-types';
 import { VoiceStudioPanel } from '@kural/ui';
 import { App } from '../App';
+import { CadenceController } from '../lib/livePacer';
 
 function renderRoute(initialEntry: string) {
   return render(
@@ -108,7 +109,7 @@ describe('Studio Workspace (/app)', () => {
     expect(
       screen.getByRole('heading', { name: /Thiruppavai Pasuram 4/i }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/ஆண்டாள் திருப்பாவை/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/ஆண்டாள் திருப்பாவை/i).length).toBeGreaterThan(0);
 
     // Switch to Swami Sarvapriyananda
     fireEvent.click(screen.getByText('Swami Sarvapriyananda'));
@@ -151,6 +152,71 @@ describe('Studio Workspace (/app)', () => {
 
     // Rail & mobile Voice tab should now be hidden
     expect(screen.queryByRole('button', { name: /^Voice/i })).not.toBeInTheDocument();
+  });
+
+  it('renders real preview <audio> in VoiceStudioPanel and resets when accent changes', async () => {
+    const onGeneratePreview = vi.fn().mockResolvedValue({
+      estimatedTotalUsd: 0.42,
+      previewCostUsd: 0,
+      previewUrl: '/samples/dushyanth-04-voice-american.mp3',
+      previewLabel: 'American (ElevenLabs VC v2 demo)',
+    });
+    render(
+      <VoiceStudioPanel
+        perJobCostCapUsd={1.0}
+        originalAudioUrl="/samples/dushyanth-04-orig.m4a"
+        isSample
+        onGeneratePreview={onGeneratePreview}
+      />,
+    );
+
+    expect(screen.queryByLabelText('30-second voice preview audio')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Play 30s sample/i }));
+
+    await waitFor(() => {
+      const audio = screen.getByLabelText('30-second voice preview audio') as HTMLAudioElement;
+      expect(audio.getAttribute('src')).toBe('/samples/dushyanth-04-voice-american.mp3');
+    });
+    expect(
+      screen.getByRole('button', { name: /Converted: American \(ElevenLabs VC v2 demo\)/i }),
+    ).toBeInTheDocument();
+    expect(onGeneratePreview).toHaveBeenCalledWith(
+      expect.objectContaining({
+        audioProvider: 'elevenlabs_vc_v2',
+        targetAccent: 'american',
+      }),
+    );
+
+    // Changing target accent clears stale preview audio
+    fireEvent.change(screen.getByLabelText('Target accent'), {
+      target: { value: 'british' },
+    });
+    expect(screen.queryByLabelText('30-second voice preview audio')).not.toBeInTheDocument();
+  });
+
+  it('ramps CadenceController smoothly through SPEECH, BREATH_HOLD, and SILENCE_RAMP', () => {
+    const ctrl = new CadenceController({
+      ...DEFAULT_EFFECTIVE_CONFIG.pacing,
+      base_speed: 1.2,
+      pause_floor_ms: 200,
+      silence_speed: 2.6,
+      vad_threshold: 0.5,
+    });
+    expect(ctrl.step(0.9, 50).mode).toBe('SPEECH');
+    expect(ctrl.step(0.1, 100).mode).toBe('BREATH_HOLD');
+    const ramped = ctrl.step(0.1, 150);
+    expect(ramped.mode).toBe('SILENCE_RAMP');
+    expect(ramped.currentRate).toBeGreaterThan(1.2);
+  });
+
+  it('wires bundled real audio sources on Pace and Car Listen sample routes', () => {
+    renderRoute('/app?mode=pace&script=english');
+    const audioEl = document.querySelector('audio') as HTMLAudioElement;
+    expect(audioEl).not.toBeNull();
+    expect(audioEl.getAttribute('src')).toBe('/samples/dushyanth-04-paced.m4a');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Original' }));
+    expect(audioEl.getAttribute('src')).toBe('/samples/dushyanth-04-orig.m4a');
   });
 
   it('renders Passkeys enrollment controls in Settings using outline button styling', () => {

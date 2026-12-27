@@ -25,7 +25,7 @@ from kural_api.deps import (
 )
 from kural_api.main import create_app
 from kural_core.config import AppSettings
-from kural_core.models import User, WebAuthnChallenge, WebAuthnCredential
+from kural_core.models import User, Video, WebAuthnChallenge, WebAuthnCredential
 
 
 def _b64u(data: bytes) -> str:
@@ -667,3 +667,152 @@ async def test_webauthn_sign_count_monotonic_and_zero_counter_passkeys(
             stored_after = await session.get(WebAuthnCredential, pk_id)
             assert stored_after is not None
             assert stored_after.sign_count == 12
+
+
+@pytest.mark.asyncio
+async def test_media_upload_range_streaming_samples_and_head_root(
+    tmp_path: Path, test_settings: AppSettings
+) -> None:
+    dist_dir = tmp_path / "dist"
+    samples_dir = dist_dir / "samples"
+    samples_dir.mkdir(parents=True)
+    (dist_dir / "index.html").write_text("<html><head></head><body>ok</body></html>", encoding="utf-8")
+    (samples_dir / "test.m4a").write_bytes(b"ABCDEFGHIJKLMNOPQRST")
+
+    app = create_app(test_settings.model_copy(update={"kural_web_dist_dir": str(dist_dir)}))
+    async with app.router.lifespan_context(app), AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        # HEAD / returns 200 (fixes 405 noted in M4 deploy)
+        head_root = await client.head("/")
+        assert head_root.status_code == 200
+
+        # /samples/* serves audio/mp4 with HTTP 206 Range and blocks traversal / returns JSON 404
+        s200 = await client.get("/samples/test.m4a")
+        assert s200.status_code == 200
+        assert s200.headers["content-type"] == "audio/mp4"
+        assert s200.headers["accept-ranges"] == "bytes"
+        s206 = await client.get("/samples/test.m4a", headers={"Range": "bytes=4-7"})
+        assert s206.status_code == 206
+        assert s206.content == b"EFGH"
+        s_miss = await client.get("/samples/missing.m4a")
+        assert s_miss.status_code == 404
+        assert "text/html" not in s_miss.headers.get("content-type", "")
+        s_trav = await client.get("/samples/..%2Findex.html")
+        assert s_trav.status_code in {400, 404}
+
+        await client.post(
+            "/api/auth/login",
+            json={"email": "admin@kural.local", "password": DEV_DEFAULT_PASSWORD},
+        )
+
+        # Unsupported extension -> 415
+        bad_ext = await client.post(
+            "/api/videos/upload",
+            files={"file": ("notes.txt", b"not audio", "text/plain")},
+        )
+        assert bad_ext.status_code == 415
+
+        # Valid audio upload -> has_cached_audio=True, absolute stored path, and HTTP 206 streaming
+        audio_bytes = b"0123456789fake-m4a-payload"
+        uploaded = await client.post(
+            "/api/videos/upload",
+            data={"title": "My Lecture", "channel_name": "Self"},
+            files={"file": ("lecture.m4a", audio_bytes, "audio/mp4")},
+        )
+        assert uploaded.status_code == 201, uploaded.text
+        vid = uploaded.json()
+        assert vid["has_cached_audio"] is True
+        assert vid["source_platform"] == "upload"
+        async with app.state.session_factory() as session:
+            db_vid = await session.get(Video, vid["id"])
+            assert db_vid is not None
+            assert Path(db_vid.media_cache_json["local_path"]).is_absolute()
+
+        media_head = await client.head(f"/api/videos/{vid['id']}/media")
+        assert media_head.status_code == 200
+        assert media_head.headers["accept-ranges"] == "bytes"
+        media_part = await client.get(
+            f"/api/videos/{vid['id']}/media",
+            headers={"Range": "bytes=0-9"},
+        )
+        assert media_part.status_code == 206
+        assert media_part.content == b"0123456789"
+
+        # Attach audio to an existing ingested YouTube video
+        ing = await client.post(
+            "/api/videos/ingest",
+            json={"url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "title": "YT Talk"},
+        )
+        assert ing.status_code == 202
+        yt_id = ing.json()["video_id"]
+        attached = await client.post(
+            f"/api/videos/{yt_id}/media",
+            files={"file": ("talk.mp3", b"ID3fake-mp3-data", "audio/mpeg")},
+        )
+        assert attached.status_code == 200
+        assert attached.json()["has_cached_audio"] is True
+        yt_part = await client.get(
+            f"/api/videos/{yt_id}/media",
+            headers={"Range": "bytes=0-2"},
+        )
+        assert yt_part.status_code == 206
+        assert yt_part.content == b"ID3"
+
+        # Oversize upload (> MAX_UPLOAD_BYTES) -> 413
+        with patch("kural_api.routers.videos.MAX_UPLOAD_BYTES", 8):
+            too_big = await client.post(
+                "/api/videos/upload",
+                files={"file": ("big.m4a", b"0123456789", "audio/mp4")},
+            )
+            assert too_big.status_code == 413
+
+        # Attaching audio to an uploaded MP4 preserves video_local_path and keeps the MP4 file on disk.
+        mp4_up = await client.post(
+            "/api/videos/upload",
+            data={"title": "Uploaded MP4", "channel_name": "Self"},
+            files={"file": ("clip.mp4", b"ftypmp42fakevideo", "video/mp4")},
+        )
+        assert mp4_up.status_code == 201
+        mp4_id = mp4_up.json()["id"]
+        async with app.state.session_factory() as session:
+            mp4_row = await session.get(Video, mp4_id)
+            assert mp4_row is not None
+            orig_mp4_path = Path(mp4_row.media_cache_json["video_local_path"])
+            assert orig_mp4_path.is_file()
+
+        reattached = await client.post(
+            f"/api/videos/{mp4_id}/media",
+            files={"file": ("better.m4a", b"M4Aaudio-replacement", "audio/mp4")},
+        )
+        assert reattached.status_code == 200
+        assert reattached.json()["has_cached_video"] is True
+        async with app.state.session_factory() as session:
+            mp4_after = await session.get(Video, mp4_id)
+            assert mp4_after is not None
+            assert mp4_after.media_cache_json["video_local_path"] == str(orig_mp4_path)
+            assert orig_mp4_path.is_file()
+
+        # Relative cached path (media_root-relative) streams with HTTP 206.
+        target_dir = Path(test_settings.kural_media_dir) / "audio"
+        target_dir.mkdir(parents=True, exist_ok=True)
+        abs_file = target_dir / f"{yt_id}_rel.m4a"
+        abs_file.write_bytes(b"RELAUDIO123456")
+        rel_under_root = str(Path("audio") / f"{yt_id}_rel.m4a")
+        async with app.state.session_factory() as session:
+            yt_row = await session.get(Video, yt_id)
+            assert yt_row is not None
+            yt_row.media_cache_json = {"local_path": rel_under_root}
+            await session.commit()
+        rel_resp = await client.get(
+            f"/api/videos/{yt_id}/media",
+            headers={"Range": "bytes=0-7"},
+        )
+        assert rel_resp.status_code == 206
+        assert rel_resp.content == b"RELAUDIO"
+
+        # OpenAPI documents binary audio/mp4 (no application/json) on GET /api/videos/{video_id}/media
+        schema = app.openapi()
+        media_200 = schema["paths"]["/api/videos/{video_id}/media"]["get"]["responses"]["200"]["content"]
+        assert "audio/mp4" in media_200
+        assert "application/json" not in media_200

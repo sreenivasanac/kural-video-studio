@@ -13,6 +13,7 @@ import {
   Plus,
   Settings,
   SlidersHorizontal,
+  Upload,
   X,
 } from 'lucide-react';
 import {
@@ -32,6 +33,7 @@ import {
   SAMPLE_SUMMARIES,
   SAMPLE_TRANSCRIPTS,
   SAMPLE_VIDEOS,
+  SAMPLE_VOICE_PREVIEWS,
   createKuralApiClient,
   estimatePacedDuration,
   formatDuration,
@@ -71,10 +73,11 @@ import {
   type InspectorTab,
   type VoiceRenderPayload,
 } from '@kural/ui';
-import { PaceView } from './PaceView';
-import { CarListenView } from './CarListenView';
+import { PaceView, type PaceAudioMode } from './PaceView';
+import { CarListenView, CAR_SPEED_RATES } from './CarListenView';
 import { QueueView } from './QueueView';
 import { SettingsView } from './SettingsView';
+import { LiveAudioPacer, type LivePacerState } from '../../lib/livePacer';
 import { createPasskeyCredential, isWebAuthnSupported } from '../../lib/webauthn';
 
 export type WorkspaceMode = 'read' | 'pace' | 'voice' | 'car' | 'queue' | 'settings';
@@ -136,16 +139,25 @@ export function StudioPage() {
   const [mobileIngestOpen, setMobileIngestOpen] = useState(false);
   const [ingestUrl, setIngestUrl] = useState('');
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
-  const [activeSegmentIdx, setActiveSegmentIdx] = useState(1);
+  const [activeSegmentIdx, setActiveSegmentIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [carSpeedIdx, setCarSpeedIdx] = useState(1);
+  const [carSpeedIdx, setCarSpeedIdx] = useState(0);
+  const [audioMode, setAudioMode] = useState<PaceAudioMode>('paced');
+  const [mediaCurrentSec, setMediaCurrentSec] = useState(0);
+  const [mediaDurationSec, setMediaDurationSec] = useState(0);
+  const [livePacerState, setLivePacerState] = useState<LivePacerState | null>(null);
+  const [uploadingAudio, setUploadingAudio] = useState(false);
+  const [mediaRevision, setMediaRevision] = useState(0);
   const [isAskingQa, setIsAskingQa] = useState(false);
   const [runningAsr, setRunningAsr] = useState(false);
   const [selectedMediaJobId, setSelectedMediaJobId] = useState<string | null>(null);
-  const playIntervalRef = useRef<number | null>(null);
   const passkeysAddedRef = useRef<Map<string, PasskeyCredential>>(new Map());
   const passkeysDeletedRef = useRef<Set<string>>(new Set());
   const mediaElRef = useRef<HTMLMediaElement | null>(null);
+  const livePacerRef = useRef<LiveAudioPacer | null>(null);
+  const topUploadInputRef = useRef<HTMLInputElement | null>(null);
+  const pendingPlayAfterSrcRef = useRef(false);
+  const playReqSeqRef = useRef(0);
   const eventSourcesRef = useRef<Map<string, EventSource>>(new Map());
   const renderRefreshSeqRef = useRef(0);
   const lastAppliedRenderRefreshSeqRef = useRef(0);
@@ -380,8 +392,7 @@ export function StudioPage() {
     };
   }, [authenticated, activeVideo, api]);
 
-  const activeMediaJob = useMemo(() => {
-    if (!authenticated || activeVideo.is_sample) return null;
+  const pacedMediaJob = useMemo(() => {
     if (selectedMediaJobId) {
       const explicit = renderJobs.find(
         (j) =>
@@ -397,12 +408,57 @@ export function StudioPage() {
         (j) =>
           j.video_id === activeVideo.id &&
           j.status === 'completed' &&
-          Boolean(j.output_path),
+          Boolean(j.output_path) &&
+          (activeVideo.is_sample ? j.output_path!.startsWith('/samples/') : true),
       ) ?? null
     );
-  }, [authenticated, activeVideo.id, activeVideo.is_sample, renderJobs, selectedMediaJobId]);
+  }, [activeVideo.id, activeVideo.is_sample, renderJobs, selectedMediaJobId]);
 
-  const activeMediaSrc = activeMediaJob ? api.renderMediaUrl(activeMediaJob.id) : null;
+  function resolveJobMediaUrl(job: RenderJob): string {
+    if (job.output_path && job.output_path.startsWith('/samples/')) {
+      return job.output_path;
+    }
+    return api.renderMediaUrl(job.id);
+  }
+
+  const pacedAudioSrc = pacedMediaJob ? resolveJobMediaUrl(pacedMediaJob) : null;
+
+  const originalAudioSrc = useMemo(() => {
+    const samplePath = activeVideo.media_cache_json?.audio_path;
+    if (activeVideo.is_sample && samplePath && samplePath.startsWith('/samples/')) {
+      return samplePath;
+    }
+    if (authenticated && !activeVideo.is_sample && activeVideo.has_cached_audio) {
+      const baseMediaUrl = api.videoMediaUrl(activeVideo.id);
+      return mediaRevision > 0 ? `${baseMediaUrl}?v=${mediaRevision}` : baseMediaUrl;
+    }
+    return null;
+  }, [activeVideo.id, activeVideo.is_sample, activeVideo.has_cached_audio, activeVideo.media_cache_json, authenticated, api, mediaRevision]);
+
+  // Keep selected audioMode valid whenever the active discourse or available artifacts change
+  useEffect(() => {
+    if (audioMode === 'paced' && !pacedAudioSrc && originalAudioSrc) {
+      setAudioMode('live_pace');
+    } else if ((audioMode === 'live_pace' || audioMode === 'original') && !originalAudioSrc && pacedAudioSrc) {
+      setAudioMode('paced');
+    }
+  }, [audioMode, pacedAudioSrc, originalAudioSrc]);
+
+  const effectiveAudioMode: PaceAudioMode =
+    audioMode === 'paced' && pacedAudioSrc
+      ? 'paced'
+      : (audioMode === 'live_pace' || audioMode === 'original') && originalAudioSrc
+        ? audioMode
+        : pacedAudioSrc
+          ? 'paced'
+          : originalAudioSrc
+            ? 'live_pace'
+            : 'paced';
+
+  const activeMediaSrc =
+    effectiveAudioMode === 'paced' ? pacedAudioSrc : originalAudioSrc;
+  const activeMediaIsPacedArtifact = effectiveAudioMode === 'paced' && Boolean(pacedMediaJob);
+  const activeMediaJob = activeMediaIsPacedArtifact ? pacedMediaJob : null;
 
   const hasRunningQueue = useMemo(
     () => queues.some((q) => q.status === 'running'),
@@ -548,54 +604,195 @@ export function StudioPage() {
     };
   }, []);
 
-  // Playback timer (used only when no real rendered media file is loaded)
+  // Keep LiveAudioPacer attached only during live_pace mode outside Car Listen.
   useEffect(() => {
-    if (playIntervalRef.current !== null) {
-      window.clearInterval(playIntervalRef.current);
-      playIntervalRef.current = null;
-    }
     const el = mediaElRef.current;
-    if (activeMediaSrc && el) {
-      if (playing) {
-        void el.play().catch(() => setPlaying(false));
-      } else {
-        el.pause();
+    if (!el || !activeMediaSrc) {
+      livePacerRef.current?.detach();
+      setLivePacerState(null);
+      return;
+    }
+
+    el.preservesPitch = true;
+    const vendorEl = el as HTMLMediaElement & {
+      webkitPreservesPitch?: boolean;
+      mozPreservesPitch?: boolean;
+    };
+    if ('webkitPreservesPitch' in vendorEl) vendorEl.webkitPreservesPitch = true;
+    if ('mozPreservesPitch' in vendorEl) vendorEl.mozPreservesPitch = true;
+
+    if (effectiveAudioMode === 'live_pace' && mode !== 'car') {
+      if (!livePacerRef.current) {
+        livePacerRef.current = new LiveAudioPacer(config.pacing, setLivePacerState);
       }
+      livePacerRef.current.setSegments(
+        activeTranscript.provider === 'pending' ? [] : activeTranscript.segments,
+      );
+      livePacerRef.current.updatePacing(config.pacing);
+      livePacerRef.current.attach(el);
+      return () => {
+        livePacerRef.current?.detach();
+      };
+    }
+
+    livePacerRef.current?.detach();
+    setLivePacerState(null);
+    el.playbackRate = mode === 'car' ? CAR_SPEED_RATES[carSpeedIdx % CAR_SPEED_RATES.length] : 1.0;
+    return undefined;
+  }, [activeMediaSrc, effectiveAudioMode, mode, carSpeedIdx, activeTranscript.segments, config.pacing]);
+
+  useEffect(() => {
+    if (effectiveAudioMode === 'live_pace' && mode !== 'car') {
+      livePacerRef.current?.updatePacing(config.pacing);
+    }
+  }, [config.pacing, effectiveAudioMode, mode]);
+
+  useEffect(() => {
+    return () => {
+      livePacerRef.current?.detach();
+    };
+  }, []);
+
+  // Pause shared player when opening Voice Studio so preview audio never collides with it
+  useEffect(() => {
+    if (mode === 'voice' && playing) {
+      setPlaying(false);
+    }
+  }, [mode, playing]);
+
+  // Reset elapsed timer when source URL swaps while preserving explicit Play requests.
+  useEffect(() => {
+    setMediaCurrentSec(0);
+    setMediaDurationSec(0);
+    if (pendingPlayAfterSrcRef.current) {
+      pendingPlayAfterSrcRef.current = false;
+      setPlaying(Boolean(activeMediaSrc));
+    } else {
+      setPlaying(false);
+    }
+  }, [activeMediaSrc]);
+
+  // Real playback control (no silent fake timer); ignore AbortError from superseded play requests.
+  useEffect(() => {
+    const el = mediaElRef.current;
+    const reqSeq = ++playReqSeqRef.current;
+    if (!activeMediaSrc || !el) {
+      if (playing) setPlaying(false);
       return;
     }
     if (playing) {
-      playIntervalRef.current = window.setInterval(() => {
-        setActiveSegmentIdx(
-          (prev) => (prev + 1) % Math.max(1, activeTranscript.segments.length),
-        );
-      }, 3200);
+      livePacerRef.current?.resume();
+      const playRes = el.play();
+      if (playRes && typeof playRes.then === 'function') {
+        void playRes.catch(() => {
+          if (reqSeq !== playReqSeqRef.current) return;
+          setPlaying(false);
+          setStatusNotice('Press play on the audio bar to start playback.');
+        });
+      }
+    } else {
+      el.pause();
     }
-    return () => {
-      if (playIntervalRef.current !== null) {
-        window.clearInterval(playIntervalRef.current);
+  }, [playing, activeMediaSrc]);
+
+  // Media Session API integration for CarPlay / lock screen transport controls
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator) || !activeMediaSrc) {
+      return undefined;
+    }
+    const seekRelative = (deltaSec: number) => {
+      const el = mediaElRef.current;
+      if (!el) return;
+      const maxSec = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : 0;
+      const rawNext = el.currentTime + deltaSec;
+      const nextSec = Math.max(0, maxSec > 0 ? Math.min(maxSec, rawNext) : rawNext);
+      try {
+        el.currentTime = nextSec;
+        setMediaCurrentSec(nextSec);
+      } catch {
+        // Ignore seek before metadata loaded
       }
     };
-  }, [playing, activeMediaSrc, activeTranscript.segments.length]);
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: activeVideo.title,
+        artist: activeVideo.channel_name ?? 'Kural Video Studio',
+        album: 'Kural Smart Paced Audio',
+      });
+      navigator.mediaSession.setActionHandler('play', () => setPlaying(true));
+      navigator.mediaSession.setActionHandler('pause', () => setPlaying(false));
+      navigator.mediaSession.setActionHandler('seekbackward', () => seekRelative(-15));
+      navigator.mediaSession.setActionHandler('seekforward', () => seekRelative(30));
+    } catch {
+      // Ignore browsers without full MediaSession action support
+    }
+    return () => {
+      try {
+        navigator.mediaSession.setActionHandler('play', null);
+        navigator.mediaSession.setActionHandler('pause', null);
+        navigator.mediaSession.setActionHandler('seekbackward', null);
+        navigator.mediaSession.setActionHandler('seekforward', null);
+      } catch {
+        // Ignore browsers without full MediaSession action support
+      }
+    };
+  }, [activeMediaSrc, activeVideo.title, activeVideo.channel_name]);
 
   function seekToSegment(idx: number) {
     const clamped = Math.max(0, Math.min(activeTranscript.segments.length - 1, idx));
     setActiveSegmentIdx(clamped);
     const seg = activeTranscript.segments[clamped];
     const el = mediaElRef.current;
-    if (seg && el && activeMediaJob) {
-      const pacedMs = mapOrigToPaced(activeMediaJob.time_map_json, seg.start_ms);
+    if (seg && el && activeMediaSrc) {
+      const targetMs = activeMediaIsPacedArtifact && activeMediaJob
+        ? mapOrigToPaced(activeMediaJob.time_map_json, seg.start_ms)
+        : seg.start_ms;
       try {
-        el.currentTime = pacedMs / 1000;
+        el.currentTime = targetMs / 1000;
+        setMediaCurrentSec(targetMs / 1000);
       } catch {
         // Ignore seek before metadata loaded
       }
     }
   }
 
+  function seekBySeconds(deltaSec: number) {
+    const el = mediaElRef.current;
+    if (!el || !activeMediaSrc) return;
+    const maxSec = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : mediaDurationSec;
+    const nextSec = Math.max(0, maxSec > 0 ? Math.min(maxSec, el.currentTime + deltaSec) : el.currentTime + deltaSec);
+    try {
+      el.currentTime = nextSec;
+      setMediaCurrentSec(nextSec);
+    } catch {
+      // Ignore seek before metadata loaded
+    }
+  }
+
+  function handleSeekSec(sec: number) {
+    const el = mediaElRef.current;
+    if (!el || !activeMediaSrc) return;
+    const maxSec = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : sec;
+    const nextSec = Math.max(0, Math.min(maxSec, sec));
+    try {
+      el.currentTime = nextSec;
+      setMediaCurrentSec(nextSec);
+    } catch {
+      // Ignore seek before metadata loaded
+    }
+  }
+
   function handleMediaTimeUpdate() {
     const el = mediaElRef.current;
-    if (!el || !activeMediaJob) return;
-    const origMs = mapPacedToOrig(activeMediaJob.time_map_json, el.currentTime * 1000);
+    if (!el) return;
+    setMediaCurrentSec(el.currentTime);
+    if (Number.isFinite(el.duration) && el.duration > 0 && el.duration !== mediaDurationSec) {
+      setMediaDurationSec(el.duration);
+    }
+    const origMs =
+      activeMediaIsPacedArtifact && activeMediaJob
+        ? mapPacedToOrig(activeMediaJob.time_map_json, el.currentTime * 1000)
+        : el.currentTime * 1000;
     const idx = activeTranscript.segments.findIndex(
       (s) => origMs >= s.start_ms && origMs <= s.end_ms,
     );
@@ -671,9 +868,42 @@ export function StudioPage() {
     activeTranscript.segments[activeSegmentIdx] ?? activeTranscript.segments[0];
   const activeText = activeSegment ? getSegmentText(activeSegment, script) : '';
   const progressPct =
-    activeTranscript.segments.length > 0
-      ? Math.round(((activeSegmentIdx + 1) / activeTranscript.segments.length) * 100)
-      : 0;
+    activeMediaSrc && mediaDurationSec > 0
+      ? Math.round((mediaCurrentSec / mediaDurationSec) * 100)
+      : activeTranscript.segments.length > 0
+        ? Math.round(((activeSegmentIdx + 1) / activeTranscript.segments.length) * 100)
+        : 0;
+
+  async function handleUploadMedia(file: File, attachToActiveVideo: boolean = false) {
+    if (!authenticated) {
+      setStatusNotice('Sign in first to upload audio or video files to your server library.');
+      return;
+    }
+    setUploadingAudio(true);
+    try {
+      if (attachToActiveVideo && !activeVideo.is_sample) {
+        const updated = await api.uploadMediaForVideo(activeVideo.id, file);
+        setVideos((prev) => prev.map((v) => (v.id === updated.id ? updated : v)));
+        if (updated.id === activeVideo.id) {
+          setMediaRevision((r) => r + 1);
+        }
+        setStatusNotice(`Attached source audio (${file.name}) to “${updated.title}”.`);
+      } else {
+        const created = await api.uploadVideoFile(file);
+        setVideos((prev) => {
+          const withoutSample = libraryEmptyOnServer ? [] : prev;
+          return [created, ...withoutSample.filter((v) => v.id !== created.id)];
+        });
+        setLibraryEmptyOnServer(false);
+        updateParams({ talk: created.id, mode: 'pace' });
+        setStatusNotice(`Uploaded “${created.title}” — ready for transcription, live pacing, and Car M4A render.`);
+      }
+    } catch (err) {
+      setStatusNotice(err instanceof Error ? err.message : 'Media upload failed.');
+    } finally {
+      setUploadingAudio(false);
+    }
+  }
 
   async function handleSeedDemoTalks() {
     if (!authenticated || seedingDemo) return;
@@ -867,6 +1097,8 @@ export function StudioPage() {
         preview_start_ms: 0,
         preview_duration_sec: 30,
         params: {
+          target_accent: payload.targetAccent,
+          speaker: payload.sarvamSpeaker,
           accent_strength: payload.accent,
           melody_preservation: payload.melody,
           cadence_preservation: payload.cadence,
@@ -887,10 +1119,39 @@ export function StudioPage() {
         estimatedTotalUsd: previewRes.estimated_full_cost_usd,
         previewCostUsd: previewRes.preview_cost_usd,
         previewUrl: previewRes.preview_url,
+        confirmationExpiresAt: previewRes.confirmation_expires_at,
       };
     }
 
-    setStatusNotice(`30-second sample preview active for ${payload.audioProvider}.`);
+    const previewMap = SAMPLE_VOICE_PREVIEWS[activeVideo.id];
+    const requestedAccent = payload.targetAccent ?? 'american';
+    let samplePreviewUrl: string | undefined;
+    let previewLabel = 'Bundled demo audio';
+    if (payload.audioProvider === 'sarvam_dub') {
+      samplePreviewUrl = previewMap?.sarvam_dub;
+      previewLabel = 'Sarvam bulbul:v3 demo';
+    } else if (
+      payload.audioProvider === 'elevenlabs_vc_v2' &&
+      (requestedAccent === 'american' || requestedAccent === 'british') &&
+      previewMap?.[requestedAccent]
+    ) {
+      samplePreviewUrl = previewMap[requestedAccent];
+      previewLabel = `${requestedAccent === 'british' ? 'British' : 'American'} (ElevenLabs VC v2 demo)`;
+    } else {
+      samplePreviewUrl = previewMap?.default;
+      previewLabel = 'American (ElevenLabs VC v2 demo fallback)';
+    }
+    if (samplePreviewUrl) {
+      setStatusNotice(`Loaded ${previewLabel} ($0.00).`);
+      return {
+        estimatedTotalUsd: payload.estimatedTotalUsd,
+        previewCostUsd: 0,
+        previewUrl: samplePreviewUrl,
+        previewLabel,
+      };
+    }
+
+    setStatusNotice(`No bundled preview audio for ${activeVideo.title}.`);
     return undefined;
   }
 
@@ -1039,7 +1300,7 @@ export function StudioPage() {
                   aria-current={active ? 'true' : undefined}
                   onClick={() => {
                     updateParams({ talk: v.id });
-                    setActiveSegmentIdx(1);
+                    setActiveSegmentIdx(0);
                   }}
                 >
                   <span className="talk-item-title">{v.channel_name ?? v.title}</span>
@@ -1130,6 +1391,27 @@ export function StudioPage() {
               <Plus size={14} />
               Ingest
             </button>
+            <input
+              ref={topUploadInputRef}
+              type="file"
+              accept="audio/*,video/*"
+              hidden
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (file) void handleUploadMedia(file, false);
+              }}
+            />
+            <button
+              type="button"
+              className="kural-btn-outline"
+              disabled={uploadingAudio}
+              title={authenticated ? 'Upload audio/video (up to 50 MB)' : 'Sign in to upload media'}
+              onClick={() => topUploadInputRef.current?.click()}
+            >
+              <Upload size={14} />
+              {uploadingAudio ? 'Uploading…' : 'Upload'}
+            </button>
           </form>
 
           <div className="topbar-right">
@@ -1199,7 +1481,7 @@ export function StudioPage() {
               value={activeVideo.id}
               onChange={(e) => {
                 updateParams({ talk: e.target.value });
-                setActiveSegmentIdx(1);
+                setActiveSegmentIdx(0);
               }}
               style={{
                 width: '100%',
@@ -1413,20 +1695,45 @@ export function StudioPage() {
                     }}
                     onOpenCarListen={() => updateParams({ mode: 'car' })}
                     onPlayArtifact={(job) => {
+                      const nextUrl = resolveJobMediaUrl(job);
+                      if (nextUrl !== activeMediaSrc) {
+                        pendingPlayAfterSrcRef.current = true;
+                      }
                       setSelectedMediaJobId(job.id);
+                      setAudioMode('paced');
                       setPlaying(true);
                     }}
-                    mediaUrlForJob={(jobId) => api.renderMediaUrl(jobId)}
+                    mediaUrlForJob={resolveJobMediaUrl}
                     activeMediaJobId={activeMediaJob?.id ?? null}
                     daemonOnline={daemonStatus.online}
+                    audioMode={effectiveAudioMode}
+                    onAudioModeChange={(nextMode) => setAudioMode(nextMode)}
+                    hasPacedAudio={Boolean(pacedAudioSrc)}
+                    hasOriginalAudio={Boolean(originalAudioSrc)}
+                    playing={playing}
+                    onTogglePlay={() => setPlaying((p) => !p)}
+                    currentSec={mediaCurrentSec}
+                    durationSec={mediaDurationSec}
+                    onSeekSec={handleSeekSec}
+                    liveRate={livePacerState?.currentRate ?? null}
+                    liveCadenceMode={livePacerState?.mode ?? null}
+                    onUploadAudio={
+                      authenticated && !activeVideo.is_sample
+                        ? (file) => void handleUploadMedia(file, true)
+                        : undefined
+                    }
+                    uploadingAudio={uploadingAudio}
                   />
                 )}
 
                 {mode === 'voice' && (
                   <div className="kural-panel">
                     <VoiceStudioPanel
+                      key={activeVideo.id}
                       perJobCostCapUsd={config.compute_budget.max_auto_spend_usd}
                       initialLipsync={activeProfileModules.voice_lipsync}
+                      originalAudioUrl={originalAudioSrc}
+                      isSample={Boolean(activeVideo.is_sample)}
                       onGeneratePreview={handleVoiceGeneratePreview}
                       onConfirmRender={handleVoiceConfirmRender}
                     />
@@ -1504,12 +1811,24 @@ export function StudioPage() {
               onScriptChange={(sc) => updateParams({ script: sc })}
               playing={playing}
               onTogglePlay={() => setPlaying((p) => !p)}
-              onSkipBack={() => seekToSegment(activeSegmentIdx - 1)}
-              onSkipForward={() => seekToSegment(activeSegmentIdx + 1)}
-              pacedSec={paceEstimate.paced_sec}
+              onSkipBack={() => seekBySeconds(-15)}
+              onSkipForward={() => seekBySeconds(30)}
+              pacedSec={activeMediaIsPacedArtifact && pacedMediaJob?.output_duration_sec ? pacedMediaJob.output_duration_sec : paceEstimate.paced_sec}
               savedPct={paceEstimate.saved_pct}
               speedPresetIdx={carSpeedIdx}
-              onCycleSpeed={() => setCarSpeedIdx((i) => (i + 1) % 3)}
+              onCycleSpeed={() => setCarSpeedIdx((i) => (i + 1) % CAR_SPEED_RATES.length)}
+              hasAudio={Boolean(activeMediaSrc)}
+              audioLabel={
+                activeMediaIsPacedArtifact
+                  ? 'Smart Paced Car M4A (-16 LUFS)'
+                  : originalAudioSrc
+                    ? 'Original source audio'
+                    : 'No audio'
+              }
+              currentSec={mediaCurrentSec}
+              durationSec={mediaDurationSec}
+              onSeekSec={handleSeekSec}
+              onOpenPace={() => updateParams({ mode: 'pace' })}
             />
           )}
 
@@ -1940,12 +2259,12 @@ export function StudioPage() {
           )}
         </main>
 
-        {/* Shared Rendered Media Player (kept mounted across read/pace/voice/car modes) */}
-        {activeMediaSrc && activeMediaJob && (
+        {/* Shared Media Player (kept mounted across read/pace/voice/car modes) */}
+        {activeMediaSrc && (
           <div
             aria-label="Rendered media player"
             style={
-              mode === 'car'
+              mode === 'car' || mode === 'voice'
                 ? {
                     position: 'absolute',
                     width: '1px',
@@ -1964,15 +2283,21 @@ export function StudioPage() {
                   }
             }
           >
-            {mode !== 'car' && (
+            {mode !== 'car' && mode !== 'voice' && (
               <span
                 className="kural-mono"
                 style={{ fontSize: '12px', color: 'var(--ink-muted)', whiteSpace: 'nowrap' }}
               >
-                {activeMediaJob.job_type === 'pace_mp4' ? 'Paced MP4' : 'Car M4A'}
+                {activeMediaIsPacedArtifact
+                  ? activeMediaJob?.job_type === 'pace_mp4'
+                    ? 'Paced MP4'
+                    : 'Car M4A'
+                  : effectiveAudioMode === 'live_pace'
+                    ? 'Live Pace'
+                    : 'Original'}
               </span>
             )}
-            {activeMediaJob.job_type === 'pace_mp4' ? (
+            {activeMediaIsPacedArtifact && activeMediaJob?.job_type === 'pace_mp4' ? (
               <video
                 ref={(el) => {
                   mediaElRef.current = el;
@@ -1980,11 +2305,13 @@ export function StudioPage() {
                 src={activeMediaSrc}
                 controls
                 preload="metadata"
+                onLoadedMetadata={handleMediaTimeUpdate}
                 onTimeUpdate={handleMediaTimeUpdate}
                 onPlay={() => setPlaying(true)}
                 onPause={() => setPlaying(false)}
+                onEnded={() => setPlaying(false)}
                 style={{
-                  width: mode === 'car' ? '1px' : '100%',
+                  width: mode === 'car' || mode === 'voice' ? '1px' : '100%',
                   maxHeight: '140px',
                   borderRadius: 'var(--radius-sm)',
                 }}
@@ -1997,9 +2324,11 @@ export function StudioPage() {
                 src={activeMediaSrc}
                 controls
                 preload="metadata"
+                onLoadedMetadata={handleMediaTimeUpdate}
                 onTimeUpdate={handleMediaTimeUpdate}
                 onPlay={() => setPlaying(true)}
                 onPause={() => setPlaying(false)}
+                onEnded={() => setPlaying(false)}
                 style={{ width: '100%' }}
               />
             )}
@@ -2010,10 +2339,13 @@ export function StudioPage() {
         {showTransport && activeSegment && (
           <TransportDock
             playing={playing}
+            hasAudio={Boolean(activeMediaSrc)}
             onTogglePlay={() => setPlaying((p) => !p)}
-            onSkipBack={() => seekToSegment(activeSegmentIdx - 1)}
-            onSkipForward={() => seekToSegment(activeSegmentIdx + 1)}
-            activeTimestamp={formatTimestamp(activeSegment.start_ms)}
+            onSkipBack={() => seekBySeconds(-15)}
+            onSkipForward={() => seekBySeconds(30)}
+            activeTimestamp={formatTimestamp(
+              activeMediaSrc ? Math.round(mediaCurrentSec * 1000) : activeSegment.start_ms,
+            )}
             activeSnippet={activeText}
             origSec={paceEstimate.original_sec}
             pacedSec={paceEstimate.paced_sec}

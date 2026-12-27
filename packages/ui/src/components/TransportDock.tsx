@@ -3,6 +3,7 @@ import { formatDuration } from '@kural/shared-types';
 
 export interface TransportDockProps {
   playing: boolean;
+  hasAudio?: boolean;
   onTogglePlay: () => void;
   onSkipBack: () => void;
   onSkipForward: () => void;
@@ -20,6 +21,7 @@ export interface TransportDockProps {
 
 export function TransportDock({
   playing,
+  hasAudio = true,
   onTogglePlay,
   onSkipBack,
   onSkipForward,
@@ -52,6 +54,8 @@ export function TransportDock({
         <button
           type="button"
           onClick={onTogglePlay}
+          disabled={!hasAudio}
+          title={hasAudio ? undefined : 'Upload audio or render a Car M4A to enable playback'}
           aria-label={playing ? 'Pause playback' : 'Play playback'}
           style={{
             width: '44px',
@@ -60,6 +64,8 @@ export function TransportDock({
             border: 'none',
             background: 'var(--rail-bg)',
             color: 'var(--rail-ink)',
+            opacity: hasAudio ? 1 : 0.45,
+            cursor: hasAudio ? 'pointer' : 'not-allowed',
             display: 'grid',
             placeItems: 'center',
             flexShrink: 0,

@@ -28,6 +28,7 @@ class AppSettings(BaseSettings):
     kural_auto_render_download: bool = True
     kural_auto_queue_worker: bool = True
     kural_auto_voice_worker: bool = True
+    kural_ytdlp_cookies_file: str = ""
     kural_apple_bridge_secret: str = ""
     kural_rp_id: str = "localhost"
     kural_rp_name: str = "Kural Video Studio"

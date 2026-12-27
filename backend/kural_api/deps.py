@@ -381,9 +381,10 @@ class LocalDiskStorageAdapter:
             if video is None:
                 return None
             cache = video.media_cache_json or {}
+            local_path = cache.get("local_path")
             return MediaRef(
                 video_id=video.id,
-                local_path=cache.get("local_path"),
+                local_path=str(local_path) if local_path else None,
                 remote_url=video.source_url,
                 duration_sec=video.duration_sec or 0,
                 byte_size=cache.get("byte_size"),
