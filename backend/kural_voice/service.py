@@ -32,6 +32,7 @@ from kural_voice.pricing import (
 )
 from kural_voice.providers import (
     PartialProviderUsageError,
+    TalkingHeadPreFilter,
     VoiceProviderDispatcher,
     extract_audio_slice,
 )
@@ -256,7 +257,11 @@ class VoiceService:
             "heygen_precision": req.heygen_precision,
         }
         # Preflight HeyGen preview clip requirement BEFORE reserving or billing audio synthesis.
-        if req.lipsync_provider == "heygen" and self._dispatcher.has_live_heygen():
+        if (
+            req.lipsync_provider == "heygen"
+            and self._dispatcher.has_live_heygen()
+            and TalkingHeadPreFilter.should_run_lipsync(persisted_params)
+        ):
             try:
                 media_preflight = await self.deps.storage.get_media_ref(req.video_id)
                 self._dispatcher.resolve_heygen_video_url(
@@ -499,6 +504,22 @@ class VoiceService:
 
         # Reserve budget atomically before confirming so concurrent jobs cannot overspend.
         full_dur_sec = max(1.0, (job.range_end_ms - job.range_start_ms) / 1000.0)
+        # Preflight HeyGen full-run clip eligibility BEFORE reserving or starting paid audio.
+        if (
+            job.lipsync_provider == "heygen"
+            and self._dispatcher.has_live_heygen()
+            and TalkingHeadPreFilter.should_run_lipsync(job.params_json)
+        ):
+            try:
+                media_preflight = await self.deps.storage.get_media_ref(job.video_id)
+                self._dispatcher.resolve_heygen_video_url(
+                    media_preflight,
+                    job.params_json,
+                    is_preview=False,
+                    requested_duration_sec=full_dur_sec,
+                )
+            except RuntimeError as exc:
+                raise VoiceGateError(str(exc), status_code=422) from exc
         full_est = estimate_voice_cost(
             audio_provider=job.audio_provider,
             duration_sec=full_dur_sec,

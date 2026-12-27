@@ -6,7 +6,6 @@ import asyncio
 import contextlib
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
 
 from sqlalchemy import exists, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -798,10 +797,11 @@ class BatchQueueWorker:
                             await session.commit()
                 continue
 
-            # Keep accounting outside provider fallback handling so a DB hiccup after a paid
-            # response never zeros the reservation or invokes another paid provider.
-            if llm_ledger_id is not None:
-                async with self._budget_lock(queue_id), self._session_factory() as session:
+            # Persist Summary + reconcile ledger + update item cost in ONE atomic transaction
+            # so a DB hiccup after a paid response never retries the paid provider call.
+            summary_cost_micros = resp.cost_usd_micros + total_partial_cost
+            async with self._budget_lock(queue_id), self._session_factory() as session:
+                if llm_ledger_id is not None:
                     await self._guard.reconcile_actual(
                         session,
                         llm_ledger_id,
@@ -814,21 +814,28 @@ class BatchQueueWorker:
                             it.estimated_cost_micros, resp.cost_usd_micros
                         )
                         it.actual_cost_micros += resp.cost_usd_micros
-                    await session.commit()
-            break
+                session.add(
+                    Summary(
+                        video_id=video_id,
+                        transcript_id=trn.id,
+                        prompt_template_id=tpl_id,
+                        llm_provider=resp.provider,
+                        llm_model=resp.model,
+                        content_md=resp.content,
+                        structured_json=resp.metadata,
+                        input_tokens=resp.input_tokens,
+                        output_tokens=resp.output_tokens,
+                        cost_usd_micros=summary_cost_micros,
+                        latency_ms=resp.latency_ms,
+                    )
+                )
+                await session.commit()
+            return False
 
-        if resp is not None:
-            content_md = resp.content
-            structured: dict[str, Any] = resp.metadata
-            llm_provider = resp.provider
-            llm_model = resp.model
-            in_tok, out_tok = resp.input_tokens, resp.output_tokens
-            cost_micros, latency_ms = resp.cost_usd_micros + total_partial_cost, resp.latency_ms
-        else:
-            content_md, structured = _extractive_fallback_summary(title, contract_segs, tpl_name)
-            llm_provider = provider_chain[0] if provider_chain else "local"
-            llm_model = "local-extractive-fallback"
-            in_tok, out_tok, cost_micros, latency_ms = 0, 0, total_partial_cost, 5
+        content_md, structured = _extractive_fallback_summary(title, contract_segs, tpl_name)
+        llm_provider = provider_chain[0] if provider_chain else "local"
+        llm_model = "local-extractive-fallback"
+        in_tok, out_tok, cost_micros, latency_ms = 0, 0, total_partial_cost, 5
 
         async with self._session_factory() as session:
             session.add(

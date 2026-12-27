@@ -32,13 +32,29 @@ _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.?!।\n])\s+")
 class PartialProviderUsageError(RuntimeError):
     """Raised when a chunked voice synthesis fails after completing >=1 paid chunk."""
 
-    def __init__(self, message: str, *, completed_chunks: int, total_chunks: int) -> None:
+    def __init__(
+        self,
+        message: str,
+        *,
+        completed_chunks: int,
+        total_chunks: int,
+        completed_duration_sec: float | None = None,
+        total_duration_sec: float | None = None,
+    ) -> None:
         super().__init__(message)
         self.completed_chunks = completed_chunks
         self.total_chunks = max(1, total_chunks)
+        self.completed_duration_sec = completed_duration_sec
+        self.total_duration_sec = total_duration_sec
 
     @property
     def completed_ratio(self) -> float:
+        if (
+            self.completed_duration_sec is not None
+            and self.total_duration_sec is not None
+            and self.total_duration_sec > 0
+        ):
+            return max(0.0, min(1.0, self.completed_duration_sec / self.total_duration_sec))
         return max(0.0, min(1.0, self.completed_chunks / self.total_chunks))
 
 
@@ -707,10 +723,13 @@ class VoiceProviderDispatcher:
                             )
                         except Exception as exc:
                             if idx > 0:
+                                completed_dur = float(duration_sec) - remaining
                                 raise PartialProviderUsageError(
                                     f"ElevenLabs chunk {idx + 1}/{total_chunks} failed: {exc}",
                                     completed_chunks=idx,
                                     total_chunks=total_chunks,
+                                    completed_duration_sec=completed_dur,
+                                    total_duration_sec=float(duration_sec),
                                 ) from exc
                             raise
                         mp3_parts.append(part_bytes)
