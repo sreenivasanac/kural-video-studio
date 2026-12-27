@@ -278,11 +278,17 @@ public final class LoopbackBridgeServer: @unchecked Sendable {
     private let responder: any AppleFMResponder
     private let logger = Logger(subsystem: "com.pragnyalabs.kural", category: "apple-bridge")
     private let queue = DispatchQueue(label: "com.pragnyalabs.kural.apple-bridge")
+    private let onTerminalFailure: (@Sendable (Error) -> Void)?
     private var listener: NWListener?
 
-    public init(config: BridgeConfig, responder: any AppleFMResponder = FoundationModelsResponder()) {
+    public init(
+        config: BridgeConfig,
+        responder: any AppleFMResponder = FoundationModelsResponder(),
+        onTerminalFailure: (@Sendable (Error) -> Void)? = nil
+    ) {
         self.config = config
         self.responder = responder
+        self.onTerminalFailure = onTerminalFailure
     }
 
     public func start() throws {
@@ -295,12 +301,13 @@ public final class LoopbackBridgeServer: @unchecked Sendable {
             port: nwPort
         )
         let listener = try NWListener(using: params)
-        listener.stateUpdateHandler = { [logger, port = config.port] state in
+        listener.stateUpdateHandler = { [logger, port = config.port, onTerminalFailure] state in
             switch state {
             case .ready:
                 logger.notice("kural-apple-bridge listening on http://127.0.0.1:\(port, privacy: .public)")
             case .failed(let error):
                 logger.error("kural-apple-bridge listener failed: \(error.localizedDescription, privacy: .public)")
+                onTerminalFailure?(error)
             default:
                 break
             }

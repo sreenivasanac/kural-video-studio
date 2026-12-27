@@ -224,6 +224,12 @@ class VoiceService:
         full_duration_sec = (req.range_end_ms - req.range_start_ms) / 1000.0
         preview_sec = min(float(req.preview_duration_sec), full_duration_sec)
 
+        audio_preview_est = estimate_voice_cost(
+            audio_provider=req.audio_provider,
+            duration_sec=preview_sec,
+            lipsync_provider=None,
+            is_preview=True,
+        )
         preview_est = estimate_voice_cost(
             audio_provider=req.audio_provider,
             duration_sec=preview_sec,
@@ -241,12 +247,17 @@ class VoiceService:
             is_preview=False,
         )
 
-        allowed, reason = await self.deps.cost_ledger.check_budget(
-            preview_est.estimated_cost_micros,
+        # Reserve preview allowance atomically before invoking any vendor API.
+        allowed, preview_ledger_id, reason = await self.deps.cost_ledger.reserve_entry(
             video_id=req.video_id,
+            category=preview_est.category,
+            provider=preview_est.provider,
+            units_estimated=preview_est.units_estimated,
+            unit_type=preview_est.unit_type,
+            estimated_cost_micros=preview_est.estimated_cost_micros,
             is_preview=True,
         )
-        if not allowed:
+        if not allowed or preview_ledger_id is None:
             raise VoiceGateError(reason or "Budget cap exceeded for 30s preview.", status_code=409)
 
         now = datetime.now(UTC)
@@ -274,36 +285,68 @@ class VoiceService:
         )
         await self.deps.jobs.create_voice_job(job)
 
-        # Synthesize preview sample via live provider when keys & source media/transcript exist.
-        media_ref, audio_bytes, text_excerpt, lang_code = await self._collect_inputs(
-            req.video_id, req.preview_start_ms, preview_sec
-        )
-        out_bytes, ext, used_live = await self._dispatcher.synthesize_audio(
-            req.audio_provider,
-            job_id=job_id,
-            audio_bytes=audio_bytes,
-            filename=f"{job_id}_preview.mp3",
-            transcript_text=text_excerpt,
-            language_code=lang_code,
-            params=persisted_params,
-            is_preview=True,
-        )
-        if req.lipsync_provider and used_live:
-            out_bytes, ext, _ls_live = await self._dispatcher.synthesize_lipsync(
-                req.lipsync_provider,
+        billed_micros = 0
+        try:
+            # Synthesize preview sample via live provider when keys & source media/transcript exist.
+            media_ref, audio_bytes, text_excerpt, lang_code = await self._collect_inputs(
+                req.video_id, req.preview_start_ms, preview_sec
+            )
+            src_path = Path(media_ref.local_path) if media_ref and media_ref.local_path else None
+            out_bytes, ext, used_live = await self._dispatcher.synthesize_audio(
+                req.audio_provider,
                 job_id=job_id,
-                audio_bytes=out_bytes,
-                media_ref=media_ref,
+                audio_bytes=audio_bytes,
+                filename=f"{job_id}_preview.mp3",
+                transcript_text=text_excerpt,
+                language_code=lang_code,
                 params=persisted_params,
+                is_preview=True,
+                source_path=src_path,
+                range_start_ms=req.preview_start_ms,
+                duration_sec=preview_sec,
             )
-        elif req.lipsync_provider and not used_live:
-            ext = "mp4"
-            out_bytes = (
-                f"KURAL_VOICE_PREVIEW:{job_id}:{req.audio_provider}:{req.lipsync_provider}".encode()
+            # Track successful audio spend immediately so later lip-sync/storage errors never erase it.
+            billed_micros = audio_preview_est.estimated_cost_micros
+            if req.lipsync_provider and used_live:
+                out_bytes, ext, ls_live = await self._dispatcher.synthesize_lipsync(
+                    req.lipsync_provider,
+                    job_id=job_id,
+                    audio_bytes=out_bytes,
+                    media_ref=media_ref,
+                    params=persisted_params,
+                    is_preview=True,
+                    requested_duration_sec=preview_sec,
+                )
+                if ls_live:
+                    billed_micros = preview_est.estimated_cost_micros
+            elif req.lipsync_provider and not used_live:
+                ext = "mp4"
+                out_bytes = (
+                    f"KURAL_VOICE_PREVIEW:{job_id}:{req.audio_provider}:{req.lipsync_provider}".encode()
+                )
+            else:
+                billed_micros = preview_est.estimated_cost_micros
+            rel_path = f"voice_previews/{job_id}_preview.{ext}"
+            saved_path = await self.deps.storage.save_asset(rel_path, out_bytes)
+        except Exception as exc:
+            await self.deps.cost_ledger.reconcile_entry(
+                preview_ledger_id, actual_cost_micros=billed_micros
             )
-        rel_path = f"voice_previews/{job_id}_preview.{ext}"
-        saved_path = await self.deps.storage.save_asset(rel_path, out_bytes)
+            await self.deps.jobs.update_voice_job(
+                job.model_copy(
+                    update={
+                        "status": "failed",
+                        "actual_cost_micros": billed_micros,
+                        "error_message": str(exc)[:500],
+                        "completed_at": datetime.now(UTC),
+                    }
+                )
+            )
+            raise
 
+        await self.deps.cost_ledger.reconcile_entry(
+            preview_ledger_id, actual_cost_micros=billed_micros
+        )
         token, token_hash = mint_confirmation_token(self.deps.secret_key, job_id)
         expires_at = now + timedelta(minutes=self.deps.confirmation_ttl_minutes)
 
@@ -313,27 +356,16 @@ class VoiceService:
                 "preview_asset_path": saved_path,
                 "confirmation_token_hash": token_hash,
                 "confirmation_expires_at": expires_at,
-                "actual_cost_micros": preview_est.estimated_cost_micros,
+                "actual_cost_micros": billed_micros,
             }
         )
         job = await self.deps.jobs.update_voice_job(job)
 
-        await self.deps.cost_ledger.record_entry(
-            video_id=req.video_id,
-            category=preview_est.category,
-            provider=preview_est.provider,
-            units_consumed=preview_est.units_estimated,
-            unit_type=preview_est.unit_type,
-            estimated_cost_micros=preview_est.estimated_cost_micros,
-            actual_cost_micros=preview_est.estimated_cost_micros,
-            is_preview=True,
-        )
-
         return VoicePreviewResponse(
             job=job,
             preview_url=f"/api/voice/assets/{saved_path}",
-            preview_cost_micros=preview_est.estimated_cost_micros,
-            preview_cost_usd=micros_to_usd(preview_est.estimated_cost_micros),
+            preview_cost_micros=billed_micros,
+            preview_cost_usd=micros_to_usd(billed_micros),
             estimated_full_cost_micros=full_est.estimated_cost_micros,
             estimated_full_cost_usd=micros_to_usd(full_est.estimated_cost_micros),
             confirmation_token=token,
@@ -390,12 +422,26 @@ class VoiceService:
                 status_code=409,
             )
 
-        allowed, reason = await self.deps.cost_ledger.check_budget(
-            job.estimated_cost_micros,
-            video_id=job.video_id,
+        # Reserve budget atomically before confirming so concurrent jobs cannot overspend.
+        full_dur_sec = max(1.0, (job.range_end_ms - job.range_start_ms) / 1000.0)
+        full_est = estimate_voice_cost(
+            audio_provider=job.audio_provider,
+            duration_sec=full_dur_sec,
+            lipsync_provider=job.lipsync_provider,
+            talking_head_ratio=float(job.params_json.get("talking_head_ratio", 0.60)),
+            heygen_precision=bool(job.params_json.get("heygen_precision", False)),
             is_preview=False,
         )
-        if not allowed:
+        allowed, ledger_id, reason = await self.deps.cost_ledger.reserve_entry(
+            video_id=job.video_id,
+            category=full_est.category,
+            provider=full_est.provider,
+            units_estimated=full_est.units_estimated,
+            unit_type=full_est.unit_type,
+            estimated_cost_micros=job.estimated_cost_micros,
+            is_preview=False,
+        )
+        if not allowed or ledger_id is None:
             raise VoiceGateError(reason or "Budget cap exceeded for full Voice run.", status_code=409)
 
         confirmed = job.model_copy(
@@ -403,17 +449,25 @@ class VoiceService:
                 "status": "confirmed_queued",
                 "confirmed_at": ts,
                 "confirmation_token_hash": None,  # One-time use: burn token after confirmation
+                "params_json": {**job.params_json, "full_ledger_id": ledger_id},
             }
         )
-        saved = await self.deps.jobs.update_voice_job(confirmed)
+        # Compare-and-swap guarantees concurrent confirmations can never execute a paid job twice.
+        swapped = await self.deps.jobs.compare_and_swap_voice_job("awaiting_confirmation", confirmed)
+        if not swapped:
+            await self.deps.cost_ledger.reconcile_entry(ledger_id, actual_cost_micros=0)
+            raise VoiceGateError(
+                f"Voice job '{job_id}' was already confirmed or cancelled.",
+                status_code=409,
+            )
         if self.deps.auto_execute_confirmed:
             task = asyncio.create_task(
-                self.execute_confirmed_job(saved.id),
-                name=f"kural-voice-{saved.id}",
+                self.execute_confirmed_job(confirmed.id),
+                name=f"kural-voice-{confirmed.id}",
             )
-            self._tasks[saved.id] = task
-            task.add_done_callback(lambda _t, jid=saved.id: self._tasks.pop(jid, None))
-        return saved
+            self._tasks[confirmed.id] = task
+            task.add_done_callback(lambda _t, jid=confirmed.id: self._tasks.pop(jid, None))
+        return confirmed
 
     async def execute_confirmed_job(self, job_id: str) -> VoiceJobRecord | None:
         """Execute a confirmed full-length Voice/GPU job (never runs without preview + confirm)."""
@@ -427,12 +481,52 @@ class VoiceService:
             return None
 
         running = job.model_copy(update={"status": "running"})
-        await self.deps.jobs.update_voice_job(running)
+        if not await self.deps.jobs.compare_and_swap_voice_job("confirmed_queued", running):
+            return None
+
+        full_ledger_id = job.params_json.get("full_ledger_id")
+        full_dur_sec = max(1.0, (job.range_end_ms - job.range_start_ms) / 1000.0)
+        audio_only_est = estimate_voice_cost(
+            audio_provider=job.audio_provider,
+            duration_sec=full_dur_sec,
+            lipsync_provider=None,
+            is_preview=False,
+        )
+        full_est = estimate_voice_cost(
+            audio_provider=job.audio_provider,
+            duration_sec=full_dur_sec,
+            lipsync_provider=job.lipsync_provider,
+            talking_head_ratio=float(job.params_json.get("talking_head_ratio", 0.60)),
+            heygen_precision=bool(job.params_json.get("heygen_precision", False)),
+            is_preview=False,
+        )
+        if not full_ledger_id:
+            allowed, new_lid, reason = await self.deps.cost_ledger.reserve_entry(
+                video_id=job.video_id,
+                category=full_est.category,
+                provider=full_est.provider,
+                units_estimated=full_est.units_estimated,
+                unit_type=full_est.unit_type,
+                estimated_cost_micros=full_est.estimated_cost_micros,
+                is_preview=False,
+            )
+            if not allowed or new_lid is None:
+                failed = running.model_copy(
+                    update={
+                        "status": "failed",
+                        "error_message": reason or "Budget cap exceeded.",
+                        "completed_at": datetime.now(UTC),
+                    }
+                )
+                return await self.deps.jobs.update_voice_job(failed)
+            full_ledger_id = new_lid
+
+        billed_stage_micros = 0
         try:
-            full_dur_sec = max(1.0, (job.range_end_ms - job.range_start_ms) / 1000.0)
             media_ref, audio_bytes, text_excerpt, lang_code = await self._collect_inputs(
                 job.video_id, job.range_start_ms, full_dur_sec
             )
+            src_path = Path(media_ref.local_path) if media_ref and media_ref.local_path else None
             out_bytes, ext, _audio_live = await self._dispatcher.synthesize_audio(
                 job.audio_provider,
                 job_id=job.id,
@@ -442,7 +536,12 @@ class VoiceService:
                 language_code=lang_code,
                 params=job.params_json,
                 is_preview=False,
+                source_path=src_path,
+                range_start_ms=job.range_start_ms,
+                duration_sec=full_dur_sec,
             )
+            # Track audio stage spend immediately before optional lip-sync or storage.
+            billed_stage_micros = audio_only_est.estimated_cost_micros
             if job.lipsync_provider:
                 out_bytes, ext, _ls_live = await self._dispatcher.synthesize_lipsync(
                     job.lipsync_provider,
@@ -450,44 +549,42 @@ class VoiceService:
                     audio_bytes=out_bytes,
                     media_ref=media_ref,
                     params=job.params_json,
+                    is_preview=False,
+                    requested_duration_sec=full_dur_sec,
                 )
+            billed_stage_micros = full_est.estimated_cost_micros
             rel_path = f"voice_outputs/{job.id}.{ext}"
             saved_out = await self.deps.storage.save_asset(rel_path, out_bytes)
 
             latest = await self.deps.jobs.get_voice_job(job.id)
             if latest is None or latest.status == "cancelled":
+                await self.deps.cost_ledger.reconcile_entry(
+                    str(full_ledger_id), actual_cost_micros=billed_stage_micros
+                )
                 return latest
 
-            full_est = estimate_voice_cost(
-                audio_provider=job.audio_provider,
-                duration_sec=full_dur_sec,
-                lipsync_provider=job.lipsync_provider,
-                talking_head_ratio=float(job.params_json.get("talking_head_ratio", 0.60)),
-                heygen_precision=bool(job.params_json.get("heygen_precision", False)),
-                is_preview=False,
-            )
             completed = latest.model_copy(
                 update={
                     "status": "completed",
                     "output_asset_path": saved_out,
-                    "actual_cost_micros": latest.actual_cost_micros + full_est.estimated_cost_micros,
+                    "actual_cost_micros": latest.actual_cost_micros + billed_stage_micros,
                     "completed_at": datetime.now(UTC),
                 }
             )
             saved_completed = await self.deps.jobs.update_voice_job(completed)
-            await self.deps.cost_ledger.record_entry(
-                video_id=job.video_id,
-                category=full_est.category,
-                provider=full_est.provider,
+            await self.deps.cost_ledger.reconcile_entry(
+                str(full_ledger_id),
+                actual_cost_micros=billed_stage_micros,
                 units_consumed=full_est.units_estimated,
-                unit_type=full_est.unit_type,
-                estimated_cost_micros=full_est.estimated_cost_micros,
-                actual_cost_micros=full_est.estimated_cost_micros,
-                is_preview=False,
             )
             return saved_completed
         except asyncio.CancelledError:
             with contextlib.suppress(Exception):
+                await asyncio.shield(
+                    self.deps.cost_ledger.reconcile_entry(
+                        str(full_ledger_id), actual_cost_micros=billed_stage_micros
+                    )
+                )
                 latest = await asyncio.shield(self.deps.jobs.get_voice_job(job.id))
                 if latest is not None and latest.status != "cancelled":
                     await asyncio.shield(
@@ -495,6 +592,7 @@ class VoiceService:
                             latest.model_copy(
                                 update={
                                     "status": "cancelled",
+                                    "actual_cost_micros": latest.actual_cost_micros + billed_stage_micros,
                                     "completed_at": datetime.now(UTC),
                                 }
                             )
@@ -502,12 +600,16 @@ class VoiceService:
                     )
             raise
         except Exception as exc:  # noqa: BLE001
+            await self.deps.cost_ledger.reconcile_entry(
+                str(full_ledger_id), actual_cost_micros=billed_stage_micros
+            )
             latest = await self.deps.jobs.get_voice_job(job.id)
             if latest is None or latest.status == "cancelled":
                 return latest
             failed = latest.model_copy(
                 update={
                     "status": "failed",
+                    "actual_cost_micros": latest.actual_cost_micros + billed_stage_micros,
                     "error_message": str(exc)[:500],
                     "completed_at": datetime.now(UTC),
                 }

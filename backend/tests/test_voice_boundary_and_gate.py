@@ -273,7 +273,7 @@ async def test_voice_provider_clients_and_confirmed_execution() -> None:
 
     wav_sample = b"RIFF_FAKE_WAV"
     with respx.mock(assert_all_called=True) as router:
-        router.post(url__startswith="https://api.elevenlabs.io/v1/voice-changer/").mock(
+        el_route = router.post(url__startswith="https://api.elevenlabs.io/v1/voice-changer/").mock(
             return_value=httpx.Response(200, content=b"ID3_MP3_EL")
         )
         router.post("https://api.sarvam.ai/text-to-speech").mock(
@@ -292,6 +292,15 @@ async def test_voice_provider_clients_and_confirmed_execution() -> None:
             return_value=httpx.Response(200, content=b"MP4_MUSETALK")
         )
         router.post("https://api.heygen.com/v2/video_translate").mock(
+            return_value=httpx.Response(200, json={"data": {"video_translate_id": "hg_job_1"}})
+        )
+        router.get("https://api.heygen.com/v2/video_translate/hg_job_1").mock(
+            return_value=httpx.Response(
+                200,
+                json={"data": {"status": "completed", "url": "https://cdn.heygen.example/hg_job_1.mp4"}},
+            )
+        )
+        router.get("https://cdn.heygen.example/hg_job_1.mp4").mock(
             return_value=httpx.Response(200, content=b"MP4_HEYGEN")
         )
 
@@ -315,10 +324,21 @@ async def test_voice_provider_clients_and_confirmed_execution() -> None:
                 filename="in.mp3",
                 transcript_text="",
                 language_code="en-IN",
-                params={"accent_strength": 70, "melody_preservation": 80, "cadence_preservation": 85},
+                params={
+                    "target_accent": "US",
+                    "accent_strength": 70,
+                    "melody_preservation": 80,
+                    "cadence_preservation": 85,
+                },
                 is_preview=True,
             )
             assert (el_b, el_ext, el_live) == (b"ID3_MP3_EL", "mp3", True)
+            el_body = el_route.calls[0].request.content.decode("utf-8", errors="ignore")
+            assert "eleven_voice_changer_v2" in el_body
+            assert "accent_strength" in el_body
+            assert "0.20" in el_body  # melody inverted from 80% preservation
+            assert "0.15" in el_body  # cadence inverted from 85% preservation
+            assert "US" in el_body
 
             sv_b, sv_ext, sv_live = await dispatcher.synthesize_audio(
                 "sarvam_dub",
@@ -356,7 +376,11 @@ async def test_voice_provider_clients_and_confirmed_execution() -> None:
             )
             assert (fi_b, fi_ext, fi_live) == (b"ID3_FISH", "mp3", True)
 
-            ref = MediaRef(video_id="v1", remote_url="https://youtube.com/watch?v=abc")
+            ref = MediaRef(
+                video_id="v1",
+                remote_url="https://youtube.com/watch?v=abc",
+                duration_sec=600,
+            )
             assert TalkingHeadPreFilter.should_run_lipsync({"talking_head_ratio": 0.05}) is False
             mt_b, mt_ext, mt_live = await dispatcher.synthesize_lipsync(
                 "musetalk_1_5",
@@ -367,16 +391,46 @@ async def test_voice_provider_clients_and_confirmed_execution() -> None:
             )
             assert (mt_b, mt_ext, mt_live) == (b"MP4_MUSETALK", "mp4", True)
 
+            # Unclipped HeyGen preview must refuse submitting full video URL
+            with pytest.raises(RuntimeError, match="clipped_video_url"):
+                await dispatcher.synthesize_lipsync(
+                    "heygen",
+                    job_id="j6_prev",
+                    audio_bytes=el_b,
+                    media_ref=ref,
+                    params={"talking_head_ratio": 0.6},
+                    is_preview=True,
+                    requested_duration_sec=30.0,
+                )
+
             hg_b, hg_ext, hg_live = await dispatcher.synthesize_lipsync(
                 "heygen",
                 job_id="j6",
                 audio_bytes=el_b,
                 media_ref=ref,
-                params={"talking_head_ratio": 0.6},
+                params={
+                    "talking_head_ratio": 0.6,
+                    "clipped_video_url": "https://cdn.example/clip_30s.mp4",
+                },
+                is_preview=True,
+                requested_duration_sec=30.0,
             )
             assert (hg_b, hg_ext, hg_live) == (b"MP4_HEYGEN", "mp4", True)
 
-    # Full preview -> confirm -> execute_confirmed_job completes offline and records ledger entry
+    # Full-text chunker must preserve complete text without truncation
+    from kural_voice.providers import split_text_chunks
+
+    long_text = " ".join(f"Sentence {i} explains Brahman." for i in range(120))
+    chunks = split_text_chunks(long_text, 250)
+    assert len(chunks) > 1
+    assert all(len(c) <= 250 for c in chunks)
+    assert " ".join(chunks) == long_text
+
+    # Full preview -> concurrent confirm (CAS) -> execute_confirmed_job completes once
+    import asyncio
+
+    from kural_voice.service import VoiceGateError
+
     ledger = InMemoryCostLedger()
     deps = VoiceServiceDeps(
         cost_ledger=ledger,
@@ -393,17 +447,26 @@ async def test_voice_provider_clients_and_confirmed_execution() -> None:
             range_end_ms=60_000,
         )
     )
-    confirmed = await svc.confirm_job(
-        prev.job.id,
-        VoiceConfirmRequest(
-            confirmation_token=prev.confirmation_token,
-            approved_max_cost_micros=prev.estimated_full_cost_micros,
-        ),
+    req_confirm = VoiceConfirmRequest(
+        confirmation_token=prev.confirmation_token,
+        approved_max_cost_micros=prev.estimated_full_cost_micros,
     )
+    results = await asyncio.gather(
+        svc.confirm_job(prev.job.id, req_confirm),
+        svc.confirm_job(prev.job.id, req_confirm),
+        return_exceptions=True,
+    )
+    ok_res = [r for r in results if not isinstance(r, BaseException)]
+    err_res = [r for r in results if isinstance(r, VoiceGateError)]
+    assert len(ok_res) == 1
+    assert len(err_res) == 1
+    confirmed = ok_res[0]
     assert confirmed.status == "confirmed_queued"
+
     done = await svc.execute_confirmed_job(confirmed.id)
     assert done is not None and done.status == "completed"
     assert done.output_asset_path is not None
     assert await deps.storage.asset_exists(done.output_asset_path)
     assert len(ledger.entries) == 2
+    assert done.actual_cost_micros == sum(int(e["actual_cost_micros"]) for e in ledger.entries)  # type: ignore[arg-type]
 

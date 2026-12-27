@@ -5,6 +5,7 @@ HARD BOUNDARY: imports ONLY stdlib, third-party, ``kural_voice.*``, and ``kural_
 
 from __future__ import annotations
 
+import asyncio
 from typing import Literal
 
 from fastapi import FastAPI
@@ -15,6 +16,7 @@ from kural_core.contracts import (
     MediaRef,
     TranscriptContract,
     VoiceJobRecord,
+    VoiceJobStatus,
     VoiceServiceDeps,
 )
 from kural_voice.router import create_voice_router
@@ -27,6 +29,7 @@ class InMemoryCostLedger:
         self.max_total_micros = max_total_micros
         self.entries: list[dict[str, object]] = []
         self.spent_micros = 0
+        self._lock = asyncio.Lock()
 
     async def check_budget(
         self,
@@ -52,22 +55,72 @@ class InMemoryCostLedger:
         actual_cost_micros: int,
         is_preview: bool = False,
     ) -> str:
-        entry_id = str(ULID())
-        self.entries.append(
-            {
-                "id": entry_id,
-                "video_id": video_id,
-                "category": category,
-                "provider": provider,
-                "units_consumed": units_consumed,
-                "unit_type": unit_type,
-                "estimated_cost_micros": estimated_cost_micros,
-                "actual_cost_micros": actual_cost_micros,
-                "is_preview": is_preview,
-            }
-        )
-        self.spent_micros += actual_cost_micros
-        return entry_id
+        async with self._lock:
+            entry_id = str(ULID())
+            self.entries.append(
+                {
+                    "id": entry_id,
+                    "video_id": video_id,
+                    "category": category,
+                    "provider": provider,
+                    "units_consumed": units_consumed,
+                    "unit_type": unit_type,
+                    "estimated_cost_micros": estimated_cost_micros,
+                    "actual_cost_micros": actual_cost_micros,
+                    "is_preview": is_preview,
+                }
+            )
+            self.spent_micros += actual_cost_micros
+            return entry_id
+
+    async def reserve_entry(
+        self,
+        *,
+        video_id: str | None,
+        category: CostCategory,
+        provider: str,
+        units_estimated: float,
+        unit_type: Literal["audio_sec", "tokens", "credits", "gpu_sec"],
+        estimated_cost_micros: int,
+        is_preview: bool = False,
+    ) -> tuple[bool, str | None, str | None]:
+        async with self._lock:
+            if self.spent_micros + estimated_cost_micros > self.max_total_micros:
+                return False, None, "Standalone voice budget ceiling exceeded."
+            entry_id = str(ULID())
+            self.entries.append(
+                {
+                    "id": entry_id,
+                    "video_id": video_id,
+                    "category": category,
+                    "provider": provider,
+                    "units_consumed": units_estimated,
+                    "unit_type": unit_type,
+                    "estimated_cost_micros": estimated_cost_micros,
+                    "actual_cost_micros": estimated_cost_micros,
+                    "is_preview": is_preview,
+                }
+            )
+            self.spent_micros += estimated_cost_micros
+            return True, entry_id, None
+
+    async def reconcile_entry(
+        self,
+        entry_id: str,
+        *,
+        actual_cost_micros: int,
+        units_consumed: float | None = None,
+    ) -> None:
+        async with self._lock:
+            for entry in self.entries:
+                if entry["id"] == entry_id:
+                    prev = int(entry["actual_cost_micros"])  # type: ignore[arg-type]
+                    new_val = max(0, actual_cost_micros)
+                    entry["actual_cost_micros"] = new_val
+                    if units_consumed is not None:
+                        entry["units_consumed"] = units_consumed
+                    self.spent_micros = max(0, self.spent_micros + (new_val - prev))
+                    return
 
 
 class InMemoryStorage:
@@ -128,6 +181,16 @@ class InMemoryJobStore:
         self._enforce_invariant(job)
         self.jobs[job.id] = job
         return job
+
+    async def compare_and_swap_voice_job(
+        self, expected_status: VoiceJobStatus, job: VoiceJobRecord
+    ) -> bool:
+        existing = self.jobs.get(job.id)
+        if existing is None or existing.status != expected_status:
+            return False
+        self._enforce_invariant(job)
+        self.jobs[job.id] = job
+        return True
 
 
 def create_standalone_app(deps: VoiceServiceDeps | None = None) -> FastAPI:

@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import exists, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from kural_api.render_worker import RenderWorker, decide_compute_routing
@@ -27,6 +27,7 @@ from kural_core.contracts import MediaRef, TranscriptContract
 from kural_core.ingestion import YtDlpWrapper, parse_source_url
 from kural_core.llm import (
     LLMRouter,
+    PartialLLMUsageError,
     estimate_token_count,
     format_segments_for_prompt,
     summarize_transcript,
@@ -89,6 +90,7 @@ class BatchQueueWorker:
         self._max_attempts = max(1, max_attempts)
         self._guard = BudgetGuard()
         self._tasks: dict[str, asyncio.Task[None]] = {}
+        self._rerun_requested: set[str] = set()
         self._budget_locks: dict[str, asyncio.Lock] = {}
 
     def _budget_lock(self, queue_id: str) -> asyncio.Lock:
@@ -99,16 +101,25 @@ class BatchQueueWorker:
         return lock
 
     def notify(self, queue_id: str) -> None:
-        """Schedule processing for ``queue_id`` if not already active."""
+        """Schedule processing for ``queue_id``, preserving notifications received mid-exit."""
         existing = self._tasks.get(queue_id)
         if existing is not None and not existing.done():
+            self._rerun_requested.add(queue_id)
             return
         task = asyncio.create_task(self.run_queue(queue_id), name=f"kural-queue-{queue_id}")
         self._tasks[queue_id] = task
-        task.add_done_callback(lambda _t, qid=queue_id: self._tasks.pop(qid, None))
+
+        def _on_done(_t: asyncio.Task[None], qid: str = queue_id) -> None:
+            self._tasks.pop(qid, None)
+            if qid in self._rerun_requested:
+                self._rerun_requested.discard(qid)
+                self.notify(qid)
+
+        task.add_done_callback(_on_done)
 
     def cancel(self, queue_id: str) -> bool:
         """Cancel the running task for ``queue_id`` if present."""
+        self._rerun_requested.discard(queue_id)
         task = self._tasks.pop(queue_id, None)
         if task is not None and not task.done():
             task.cancel()
@@ -116,6 +127,7 @@ class BatchQueueWorker:
         return False
 
     async def shutdown(self) -> None:
+        self._rerun_requested.clear()
         tasks = list(self._tasks.values())
         self._tasks.clear()
         for task in tasks:
@@ -125,24 +137,29 @@ class BatchQueueWorker:
                 await task
 
     async def recover_on_startup(self) -> None:
-        """Reset orphaned ``running`` items on ``running`` queues and resume processing."""
+        """Reset orphaned ``running`` items on running/paused queues and resume running queues."""
         async with self._session_factory() as session:
-            running_queues = list(
-                (await session.scalars(select(BatchQueue).where(BatchQueue.status == "running"))).all()
+            active_queues = list(
+                (
+                    await session.scalars(
+                        select(BatchQueue).where(BatchQueue.status.in_(["running", "paused"]))
+                    )
+                ).all()
             )
-            queue_ids = [q.id for q in running_queues]
-            if queue_ids:
+            all_ids = [q.id for q in active_queues]
+            running_ids = [q.id for q in active_queues if q.status == "running"]
+            if all_ids:
                 await session.execute(
                     update(BatchQueueItem)
                     .where(
-                        BatchQueueItem.queue_id.in_(queue_ids),
+                        BatchQueueItem.queue_id.in_(all_ids),
                         BatchQueueItem.status == "running",
                     )
                     .values(status="pending", next_retry_at=None)
                     .execution_options(synchronize_session=False)
                 )
                 await session.commit()
-        for qid in queue_ids:
+        for qid in running_ids:
             self.notify(qid)
 
     async def _queue_status(self, queue_id: str) -> str | None:
@@ -173,12 +190,29 @@ class BatchQueueWorker:
                 pending_items = [it for it in items if it.status == "pending"]
                 running_items = [it for it in items if it.status == "running"]
                 if not pending_items and not running_items:
+                    # Atomic completion prevents a concurrent retry-failed from leaving pending work
+                    # stranded under a completed queue.
+                    has_active = exists(
+                        select(BatchQueueItem.id).where(
+                            BatchQueueItem.queue_id == queue_id,
+                            BatchQueueItem.status.in_(["pending", "running"]),
+                        )
+                    )
                     async with self._session_factory() as session:
-                        q_row = await session.get(BatchQueue, queue_id)
-                        if q_row is not None and q_row.status == "running":
-                            q_row.status = "completed"
-                            await session.commit()
-                    return
+                        upd = await session.execute(
+                            update(BatchQueue)
+                            .where(
+                                BatchQueue.id == queue_id,
+                                BatchQueue.status == "running",
+                                ~has_active,
+                            )
+                            .values(status="completed")
+                            .execution_options(synchronize_session=False)
+                        )
+                        await session.commit()
+                    if upd.rowcount == 1:
+                        return
+                    continue
 
                 ready_ids: list[str] = []
                 next_wake: float | None = None
@@ -531,10 +565,23 @@ class BatchQueueWorker:
                         )
                         return True
 
+            provider_invoked = False
             try:
+                provider_invoked = True
                 draft = await adapter.transcribe(audio_ref, opts)
                 ledger_id = attempt_ledger_id
                 break
+            except asyncio.CancelledError:
+                # Only release reservations cancelled before provider invocation; interrupted
+                # in-flight calls keep their conservative reservation until reconciled.
+                if attempt_ledger_id is not None and not provider_invoked:
+                    with contextlib.suppress(Exception):
+                        async with self._budget_lock(queue_id), self._session_factory() as session:
+                            await asyncio.shield(
+                                self._guard.release_reservation(session, attempt_ledger_id)
+                            )
+                            await asyncio.shield(session.commit())
+                raise
             except Exception as exc:  # noqa: BLE001
                 if attempt_ledger_id is not None:
                     async with self._budget_lock(queue_id), self._session_factory() as session:
@@ -620,16 +667,13 @@ class BatchQueueWorker:
         async with self._session_factory() as session:
             video = await session.get(Video, video_id)
             if video is None:
-                return False
+                raise RuntimeError(f"Video '{video_id}' missing for summary stage.")
             existing_sum = await session.scalar(
                 select(Summary.id).where(Summary.video_id == video_id)
             )
             if existing_sum is not None:
                 return False
-            try:
-                trn, segs = await _load_active_transcript(session, video_id)
-            except Exception:  # noqa: BLE001
-                return False
+            trn, segs = await _load_active_transcript(session, video_id)
             eff = await resolve_video_effective_config(session, video)
             tpl = await session.get(PromptTemplate, eff.prompt_template_id)
             if tpl is None:
@@ -662,86 +706,121 @@ class BatchQueueWorker:
             item_row = await session.get(BatchQueueItem, item_id)
             item_actual_micros = int(item_row.actual_cost_micros) if item_row is not None else 0
 
-        # Check BudgetGuard before invoking any metered BYOK LLM provider.
-        llm_ledger_id: str | None = None
-        first_avail = next(
-            (
-                pid
-                for pid in provider_chain
-                if (prov := self._llm_router.get(pid)) is not None and prov.is_available()
-            ),
-            None,
-        )
-        if first_avail in _METERED_LLM_PROVIDERS:
-            est_in_tokens = estimate_token_count(format_segments_for_prompt(contract_segs)) + 500
-            rate_per_1k = _LLM_MICROS_PER_1K_INPUT.get(first_avail, 1_000)
-            est_llm_micros = max(1, (est_in_tokens * rate_per_1k + 999) // 1000 + 2_000)
-            remaining_item_micros = max(0, max_item_micros - item_actual_micros)
-            async with self._budget_lock(queue_id), self._session_factory() as session:
-                try:
-                    res = await self._guard.check_and_reserve(
-                        session,
-                        category="llm",
-                        provider=first_avail,
-                        units_estimated=float(est_in_tokens),
-                        unit_type="tokens",
-                        estimated_cost_micros=est_llm_micros,
-                        budget_config=budget_cfg,
-                        video_id=video_id,
-                        batch_queue_id=queue_id,
-                        max_item_cost_micros=remaining_item_micros,
-                        max_queue_cost_micros=max_total_micros,
-                    )
-                    await session.commit()
-                    llm_ledger_id = res.ledger_id
-                except BudgetExceededError as exc:
-                    await session.rollback()
-                    await self._mark_item_budget_skip(
-                        item_id,
-                        estimated_cost_micros=est_llm_micros,
-                        reason=str(exc),
-                    )
-                    return True
+        # Evaluate and reserve budget per individual provider attempt so falling back from a
+        # free provider (e.g. Ollama) to a metered BYOK provider is always cap-checked.
+        resp = None
+        est_in_tokens = estimate_token_count(format_segments_for_prompt(contract_segs)) + 500
+        remaining_item_micros = max(0, max_item_micros - item_actual_micros)
+        total_partial_cost = 0
 
-        try:
-            resp = await summarize_transcript(
-                self._llm_router,
-                title=title,
-                duration_sec=duration_sec,
-                transcript=transcript_contract,
-                system_prompt=system_prompt,
-                user_prompt_template=user_template,
-                keyterms=keyterms,
-                provider_chain=provider_chain,
-            )
+        for pid in provider_chain:
+            provider = self._llm_router.get(pid)
+            if provider is None or not provider.is_available():
+                continue
+
+            llm_ledger_id: str | None = None
+            if pid in _METERED_LLM_PROVIDERS:
+                rate_per_1k = _LLM_MICROS_PER_1K_INPUT.get(pid, 1_000)
+                est_llm_micros = max(1, (est_in_tokens * rate_per_1k + 999) // 1000 + 2_000)
+                async with self._budget_lock(queue_id), self._session_factory() as session:
+                    try:
+                        res = await self._guard.check_and_reserve(
+                            session,
+                            category="llm",
+                            provider=pid,
+                            units_estimated=float(est_in_tokens),
+                            unit_type="tokens",
+                            estimated_cost_micros=est_llm_micros,
+                            budget_config=budget_cfg,
+                            video_id=video_id,
+                            batch_queue_id=queue_id,
+                            max_item_cost_micros=max(0, remaining_item_micros - total_partial_cost),
+                            max_queue_cost_micros=max_total_micros,
+                        )
+                        await session.commit()
+                        llm_ledger_id = res.ledger_id
+                    except BudgetExceededError as exc:
+                        await session.rollback()
+                        await self._mark_item_budget_skip(
+                            item_id,
+                            estimated_cost_micros=est_llm_micros,
+                            reason=str(exc),
+                        )
+                        return True
+
+            provider_invoked = False
+            try:
+                provider_invoked = True
+                resp = await summarize_transcript(
+                    self._llm_router,
+                    title=title,
+                    duration_sec=duration_sec,
+                    transcript=transcript_contract,
+                    system_prompt=system_prompt,
+                    user_prompt_template=user_template,
+                    keyterms=keyterms,
+                    provider_chain=[pid],
+                )
+                if llm_ledger_id is not None:
+                    async with self._budget_lock(queue_id), self._session_factory() as session:
+                        await self._guard.reconcile_actual(
+                            session,
+                            llm_ledger_id,
+                            actual_cost_micros=resp.cost_usd_micros,
+                            units_consumed=float(resp.input_tokens + resp.output_tokens),
+                        )
+                        it = await session.get(BatchQueueItem, item_id)
+                        if it is not None:
+                            it.estimated_cost_micros = max(
+                                it.estimated_cost_micros, resp.cost_usd_micros
+                            )
+                            it.actual_cost_micros += resp.cost_usd_micros
+                        await session.commit()
+                break
+            except asyncio.CancelledError:
+                if llm_ledger_id is not None and not provider_invoked:
+                    with contextlib.suppress(Exception):
+                        async with self._budget_lock(queue_id), self._session_factory() as session:
+                            await asyncio.shield(
+                                self._guard.release_reservation(session, llm_ledger_id)
+                            )
+                            await asyncio.shield(session.commit())
+                raise
+            except PartialLLMUsageError as exc:
+                # Reconcile completed map calls before releasing only the unused remainder.
+                total_partial_cost += exc.cost_usd_micros
+                if llm_ledger_id is not None:
+                    async with self._budget_lock(queue_id), self._session_factory() as session:
+                        await self._guard.reconcile_actual(
+                            session,
+                            llm_ledger_id,
+                            actual_cost_micros=exc.cost_usd_micros,
+                            units_consumed=float(exc.input_tokens + exc.output_tokens),
+                        )
+                        it = await session.get(BatchQueueItem, item_id)
+                        if it is not None:
+                            it.actual_cost_micros += exc.cost_usd_micros
+                        await session.commit()
+                continue
+            except Exception:  # noqa: BLE001
+                if llm_ledger_id is not None:
+                    async with self._budget_lock(queue_id), self._session_factory() as session:
+                        await self._guard.release_reservation(session, llm_ledger_id)
+                        await session.commit()
+                continue
+
+        if resp is not None:
             content_md = resp.content
             structured: dict[str, Any] = resp.metadata
             llm_provider = resp.provider
             llm_model = resp.model
             in_tok, out_tok = resp.input_tokens, resp.output_tokens
             cost_micros, latency_ms = resp.cost_usd_micros, resp.latency_ms
-            if llm_ledger_id is not None:
-                async with self._budget_lock(queue_id), self._session_factory() as session:
-                    await self._guard.reconcile_actual(
-                        session,
-                        llm_ledger_id,
-                        actual_cost_micros=cost_micros,
-                        units_consumed=float(in_tok + out_tok),
-                    )
-                    it = await session.get(BatchQueueItem, item_id)
-                    if it is not None:
-                        it.estimated_cost_micros = max(it.estimated_cost_micros, cost_micros)
-                        it.actual_cost_micros += cost_micros
-                    await session.commit()
-        except Exception:  # noqa: BLE001
-            if llm_ledger_id is not None:
-                async with self._budget_lock(queue_id), self._session_factory() as session:
-                    await self._guard.release_reservation(session, llm_ledger_id)
-                    await session.commit()
+        else:
             content_md, structured = _extractive_fallback_summary(title, contract_segs, tpl_name)
             llm_provider = provider_chain[0] if provider_chain else "local"
             llm_model = "local-extractive-fallback"
-            in_tok, out_tok, cost_micros, latency_ms = 0, 0, 0, 5
+            in_tok, out_tok, cost_micros, latency_ms = 0, 0, total_partial_cost, 5
 
         async with self._session_factory() as session:
             session.add(

@@ -637,12 +637,16 @@ class GeminiASRAdapter:
         model: str = "gemini-3.5-flash",
         client: httpx.AsyncClient | None = None,
         timeout_sec: float = 120.0,
+        poll_interval_sec: float = 1.0,
+        max_poll_wait_sec: float = 120.0,
     ) -> None:
         self.api_key = api_key
         self.model = model
         self.id = model
         self._external_client = client
         self.timeout_sec = timeout_sec
+        self.poll_interval_sec = poll_interval_sec
+        self.max_poll_wait_sec = max_poll_wait_sec
 
     def is_available(self) -> bool:
         return bool(self.api_key)
@@ -655,7 +659,10 @@ class GeminiASRAdapter:
 
     @staticmethod
     def _parse_segment_json(
-        raw_text: str, duration_sec: int
+        raw_text: str,
+        duration_sec: int,
+        *,
+        expect_json: bool = True,
     ) -> list[TranscriptSegmentContract]:
         cleaned = raw_text.strip()
         if not cleaned:
@@ -666,9 +673,12 @@ class GeminiASRAdapter:
                 cleaned = "\n".join(
                     ln for ln in lines[1:] if not ln.strip().startswith("```")
                 ).strip()
+        looks_like_json = cleaned.startswith(("[", "{"))
         try:
             parsed = json.loads(cleaned)
-        except json.JSONDecodeError:
+        except json.JSONDecodeError as exc:
+            if expect_json and looks_like_json:
+                raise RuntimeError("Gemini returned incomplete or malformed JSON transcript.") from exc
             parsed = None
 
         raw_list: list[Any] | None = None
@@ -699,6 +709,10 @@ class GeminiASRAdapter:
                 )
             if segments:
                 return segments
+            if expect_json:
+                raise RuntimeError("Gemini returned JSON without valid transcript segments.")
+        elif expect_json and looks_like_json:
+            raise RuntimeError("Gemini returned unexpected JSON shape for transcript segments.")
 
         return [
             TranscriptSegmentContract(
@@ -755,7 +769,51 @@ class GeminiASRAdapter:
         file_name = meta.get("name")
         if not file_uri:
             raise RuntimeError(f"Gemini Files API finalize response missing file.uri: {fin_resp.text}")
-        return str(file_uri), str(file_name) if file_name else None
+        file_name_str = str(file_name) if file_name else None
+        state = str(meta.get("state") or "ACTIVE").upper()
+        if state == "FAILED":
+            if file_name_str:
+                with contextlib.suppress(Exception):
+                    await client.delete(
+                        f"{self.FILES_BASE_URL}/{file_name_str}",
+                        headers=headers,
+                        timeout=30.0,
+                    )
+            raise RuntimeError(f"Gemini uploaded file processing failed: {meta}")
+        if state == "PROCESSING" and file_name_str:
+            deadline = time.monotonic() + self.max_poll_wait_sec
+            try:
+                while state == "PROCESSING":
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError(
+                            f"Gemini uploaded file {file_name_str} stayed PROCESSING past {self.max_poll_wait_sec}s."
+                        )
+                    if self.poll_interval_sec > 0:
+                        await asyncio.sleep(self.poll_interval_sec)
+                    poll_resp = await client.get(
+                        f"{self.FILES_BASE_URL}/{file_name_str}",
+                        headers=headers,
+                        timeout=30.0,
+                    )
+                    poll_resp.raise_for_status()
+                    poll_data = poll_resp.json()
+                    poll_meta = poll_data.get("file") if isinstance(poll_data.get("file"), dict) else poll_data
+                    state = str(poll_meta.get("state") or "").upper()
+                    if poll_meta.get("uri"):
+                        file_uri = poll_meta["uri"]
+                    if state == "FAILED":
+                        raise RuntimeError(f"Gemini uploaded file processing failed: {poll_meta}")
+                    if state not in {"ACTIVE", "PROCESSING"}:
+                        raise RuntimeError(f"Gemini uploaded file entered unexpected state '{state}'.")
+            except BaseException:
+                with contextlib.suppress(Exception):
+                    await client.delete(
+                        f"{self.FILES_BASE_URL}/{file_name_str}",
+                        headers=headers,
+                        timeout=30.0,
+                    )
+                raise
+        return str(file_uri), file_name_str
 
     async def transcribe(self, audio: MediaRef, opts: ASROptions) -> TranscriptDraft:
         if not self.api_key:
@@ -833,14 +891,17 @@ class GeminiASRAdapter:
             async with httpx.AsyncClient(timeout=self.timeout_sec) as client:
                 data, upload_mode = await _run(client)
 
+        candidate = (data.get("candidates") or [{}])[0]
+        finish_reason = str(candidate.get("finishReason") or "").upper()
+        if finish_reason == "MAX_TOKENS":
+            raise RuntimeError("Gemini transcript output truncated (finishReason=MAX_TOKENS).")
         text_out = (
-            data.get("candidates", [{}])[0]
-            .get("content", {})
+            candidate.get("content", {})
             .get("parts", [{}])[0]
             .get("text", "")
             .strip()
         )
-        segments = self._parse_segment_json(text_out, audio.duration_sec)
+        segments = self._parse_segment_json(text_out, audio.duration_sec, expect_json=True)
         return TranscriptDraft(
             provider=self.id,
             mode=opts.mode,

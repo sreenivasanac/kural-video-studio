@@ -147,3 +147,76 @@ def test_build_asr_router_registers_gemini_models() -> None:
     g_pro = router.get("gemini-3-pro")
     assert g_flash is not None and g_flash.is_available() is True
     assert g_pro is not None and g_pro.is_available() is True
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_gemini_polls_processing_file_and_rejects_truncated_json(tmp_path: Path) -> None:
+    audio_file = tmp_path / "proc_talk.m4a"
+    audio_file.write_bytes(b"B" * 64)
+
+    respx.post("https://generativelanguage.googleapis.com/upload/v1beta/files").mock(
+        return_value=httpx.Response(
+            200,
+            headers={"x-goog-upload-url": "https://generativelanguage.googleapis.com/upload/session/p1"},
+            json={},
+        )
+    )
+    respx.post("https://generativelanguage.googleapis.com/upload/session/p1").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "file": {
+                    "name": "files/proc123",
+                    "uri": "https://files.example/proc123",
+                    "state": "PROCESSING",
+                }
+            },
+        )
+    )
+    poll_route = respx.get("https://generativelanguage.googleapis.com/v1beta/files/proc123").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "name": "files/proc123",
+                "uri": "https://files.example/proc123",
+                "state": "ACTIVE",
+            },
+        )
+    )
+    respx.post(
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent"
+    ).mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "candidates": [
+                    {
+                        "finishReason": "MAX_TOKENS",
+                        "content": {"parts": [{"text": '[{"start_ms":0,"text":"cut'}]},
+                    }
+                ]
+            },
+        )
+    )
+    del_route = respx.delete("https://generativelanguage.googleapis.com/v1beta/files/proc123").mock(
+        return_value=httpx.Response(200, json={})
+    )
+
+    async with httpx.AsyncClient() as client:
+        adapter = GeminiASRAdapter(
+            "fake-gemini-key",
+            client=client,
+            poll_interval_sec=0.0,
+        )
+        adapter.INLINE_MAX_BYTES = 10
+        with pytest.raises(RuntimeError, match="MAX_TOKENS"):
+            await adapter.transcribe(
+                MediaRef(video_id="v_proc", local_path=str(audio_file), duration_sec=60),
+                ASROptions(),
+            )
+    assert poll_route.called
+    assert del_route.called
+
+    with pytest.raises(RuntimeError, match="malformed JSON"):
+        GeminiASRAdapter._parse_segment_json('[{"start_ms":0,"text":"unterminated', 60)

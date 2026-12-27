@@ -37,6 +37,27 @@ class LLMResponse:
     metadata: dict[str, Any] = field(default_factory=dict)
 
 
+class PartialLLMUsageError(RuntimeError):
+    """Raised when a multi-step map-reduce call fails after incurring paid usage."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        input_tokens: int,
+        output_tokens: int,
+        cost_usd_micros: int,
+        completed_calls: int,
+        partial_notes: list[str] | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.input_tokens = input_tokens
+        self.output_tokens = output_tokens
+        self.cost_usd_micros = cost_usd_micros
+        self.completed_calls = completed_calls
+        self.partial_notes = list(partial_notes or [])
+
+
 @runtime_checkable
 class LLMProvider(Protocol):
     id: str
@@ -660,33 +681,45 @@ async def summarize_transcript(
     total_cost = 0
     total_latency = 0
 
-    for idx, window in enumerate(windows, start=1):
-        chunk_text = format_segments_for_prompt(window)
-        map_req = LLMRequest(
-            system_prompt=system_prompt,
-            user_prompt=(
-                f"Part {idx}/{len(windows)} of '{title}'. Keyterms: {keyterms_str}\n"
-                f"Produce concise timestamped study notes preserving exact terms and quotes:\n\n"
-                f"{chunk_text}"
-            ),
-        )
-        part_resp = await router.complete(map_req, provider_chain=validated_chain)
-        mapped_notes.append(f"### Part {idx}\n{part_resp.content}")
-        total_in += part_resp.input_tokens
-        total_out += part_resp.output_tokens
-        total_cost += part_resp.cost_usd_micros
-        total_latency += part_resp.latency_ms
+    try:
+        for idx, window in enumerate(windows, start=1):
+            chunk_text = format_segments_for_prompt(window)
+            map_req = LLMRequest(
+                system_prompt=system_prompt,
+                user_prompt=(
+                    f"Part {idx}/{len(windows)} of '{title}'. Keyterms: {keyterms_str}\n"
+                    f"Produce concise timestamped study notes preserving exact terms and quotes:\n\n"
+                    f"{chunk_text}"
+                ),
+            )
+            part_resp = await router.complete(map_req, provider_chain=validated_chain)
+            mapped_notes.append(f"### Part {idx}\n{part_resp.content}")
+            total_in += part_resp.input_tokens
+            total_out += part_resp.output_tokens
+            total_cost += part_resp.cost_usd_micros
+            total_latency += part_resp.latency_ms
 
-    reduce_prompt = Template(user_prompt_template).render(
-        title=title,
-        duration=duration_str,
-        keyterms=keyterms_str,
-        transcript="\n\n".join(mapped_notes),
-    )
-    final_resp = await router.complete(
-        LLMRequest(system_prompt=system_prompt, user_prompt=reduce_prompt),
-        provider_chain=validated_chain,
-    )
+        reduce_prompt = Template(user_prompt_template).render(
+            title=title,
+            duration=duration_str,
+            keyterms=keyterms_str,
+            transcript="\n\n".join(mapped_notes),
+        )
+        final_resp = await router.complete(
+            LLMRequest(system_prompt=system_prompt, user_prompt=reduce_prompt),
+            provider_chain=validated_chain,
+        )
+    except Exception as exc:
+        if mapped_notes:
+            raise PartialLLMUsageError(
+                f"Map-reduce failed after {len(mapped_notes)} completed call(s): {exc}",
+                input_tokens=total_in,
+                output_tokens=total_out,
+                cost_usd_micros=total_cost,
+                completed_calls=len(mapped_notes),
+                partial_notes=mapped_notes,
+            ) from exc
+        raise
     final_resp.input_tokens += total_in
     final_resp.output_tokens += total_out
     final_resp.cost_usd_micros += total_cost

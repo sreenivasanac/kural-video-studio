@@ -37,7 +37,7 @@ Milestones 1, 2, and 3 are complete and verified locally. WebAuthn passkeys, pro
 
 Verified in Milestone 3 (building on Milestones 1 and 2):
 
-- Backend tests and contract: `uv run pytest -v` passed 72/72 tests (including playlist expansion, `BatchQueueWorker` retries and budget caps, Gemini inline and resumable Files API audio ASR with DELETE cleanup, graceful Kikiwake language router fallback, live mocked `kural_voice` HTTP adapters for ElevenLabs, Sarvam Dub, Krisp, Fish Audio, MuseTalk 1.5, and HeyGen, `/api/voice/assets/*` traversal protection, confirmed job execution, and daemon DB rollback cleanup). `uv run ruff check .` reported 0 errors; `openapi.json` exports OpenAPI 3.1.0 with 60 paths.
+- Backend tests and contract: `uv run pytest -v` passed 74/74 tests (including playlist expansion, `BatchQueueWorker` retries and budget caps, Gemini inline and resumable Files API audio ASR with `ACTIVE` polling, `MAX_TOKENS`/incomplete JSON rejection, and DELETE cleanup, graceful Kikiwake language router fallback, live mocked `kural_voice` HTTP adapters for ElevenLabs v2 with 5-minute chunking, Sarvam Dub and Fish Audio full-text chunking, Krisp, MuseTalk 1.5, and HeyGen submit/poll/download with preview clip guard, `/api/voice/assets/*` traversal protection, CAS + atomic budget reservation in `kural_voice`, and daemon DB rollback cleanup). `uv run ruff check .` reported 0 errors; `openapi.json` exports OpenAPI 3.1.0 with 60 paths.
 - macOS 26 Swift bridge (`native/kural-apple-bridge/`): `swift build` succeeded and `swift test` passed 4/4 Swift Testing tests covering constant-time bearer auth, HTTP request parsing, loopback routing, and `FoundationModelsResponder` availability probing.
 - TypeScript and builds: unified `pnpm run typecheck` and `pnpm run build` passed across `packages/shared-types`, `packages/ui`, `apps/web`, and `apps/extension`.
 - Frontend unit tests: `pnpm run test:web` passed 8/8 Vitest tests; `pnpm run test:ext` passed 18/18 Vitest tests.
@@ -121,7 +121,7 @@ backend/
   kural_daemon/       Local Mac M4 Pro daemon CLI, pairing, local health server, WS worker, and launchd plist
   alembic/            Database schema migrations (0001_initial_schema, 0002_daemon_pair_tokens)
   scripts/            Live Sarvam Indic spike script
-  tests/              Pytest suite (72 tests)
+  tests/              Pytest suite (74 tests)
 native/
   kural-apple-bridge/ macOS 26 Swift FoundationModels loopback companion bridge (127.0.0.1:8743)
 docs/

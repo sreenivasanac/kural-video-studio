@@ -175,6 +175,33 @@ class CostLedgerPort(Protocol):
         """Persist a ledger row and return its ID."""
         ...
 
+    async def reserve_entry(
+        self,
+        *,
+        video_id: str | None,
+        category: CostCategory,
+        provider: str,
+        units_estimated: float,
+        unit_type: Literal["audio_sec", "tokens", "credits", "gpu_sec"],
+        estimated_cost_micros: int,
+        is_preview: bool = False,
+    ) -> tuple[bool, str | None, str | None]:
+        """Atomically check budget caps and reserve spend.
+
+        Returns ``(allowed, ledger_entry_id, reason_if_denied)``.
+        """
+        ...
+
+    async def reconcile_entry(
+        self,
+        entry_id: str,
+        *,
+        actual_cost_micros: int,
+        units_consumed: float | None = None,
+    ) -> None:
+        """Replace a reserved entry's estimate with reconciled actual cost."""
+        ...
+
 
 @runtime_checkable
 class StoragePort(Protocol):
@@ -212,6 +239,12 @@ class JobStatusPort(Protocol):
         ...
 
     async def update_voice_job(self, job: VoiceJobRecord) -> VoiceJobRecord:
+        ...
+
+    async def compare_and_swap_voice_job(
+        self, expected_status: VoiceJobStatus, job: VoiceJobRecord
+    ) -> bool:
+        """Atomically update ``job`` only if its stored status equals ``expected_status``."""
         ...
 
 

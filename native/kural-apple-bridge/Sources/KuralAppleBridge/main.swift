@@ -22,7 +22,13 @@ if secret.isEmpty {
 }
 
 let port = parsePort(from: CommandLine.arguments, env: env)
-let server = LoopbackBridgeServer(config: BridgeConfig(port: port, bearerSecret: secret))
+let server = LoopbackBridgeServer(
+    config: BridgeConfig(port: port, bearerSecret: secret),
+    onTerminalFailure: { error in
+        logger.fault("Terminal listener failure, exiting: \(error.localizedDescription, privacy: .public)")
+        exit(1)
+    }
+)
 
 do {
     try server.start()

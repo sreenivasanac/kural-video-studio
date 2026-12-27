@@ -12,7 +12,7 @@ from typing import Literal
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
 from fastapi import Depends, HTTPException, Request, status
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from kural_core.asr import (
@@ -274,6 +274,58 @@ class SQLAlchemyCostLedgerAdapter:
             await session.commit()
             return entry.id
 
+    async def reserve_entry(
+        self,
+        *,
+        video_id: str | None,
+        category: CostCategory,
+        provider: str,
+        units_estimated: float,
+        unit_type: Literal["audio_sec", "tokens", "credits", "gpu_sec"],
+        estimated_cost_micros: int,
+        is_preview: bool = False,
+    ) -> tuple[bool, str | None, str | None]:
+        from kural_core.budget import BudgetExceededError
+
+        async with self._session_factory() as session:
+            gs = await session.get(GlobalSettings, "default")
+            cb_raw = (gs.settings_json or {}).get("compute_budget", {}) if gs else {}
+            budget_cfg = ComputeAndBudgetConfig.model_validate(cb_raw)
+            try:
+                res = await self._guard.check_and_reserve(
+                    session,
+                    category=category,
+                    provider=provider,
+                    units_estimated=units_estimated,
+                    unit_type=unit_type,
+                    estimated_cost_micros=estimated_cost_micros,
+                    budget_config=budget_cfg,
+                    video_id=video_id,
+                    is_preview=is_preview,
+                    explicitly_confirmed=not is_preview,
+                )
+                await session.commit()
+                return True, res.ledger_id, None
+            except BudgetExceededError as exc:
+                await session.rollback()
+                return False, None, str(exc)
+
+    async def reconcile_entry(
+        self,
+        entry_id: str,
+        *,
+        actual_cost_micros: int,
+        units_consumed: float | None = None,
+    ) -> None:
+        async with self._session_factory() as session:
+            await self._guard.reconcile_actual(
+                session,
+                entry_id,
+                actual_cost_micros=actual_cost_micros,
+                units_consumed=units_consumed,
+            )
+            await session.commit()
+
 
 class LocalDiskStorageAdapter:
     """Adapts local media cache + SQLAlchemy metadata to ``kural_core.contracts.StoragePort``."""
@@ -458,6 +510,32 @@ class SQLAlchemyVoiceJobStore:
             await session.commit()
             await session.refresh(row)
             return self._to_record(row)
+
+    async def compare_and_swap_voice_job(
+        self, expected_status: str, job: VoiceJobRecord
+    ) -> bool:
+        async with self._session_factory() as session:
+            res = await session.execute(
+                update(VoiceJob)
+                .where(VoiceJob.id == job.id, VoiceJob.status == expected_status)
+                .values(
+                    status=job.status,
+                    preview_asset_path=job.preview_asset_path,
+                    confirmation_token_hash=job.confirmation_token_hash,
+                    confirmation_expires_at=job.confirmation_expires_at,
+                    confirmed_at=job.confirmed_at,
+                    actual_cost_micros=job.actual_cost_micros,
+                    output_asset_path=job.output_asset_path,
+                    error_message=job.error_message,
+                    completed_at=job.completed_at,
+                )
+                .execution_options(synchronize_session=False)
+            )
+            if res.rowcount != 1:
+                await session.rollback()
+                return False
+            await session.commit()
+            return True
 
 
 def build_voice_service_deps(

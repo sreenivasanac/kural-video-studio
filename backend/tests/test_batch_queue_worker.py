@@ -363,3 +363,72 @@ async def test_complete_daemon_job_unlinks_artifact_on_db_commit_failure(
     assert leftover == []
     # Keep unused import clean
     assert RenderJob.__tablename__ == "render_jobs"
+
+
+@pytest.mark.asyncio
+async def test_recover_on_startup_resets_paused_queue_items_and_summary_requires_transcript(
+    db_engine_and_session: tuple[Any, async_sessionmaker[AsyncSession]],
+    test_settings: AppSettings,
+) -> None:
+    _engine, session_factory = db_engine_and_session
+    worker = BatchQueueWorker(
+        session_factory,
+        test_settings,
+        ASRRouter(),
+        LLMRouter(),
+        RenderWorker(session_factory, test_settings),
+        DaemonHub(),
+        ytdlp=_StubYtDlp(),
+        backoff_seconds=(0.01, 0.01, 0.01),
+        max_attempts=1,
+    )
+    async with session_factory() as session:
+        pq = BatchQueue(
+            name="Paused Orphan",
+            source_type="url_list",
+            pipeline_stages_json=["ingest"],
+            status="paused",
+            concurrency=1,
+        )
+        sq = BatchQueue(
+            name="Summary Without Transcript",
+            source_type="url_list",
+            pipeline_stages_json=["ingest", "summary"],
+            status="running",
+            concurrency=1,
+        )
+        session.add_all([pq, sq])
+        await session.flush()
+        session.add(
+            BatchQueueItem(
+                queue_id=pq.id,
+                source_url="https://www.youtube.com/watch?v=orphPaused1",
+                position=0,
+                status="running",
+            )
+        )
+        session.add(
+            BatchQueueItem(
+                queue_id=sq.id,
+                source_url="https://www.youtube.com/watch?v=noTrnSum001",
+                position=0,
+                status="pending",
+            )
+        )
+        await session.commit()
+        pq_id, sq_id = pq.id, sq.id
+
+    await worker.recover_on_startup()
+    # Allow notified running queue task to settle cleanly
+    await worker.shutdown()
+    await worker.run_queue(sq_id)
+
+    async with session_factory() as session:
+        paused_item = await session.scalar(
+            select(BatchQueueItem).where(BatchQueueItem.queue_id == pq_id)
+        )
+        sum_item = await session.scalar(
+            select(BatchQueueItem).where(BatchQueueItem.queue_id == sq_id)
+        )
+        assert paused_item is not None and paused_item.status == "pending"
+        assert sum_item is not None and sum_item.status == "failed"
