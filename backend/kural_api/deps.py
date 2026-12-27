@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import hashlib
 import secrets
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable, Coroutine
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
@@ -62,10 +62,24 @@ from kural_core.models import (
 )
 
 SESSION_COOKIE_NAME = "kural_session"
+DEV_DEFAULT_SECRET_KEY = "kural-dev-secret-change-in-production"
 DEV_DEFAULT_PASSWORD = "kural-dev-password"
 DEV_DEFAULT_RSS_TOKEN = "kural-dev-rss-token"
+VALID_PAT_SCOPES: frozenset[str] = frozenset({"read", "ingest", "pace", "voice", "admin"})
 
 password_hasher = PasswordHasher()
+
+
+def validate_production_settings(settings: AppSettings) -> None:
+    """Fail fast when running outside dev mode with a placeholder or weak secret key."""
+    if settings.kural_dev_mode:
+        return
+    secret = settings.kural_secret_key.strip()
+    if secret == DEV_DEFAULT_SECRET_KEY or len(secret) < 32:
+        raise RuntimeError(
+            "Production mode (KURAL_DEV_MODE=false) requires KURAL_SECRET_KEY "
+            "to be a non-default secret at least 32 characters long."
+        )
 
 
 def hash_secret_token(raw_token: str) -> str:
@@ -192,6 +206,9 @@ async def get_current_user(
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token owner not found.")
         pat.last_used_at = now
         await session.commit()
+        request.state.auth_method = "pat"
+        request.state.auth_scopes = set(pat.scopes_json or [])
+        request.state.auth_token_id = pat.id
         return user
 
     # 2. HttpOnly Session Cookie (Web PWA)
@@ -204,12 +221,36 @@ async def get_current_user(
             if now <= exp:
                 user = await session.get(User, db_sess.user_id)
                 if user is not None:
+                    request.state.auth_method = "session"
+                    request.state.auth_scopes = None
+                    request.state.auth_token_id = None
                     return user
 
     raise HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Authentication required. Sign in via /api/auth/login or supply a Bearer PAT.",
     )
+
+
+def require_scope(*required: str) -> Callable[..., Coroutine[Any, Any, User]]:
+    """Enforce PAT scopes while allowing full HttpOnly cookie sessions and admin/wildcard PATs."""
+
+    async def _dependency(
+        request: Request,
+        user: User = Depends(get_current_user),
+    ) -> User:
+        scopes: set[str] | None = getattr(request.state, "auth_scopes", None)
+        if scopes is None or "admin" in scopes or "*" in scopes:
+            return user
+        missing = [scope for scope in required if scope not in scopes]
+        if missing:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"API token missing required scope(s): {', '.join(missing)}.",
+            )
+        return user
+
+    return _dependency
 
 
 # ---------------------------------------------------------------------------

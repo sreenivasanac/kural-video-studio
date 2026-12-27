@@ -33,24 +33,21 @@ Obsidian and Kosha one-click exports are deferred past v1.
 
 ## Status
 
-Milestones 1, 2, and 3 are complete and verified locally. WebAuthn passkeys, production Argon2id hardening, and Hetzner server deployment remain for Milestone 4.
+Milestones 1 through 4 (hardening, WebAuthn passkeys, SPA serving, and deployment packaging) are complete and verified locally. Live Hetzner CX33 launch awaits owner confirmation.
 
-Verified in Milestone 3 (building on Milestones 1 and 2):
+Verified in Milestone 4 (building on Milestones 1 through 3):
 
-- Backend tests and contract: `uv run pytest -v` passed 74/74 tests (including playlist expansion, `BatchQueueWorker` retries and budget caps, Gemini inline and resumable Files API audio ASR with `ACTIVE` polling, `MAX_TOKENS`/incomplete JSON rejection, and DELETE cleanup, graceful Kikiwake language router fallback, live mocked `kural_voice` HTTP adapters for ElevenLabs v2 with 5-minute chunking, Sarvam Dub and Fish Audio full-text chunking, Krisp, MuseTalk 1.5, and HeyGen submit/poll/download with preview clip guard, `/api/voice/assets/*` traversal protection, CAS + atomic budget reservation in `kural_voice`, and daemon DB rollback cleanup). `uv run ruff check .` reported 0 errors; `openapi.json` exports OpenAPI 3.1.0 with 60 paths.
-- macOS 26 Swift bridge (`native/kural-apple-bridge/`): `swift build` succeeded and `swift test` passed 4/4 Swift Testing tests covering constant-time bearer auth, HTTP request parsing, loopback routing, and `FoundationModelsResponder` availability probing.
+- Backend tests and contract: `uv run pytest -v` passed 82/82 tests, adding coverage for production secret-key and user startup guards, `kural-hash-password --stdin`, Alembic `0001 -> 0003` upgrade/downgrade/re-upgrade, WebAuthn passkey register/list/login/delete with replay, expiry, duplicate (`409`), cross-user challenge rejection, zero-counter (`0 -> 0`) and monotonic concurrent `sign_count` guards, PAT scope enforcement (`read`, `ingest`, `pace`, `voice`, `admin`, with self-revocation allowed and `car_m4a` queue checks), and production SPA serving with `Cache-Control: no-cache, no-transform`, CSP, security headers, and env-gated Umami `/u/p.js` injection. `uv run ruff check .` reported 0 errors; `openapi.json` exports OpenAPI 3.1.0 with 66 paths.
+- macOS 26 Swift bridge (`native/kural-apple-bridge/`): `swift test` passed 4/4 Swift Testing tests covering constant-time bearer auth, HTTP request parsing, loopback routing, and `FoundationModelsResponder` availability probing.
 - TypeScript and builds: unified `pnpm run typecheck` and `pnpm run build` passed across `packages/shared-types`, `packages/ui`, `apps/web`, and `apps/extension`.
-- Frontend unit tests: `pnpm run test:web` passed 8/8 Vitest tests; `pnpm run test:ext` passed 18/18 Vitest tests.
-- Live full-stack Playwright and Impeccable check: Playwright against live `kural_api` (`127.0.0.1:8080`, temporary SQLite DB, `$0` API spend) and `@kural/web` preview (`127.0.0.1:4173`) passed desktop (`1440x900`) and phone (`390x844`) checks on `/app?mode=voice` (live preview asset served HTTP `200` in `<audio>`, cost-cap guard active) and `/app?mode=queue` (create, pause, resume), with `0` console errors, `0` page errors, `0` HTTP `>=400` responses, and `0` horizontal overflows. `impeccable detect --json` returned `[]` on both `/app?mode=voice` and `/app?mode=queue`.
+- Frontend unit tests: `pnpm run test:web` passed 10/10 Vitest tests (including WebAuthn unavailable notice on `/login` and outline Passkeys enrollment controls in Settings); `pnpm run test:ext` passed 18/18 Vitest tests.
+- Unified production Playwright E2E and MV3 extension smoke: Playwright against `kural_api` serving `apps/web/dist` (`127.0.0.1:18080`, temporary SQLite DB, `$0` API spend) checked all 9 routes across `1440x900`, `768x1024`, and `390x844` (27 route-by-viewport checks) with security headers, `no-transform`, and Umami script injection verified, `0` app/page/HTTP errors, and `0` horizontal overflows (only the nginx-only `/u/p.js` script returned 404 locally without the reverse proxy). An unpacked Chrome MV3 extension smoke test loaded `apps/extension/dist` in headless Chromium at `380x760`, switched Read -> Pace -> Settings drawer, and passed with `0` console/page errors and `0` horizontal overflow (`380 / 380`). `impeccable detect --json --changed` reported `0` primary findings (4 pre-existing advisory notes).
 
 Earlier verified milestones:
 
 - Live Sarvam `saaras:v4` spike ([results](docs/research/sarvam-spike-results.md)): 3 real YouTube clips (`R3No-fFeiKs` 25 s Tanglish REST in 2.60 s with 46/46 timed words, `G320aawWnH4` 45 s Tamil Upanyasam 5-step Batch on AWS in 8.64 s with 83/83 timed words, and `kRVveygyTfw` 45 s English and Sanskrit 5-step Batch on AWS in 8.64 s with 111/111 timed words). Total estimated cost: `$0.009905`, with `0` null word timestamps across `240` words.
 - M4 Pro pacing render smoke (`G320aawWnH4` 45 s excerpt, `base_speed=1.25`, `pause_floor_ms=250`, `silence_speed=3.0`): `h264_videotoolbox` detected, `pysilero_vad` ran in `0.13 s` (`11` speech intervals), Car M4A rendered in `1.049 s` (`45,000 ms` to `35,000 ms`, `22.22%` trimmed, `287,104 bytes`, `-16.33 LUFS`).
-
-Still open for Milestone 4:
-
-- M4: WebAuthn passkey and production Argon2id hardening, Hetzner CX33 systemd deployment to `kural.pragnyalabs.com`, and live desktop/phone verification.
+- Still open: first public launch on Hetzner CX33 (`kural.pragnyalabs.com`) and live desktop/phone end-to-end verification after launch approval.
 
 ## Quick start
 
@@ -76,7 +73,7 @@ In a second terminal, start the web app (proxies `/api` and `/rss` to `127.0.0.1
 pnpm run dev:web
 ```
 
-Open `http://127.0.0.1:5173/login`, sign in with `admin@kural.local` / `kural-dev-password`, and click **Load synthetic demo discourses** to populate the local SQLite database.
+Open `http://localhost:5173/login`, sign in with `admin@kural.local` / `kural-dev-password`, and click **Load synthetic demo discourses** to populate the local SQLite database. Using `localhost` (instead of `127.0.0.1`) also allows local WebAuthn passkey enrollment.
 
 ### Load the Chrome or Comet side panel extension
 
@@ -119,9 +116,12 @@ backend/
   kural_voice/        Isolated Voice and GPU lip-sync package (imports only kural_core.contracts)
   kural_api/          FastAPI control plane, render/queue workers, daemon WS hub, SSE, HTTP 206 RSS, OpenAPI exporter
   kural_daemon/       Local Mac M4 Pro daemon CLI, pairing, local health server, WS worker, and launchd plist
-  alembic/            Database schema migrations (0001_initial_schema, 0002_daemon_pair_tokens)
+  alembic/            Database schema migrations (0001_initial_schema, 0002_daemon_pair_tokens, 0003_webauthn_credentials)
   scripts/            Live Sarvam Indic spike script
-  tests/              Pytest suite (74 tests)
+  tests/              Pytest suite (82 tests)
+deploy/               Hetzner CX33 systemd unit, nginx reference config, and deploy.sh
+Dockerfile            Multi-stage container image (web SPA + FastAPI backend)
+docker-compose.yml    Single-container self-host config bound to 127.0.0.1:8080
 native/
   kural-apple-bridge/ macOS 26 Swift FoundationModels loopback companion bridge (127.0.0.1:8743)
 docs/
@@ -142,6 +142,25 @@ Production deployment (Milestone 4) uses a hybrid layout:
 - Optional serverless GPU lip-sync (`MuseTalk 1.5`) runs on Modal or RunPod only after explicit user preview and cost confirmation.
 
 Copy `.env.example` to `.env` (kept out of git, `chmod 600` on servers) and populate only the provider keys you enable.
+
+Generate an Argon2id password hash without placing the plaintext password on your command line:
+
+```bash
+(cd backend && uv run kural-hash-password)
+```
+
+For production (`KURAL_DEV_MODE=false`), set a non-default `KURAL_SECRET_KEY` of at least 32 characters and `KURAL_ADMIN_PASSWORD_HASH` before startup. Configure `KURAL_RP_ID`, `KURAL_RP_ORIGINS`, and `KURAL_CORS_ORIGINS` for your domain to enable WebAuthn passkeys.
+
+Self-host with Docker Compose:
+
+```bash
+cp .env.example .env
+# Fill KURAL_SECRET_KEY, KURAL_ADMIN_EMAIL, KURAL_ADMIN_PASSWORD_HASH (wrapped in single quotes: '$argon2id$...' so Compose keeps '$' signs), and provider keys
+docker compose up -d --build
+curl -fsS http://127.0.0.1:8080/api/health
+```
+
+For Hetzner CX33 systemd deployment, `deploy/kural-video-studio.service`, `deploy/nginx-kural.pragnyalabs.com.conf`, and `deploy/deploy.sh` build the SPA locally, sync backend and static assets without touching `.env`, run Alembic migrations, and restart the service behind nginx.
 
 ## Sources, credits, and license
 

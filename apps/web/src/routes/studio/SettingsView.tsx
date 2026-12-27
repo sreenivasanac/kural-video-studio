@@ -3,6 +3,7 @@ import { Switch } from '@base-ui/react/switch';
 import {
   Check,
   Copy,
+  Fingerprint,
   Key,
   Plus,
   RefreshCw,
@@ -23,6 +24,7 @@ import {
   type EffectiveVideoConfig,
   type HealthProbeResult,
   type KeytermPack,
+  type PasskeyCredential,
   type PersonalAccessToken,
   type PromptTemplate,
 } from '@kural/shared-types';
@@ -57,6 +59,11 @@ export interface SettingsViewProps {
   pats: PersonalAccessToken[];
   onCreatePat: (label: string) => void;
   onRevokePat: (id: string) => void;
+  passkeys?: PasskeyCredential[];
+  passkeyBusy?: boolean;
+  passkeyNotice?: string | null;
+  onRegisterPasskey?: (label: string) => void;
+  onDeletePasskey?: (id: string) => void;
   onMintPairToken?: () => Promise<string>;
   onProbeLocalLlm: (
     target: 'ollama' | 'lmstudio' | 'apple_fm' | 'claude_cli',
@@ -83,6 +90,11 @@ export function SettingsView({
   pats,
   onCreatePat,
   onRevokePat,
+  passkeys = [],
+  passkeyBusy = false,
+  passkeyNotice = null,
+  onRegisterPasskey,
+  onDeletePasskey,
   onMintPairToken,
   onProbeLocalLlm,
 }: SettingsViewProps) {
@@ -95,6 +107,7 @@ export function SettingsView({
   const [probes, setProbes] = useState<Record<string, HealthProbeResult>>({});
   const [probingTarget, setProbingTarget] = useState<string | null>(null);
   const [patLabel, setPatLabel] = useState('');
+  const [passkeyLabel, setPasskeyLabel] = useState('');
   const [pairCmd, setPairCmd] = useState<string | null>(null);
 
   const profileConfig: DeviceModulesConfig =
@@ -744,7 +757,104 @@ export function SettingsView({
         )}
       </section>
 
-      {/* 7. Extension PAT Token Manager & v1 Export Scope */}
+      {/* 7. Passkeys (Touch ID / Face ID / Security Keys) */}
+      <section className="kural-panel" aria-labelledby="settings-passkeys-heading">
+        <div className="kural-panel-head">
+          <h2 id="settings-passkeys-heading" className="kural-panel-title" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+            <Fingerprint size={15} aria-hidden="true" />
+            Passkeys (Touch ID / Face ID)
+          </h2>
+          <span className="kural-mono" style={{ fontSize: '11.5px', color: 'var(--ink-muted)' }}>
+            {passkeys.length} enrolled
+          </span>
+        </div>
+
+        <div style={{ padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          {passkeys.length === 0 ? (
+            <div style={{ fontSize: '13px', color: 'var(--ink-secondary)' }}>
+              No passkeys enrolled yet. Add your MacBook Touch ID or phone Face ID for passwordless sign-in.
+            </div>
+          ) : (
+            passkeys.map((pk) => (
+              <div
+                key={pk.id}
+                style={{
+                  padding: '10px 0',
+                  borderBottom: '1px solid var(--border)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '12px',
+                  flexWrap: 'wrap',
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: '13.5px', fontWeight: 600 }}>{pk.label}</div>
+                  <div
+                    className="kural-mono"
+                    style={{
+                      display: 'flex',
+                      gap: '14px',
+                      flexWrap: 'wrap',
+                      fontSize: '11.5px',
+                      color: 'var(--ink-muted)',
+                    }}
+                  >
+                    <span>ID {pk.credential_id.slice(0, 12)}</span>
+                    <span>
+                      {pk.last_used_at ? 'Used recently' : 'Never used'}
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="kural-btn-outline"
+                  style={{ minHeight: '44px' }}
+                  disabled={passkeyBusy || !onDeletePasskey}
+                  onClick={() => onDeletePasskey?.(pk.id)}
+                >
+                  <Trash2 size={14} aria-hidden="true" />
+                  Remove
+                </button>
+              </div>
+            ))
+          )}
+
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <input
+              type="text"
+              className="kural-field"
+              style={{ flex: 1, minWidth: '200px' }}
+              value={passkeyLabel}
+              maxLength={120}
+              onChange={(e) => setPasskeyLabel(e.target.value)}
+              placeholder="MacBook Touch ID"
+              aria-label="New passkey label"
+            />
+            <button
+              type="button"
+              className="kural-btn-outline"
+              style={{ minHeight: '44px' }}
+              disabled={passkeyBusy || !onRegisterPasskey}
+              onClick={() => {
+                onRegisterPasskey?.(passkeyLabel.trim() || 'MacBook Touch ID');
+                setPasskeyLabel('');
+              }}
+            >
+              <Plus size={14} aria-hidden="true" />
+              {passkeyBusy ? 'Registering…' : 'Register passkey'}
+            </button>
+          </div>
+
+          {passkeyNotice && (
+            <div style={{ fontSize: '12.5px', color: 'var(--ink-secondary)', lineHeight: 1.45 }}>
+              {passkeyNotice}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* 8. Extension PAT Token Manager & v1 Export Scope */}
       <section className="kural-panel" aria-labelledby="settings-pat-heading">
         <div className="kural-panel-head">
           <h2 id="settings-pat-heading" className="kural-panel-title" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>

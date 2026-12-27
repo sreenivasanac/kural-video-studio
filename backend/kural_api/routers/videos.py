@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kural_api.deps import get_app_settings, get_current_user, get_db_session
+from kural_api.deps import get_app_settings, get_db_session, require_scope
 from kural_api.schemas import (
     ASRRunRequest,
     ASRRunResponse,
@@ -202,7 +202,7 @@ def _segment_to_contract(seg: TranscriptSegment) -> TranscriptSegmentContract:
 @router.post("/videos/ingest", response_model=VideoIngestResponse, status_code=status.HTTP_202_ACCEPTED)
 async def ingest_video(
     payload: VideoIngestRequest,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("ingest")),
     session: AsyncSession = Depends(get_db_session),
 ) -> VideoIngestResponse:
     try:
@@ -390,7 +390,7 @@ async def ingest_video(
 
 @router.post("/videos/demo-seed", response_model=list[VideoSummaryItem])
 async def demo_seed_videos(
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("ingest")),
     session: AsyncSession = Depends(get_db_session),
 ) -> list[VideoSummaryItem]:
     videos = await seed_sample_talks(session)
@@ -402,7 +402,7 @@ async def list_videos(
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
     status_filter: str | None = Query(None, alias="status"),
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("read")),
     session: AsyncSession = Depends(get_db_session),
 ) -> list[VideoSummaryItem]:
     stmt = select(Video).order_by(Video.created_at.desc()).offset(offset).limit(limit)
@@ -415,7 +415,7 @@ async def list_videos(
 @router.get("/videos/{video_id}", response_model=VideoDetailResponse)
 async def get_video(
     video_id: str,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("read")),
     session: AsyncSession = Depends(get_db_session),
 ) -> VideoDetailResponse:
     video = await session.get(Video, video_id)
@@ -442,7 +442,7 @@ async def get_video(
 @router.delete("/videos/{video_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_video(
     video_id: str,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("ingest")),
     session: AsyncSession = Depends(get_db_session),
 ) -> None:
     video = await session.get(Video, video_id)
@@ -456,7 +456,7 @@ async def delete_video(
 async def patch_video_overrides(
     video_id: str,
     payload: VideoOverridesPatchRequest,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("ingest")),
     session: AsyncSession = Depends(get_db_session),
 ) -> VideoDetailResponse:
     video = await session.get(Video, video_id)
@@ -490,7 +490,7 @@ async def patch_video_overrides(
 async def get_video_transcript(
     video_id: str,
     transcript_id: str | None = Query(default=None),
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("read")),
     session: AsyncSession = Depends(get_db_session),
 ) -> TranscriptResponse:
     trn, segs = await _load_active_transcript(session, video_id, transcript_id)
@@ -515,7 +515,7 @@ async def run_video_asr(
     video_id: str,
     payload: ASRRunRequest,
     request: Request,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("ingest")),
     session: AsyncSession = Depends(get_db_session),
     settings: AppSettings = Depends(get_app_settings),
 ) -> ASRRunResponse:
@@ -759,7 +759,7 @@ async def run_video_asr(
 async def transform_video_transcript(
     video_id: str,
     payload: TranscriptTransformRequest,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("ingest")),
     session: AsyncSession = Depends(get_db_session),
 ) -> TranscriptResponse:
     trn, _segs = await _load_active_transcript(session, video_id)
@@ -800,7 +800,7 @@ async def search_transcripts(
     q: str = Query(..., min_length=1, max_length=200),
     video_id: str | None = Query(default=None),
     limit: int = Query(25, ge=1, le=100),
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("read")),
     session: AsyncSession = Depends(get_db_session),
 ) -> SearchResponse:
     hits = await _search_repo.search(session, q, video_id=video_id, limit=limit)
@@ -854,7 +854,7 @@ async def create_summary(
     video_id: str,
     payload: CreateSummaryRequest,
     request: Request,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("ingest")),
     session: AsyncSession = Depends(get_db_session),
 ) -> SummaryResponse:
     video = await session.get(Video, video_id)
@@ -958,7 +958,7 @@ async def create_summary(
 @router.get("/videos/{video_id}/summaries", response_model=list[SummaryResponse])
 async def list_summaries(
     video_id: str,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("read")),
     session: AsyncSession = Depends(get_db_session),
 ) -> list[SummaryResponse]:
     rows = list(
@@ -995,7 +995,7 @@ async def qa_video(
     video_id: str,
     payload: QARequest,
     request: Request,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("ingest")),
     session: AsyncSession = Depends(get_db_session),
 ) -> QAResponse:
     video = await session.get(Video, video_id)
@@ -1081,7 +1081,7 @@ def _ms_to_vtt(ms: int) -> str:
 async def export_video(
     video_id: str,
     export_format: Literal["md", "srt", "vtt", "json"] = Query("md", alias="format"),
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("read")),
     session: AsyncSession = Depends(get_db_session),
 ) -> Response:
     video = await session.get(Video, video_id)

@@ -14,7 +14,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kural_api.deps import get_app_settings, get_current_user, get_db_session
+from kural_api.deps import get_app_settings, get_db_session, require_scope
 from kural_api.schemas import HealthResponse, ToolProbeStatus
 from kural_core.config import AppSettings
 from kural_core.models import PairedDaemon, User
@@ -90,7 +90,7 @@ async def health_check(
 @router.get("/api/health/llm/{target}", response_model=LLMProbeResponse)
 async def probe_local_llm(
     target: Literal["ollama", "lmstudio", "apple_fm", "claude_cli"],
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("read")),
     session: AsyncSession = Depends(get_db_session),
 ) -> LLMProbeResponse:
     started = time.monotonic()

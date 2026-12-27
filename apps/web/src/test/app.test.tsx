@@ -152,6 +152,26 @@ describe('Studio Workspace (/app)', () => {
     // Rail & mobile Voice tab should now be hidden
     expect(screen.queryByRole('button', { name: /^Voice/i })).not.toBeInTheDocument();
   });
+
+  it('renders Passkeys enrollment controls in Settings using outline button styling', () => {
+    renderRoute('/app?mode=settings');
+    expect(screen.getByRole('heading', { name: /Passkeys \(Touch ID \/ Face ID\)/i })).toBeInTheDocument();
+    const registerBtn = screen.getByRole('button', { name: /Register passkey/i });
+    expect(registerBtn).toHaveClass('kural-btn-outline');
+    fireEvent.click(registerBtn);
+    expect(
+      screen.getByText(/Sign in to register a WebAuthn passkey/i),
+    ).toBeInTheDocument();
+  });
+
+  it('shows graceful Passkey notice on /login when WebAuthn is unavailable', () => {
+    renderRoute('/login');
+    const passkeyBtn = screen.getByRole('button', { name: /Sign in with Passkey/i });
+    fireEvent.click(passkeyBtn);
+    expect(
+      screen.getByText(/does not support WebAuthn Passkeys/i),
+    ).toBeInTheDocument();
+  });
 });
 
 describe('Mandatory States Review Route (/states)', () => {

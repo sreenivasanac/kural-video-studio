@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from kural_api.deps import get_app_settings, get_current_user, get_db_session
+from kural_api.deps import get_app_settings, get_db_session, require_scope
 from kural_api.schemas import BatchQueueCreateRequest, BatchQueueItemResponse, BatchQueueResponse
 from kural_core.config import AppSettings
 from kural_core.ingestion import YtDlpWrapper, parse_source_url
@@ -50,6 +50,18 @@ def _queue_dto(row: BatchQueue) -> BatchQueueResponse:
     )
 
 
+def _require_pace_if_car_m4a(request: Request, pipeline_stages: list[str] | tuple[str, ...]) -> None:
+    if "car_m4a" not in pipeline_stages:
+        return
+    scopes: set[str] | None = getattr(request.state, "auth_scopes", None)
+    if scopes is None or "admin" in scopes or "*" in scopes or "pace" in scopes:
+        return
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="API token missing required scope(s): pace (needed for car_m4a queue stage).",
+    )
+
+
 async def _load_queue(session: AsyncSession, queue_id: str) -> BatchQueue:
     row = await session.scalar(
         select(BatchQueue)
@@ -65,10 +77,11 @@ async def _load_queue(session: AsyncSession, queue_id: str) -> BatchQueue:
 async def create_batch_queue(
     payload: BatchQueueCreateRequest,
     request: Request,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("ingest")),
     session: AsyncSession = Depends(get_db_session),
     settings: AppSettings = Depends(get_app_settings),
 ) -> BatchQueueResponse:
+    _require_pace_if_car_m4a(request, payload.pipeline_stages)
     resolved_urls = [u.strip() for u in payload.urls if u.strip()]
     if (
         not resolved_urls
@@ -135,7 +148,7 @@ async def create_batch_queue(
 
 @router.get("", response_model=list[BatchQueueResponse])
 async def list_batch_queues(
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("read")),
     session: AsyncSession = Depends(get_db_session),
 ) -> list[BatchQueueResponse]:
     rows = list(
@@ -153,7 +166,7 @@ async def list_batch_queues(
 @router.get("/{queue_id}", response_model=BatchQueueResponse)
 async def get_batch_queue(
     queue_id: str,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("read")),
     session: AsyncSession = Depends(get_db_session),
 ) -> BatchQueueResponse:
     row = await _load_queue(session, queue_id)
@@ -163,7 +176,7 @@ async def get_batch_queue(
 @router.post("/{queue_id}/pause", response_model=BatchQueueResponse)
 async def pause_batch_queue(
     queue_id: str,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("ingest")),
     session: AsyncSession = Depends(get_db_session),
 ) -> BatchQueueResponse:
     row = await _load_queue(session, queue_id)
@@ -178,13 +191,14 @@ async def pause_batch_queue(
 async def resume_batch_queue(
     queue_id: str,
     request: Request,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("ingest")),
     session: AsyncSession = Depends(get_db_session),
     settings: AppSettings = Depends(get_app_settings),
 ) -> BatchQueueResponse:
     row = await _load_queue(session, queue_id)
     if row.status not in {"paused", "queued"}:
         raise HTTPException(status_code=409, detail=f"Cannot resume queue in status '{row.status}'.")
+    _require_pace_if_car_m4a(request, list(row.pipeline_stages_json or []))
     row.status = "running"
     await session.commit()
     worker = getattr(request.app.state, "queue_worker", None)
@@ -197,13 +211,14 @@ async def resume_batch_queue(
 async def retry_failed_batch_queue(
     queue_id: str,
     request: Request,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("ingest")),
     session: AsyncSession = Depends(get_db_session),
     settings: AppSettings = Depends(get_app_settings),
 ) -> BatchQueueResponse:
     row = await _load_queue(session, queue_id)
     if row.status == "cancelled":
         raise HTTPException(status_code=409, detail="Cannot retry items on a cancelled queue.")
+    _require_pace_if_car_m4a(request, list(row.pipeline_stages_json or []))
     retried = 0
     for item in row.items:
         if item.status in {"failed", "skipped_budget"}:
@@ -229,7 +244,7 @@ async def retry_failed_batch_queue(
 async def cancel_batch_queue(
     queue_id: str,
     request: Request,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("ingest")),
     session: AsyncSession = Depends(get_db_session),
 ) -> BatchQueueResponse:
     row = await _load_queue(session, queue_id)

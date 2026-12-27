@@ -118,6 +118,44 @@ class DaemonPairToken(Base):
     __table_args__ = (Index("ix_daemon_pair_tokens_user_id", "user_id"),)
 
 
+class WebAuthnCredential(Base):
+    __tablename__ = "webauthn_credentials"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_ulid)
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    credential_id: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    public_key: Mapped[str] = mapped_column(Text, nullable=False)
+    sign_count: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    label: Mapped[str] = mapped_column(String(120), nullable=False, default="Passkey")
+    transports_json: Mapped[list[str]] = mapped_column(JSONType, nullable=False, default=list)
+    aaguid: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+    __table_args__ = (Index("ix_webauthn_credentials_user_id", "user_id"),)
+
+
+class WebAuthnChallenge(Base):
+    __tablename__ = "webauthn_challenges"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_ulid)
+    user_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=True
+    )
+    flow: Mapped[str] = mapped_column(String(16), nullable=False)
+    challenge_b64: Mapped[str] = mapped_column(String(256), nullable=False, unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+    __table_args__ = (
+        CheckConstraint("flow IN ('register','authenticate')", name="ck_webauthn_challenges_flow"),
+        Index("ix_webauthn_challenges_expires_at", "expires_at"),
+    )
+
+
 class GlobalSettings(Base):
     __tablename__ = "global_settings"
 

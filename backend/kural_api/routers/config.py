@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kural_api.deps import get_current_user, get_db_session
+from kural_api.deps import get_db_session, require_scope
 from kural_api.schemas import (
     ChannelPresetCreate,
     ChannelPresetPatch,
@@ -57,7 +57,7 @@ def _preset_dto(row: ChannelPreset) -> ChannelPresetResponse:
 
 @router.get("/presets", response_model=list[ChannelPresetResponse])
 async def list_presets(
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("read")),
     session: AsyncSession = Depends(get_db_session),
 ) -> list[ChannelPresetResponse]:
     rows = list((await session.scalars(select(ChannelPreset).order_by(ChannelPreset.priority.asc()))).all())
@@ -67,7 +67,7 @@ async def list_presets(
 @router.post("/presets", response_model=ChannelPresetResponse, status_code=status.HTTP_201_CREATED)
 async def create_preset(
     payload: ChannelPresetCreate,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("admin")),
     session: AsyncSession = Depends(get_db_session),
 ) -> ChannelPresetResponse:
     existing = await session.scalar(select(ChannelPreset).where(ChannelPreset.name == payload.name))
@@ -93,7 +93,7 @@ async def create_preset(
 @router.get("/presets/{preset_id}", response_model=ChannelPresetResponse)
 async def get_preset(
     preset_id: str,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("read")),
     session: AsyncSession = Depends(get_db_session),
 ) -> ChannelPresetResponse:
     row = await session.get(ChannelPreset, preset_id)
@@ -106,7 +106,7 @@ async def get_preset(
 async def update_preset(
     preset_id: str,
     payload: ChannelPresetPatch,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("admin")),
     session: AsyncSession = Depends(get_db_session),
 ) -> ChannelPresetResponse:
     row = await session.get(ChannelPreset, preset_id)
@@ -122,7 +122,7 @@ async def update_preset(
 @router.delete("/presets/{preset_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_preset(
     preset_id: str,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("admin")),
     session: AsyncSession = Depends(get_db_session),
 ) -> None:
     row = await session.get(ChannelPreset, preset_id)
@@ -150,7 +150,7 @@ def _pack_dto(row: KeytermPack) -> KeytermPackResponse:
 
 @router.get("/keyterm-packs", response_model=list[KeytermPackResponse])
 async def list_keyterm_packs(
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("read")),
     session: AsyncSession = Depends(get_db_session),
 ) -> list[KeytermPackResponse]:
     rows = list((await session.scalars(select(KeytermPack).order_by(KeytermPack.name.asc()))).all())
@@ -160,7 +160,7 @@ async def list_keyterm_packs(
 @router.post("/keyterm-packs", response_model=KeytermPackResponse, status_code=status.HTTP_201_CREATED)
 async def create_keyterm_pack(
     payload: KeytermPackCreate,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("admin")),
     session: AsyncSession = Depends(get_db_session),
 ) -> KeytermPackResponse:
     existing = await session.scalar(select(KeytermPack).where(KeytermPack.name == payload.name))
@@ -181,7 +181,7 @@ async def create_keyterm_pack(
 @router.get("/keyterm-packs/{pack_id}", response_model=KeytermPackResponse)
 async def get_keyterm_pack(
     pack_id: str,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("read")),
     session: AsyncSession = Depends(get_db_session),
 ) -> KeytermPackResponse:
     row = await session.get(KeytermPack, pack_id)
@@ -194,7 +194,7 @@ async def get_keyterm_pack(
 async def update_keyterm_pack(
     pack_id: str,
     payload: KeytermPackPatch,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("admin")),
     session: AsyncSession = Depends(get_db_session),
 ) -> KeytermPackResponse:
     row = await session.get(KeytermPack, pack_id)
@@ -210,7 +210,7 @@ async def update_keyterm_pack(
 @router.delete("/keyterm-packs/{pack_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_keyterm_pack(
     pack_id: str,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("admin")),
     session: AsyncSession = Depends(get_db_session),
 ) -> None:
     row = await session.get(KeytermPack, pack_id)
@@ -241,7 +241,7 @@ def _tpl_dto(row: PromptTemplate) -> PromptTemplateResponse:
 
 @router.get("/prompt-templates", response_model=list[PromptTemplateResponse])
 async def list_prompt_templates(
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("read")),
     session: AsyncSession = Depends(get_db_session),
 ) -> list[PromptTemplateResponse]:
     rows = list((await session.scalars(select(PromptTemplate).order_by(PromptTemplate.name.asc()))).all())
@@ -253,7 +253,7 @@ async def list_prompt_templates(
 )
 async def create_prompt_template(
     payload: PromptTemplateCreate,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("admin")),
     session: AsyncSession = Depends(get_db_session),
 ) -> PromptTemplateResponse:
     existing = await session.scalar(select(PromptTemplate).where(PromptTemplate.name == payload.name))
@@ -277,7 +277,7 @@ async def create_prompt_template(
 @router.get("/prompt-templates/{template_id}", response_model=PromptTemplateResponse)
 async def get_prompt_template(
     template_id: str,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("read")),
     session: AsyncSession = Depends(get_db_session),
 ) -> PromptTemplateResponse:
     row = await session.get(PromptTemplate, template_id)
@@ -290,7 +290,7 @@ async def get_prompt_template(
 async def update_prompt_template(
     template_id: str,
     payload: PromptTemplatePatch,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("admin")),
     session: AsyncSession = Depends(get_db_session),
 ) -> PromptTemplateResponse:
     row = await session.get(PromptTemplate, template_id)
@@ -306,7 +306,7 @@ async def update_prompt_template(
 @router.delete("/prompt-templates/{template_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_prompt_template(
     template_id: str,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("admin")),
     session: AsyncSession = Depends(get_db_session),
 ) -> None:
     row = await session.get(PromptTemplate, template_id)
@@ -323,7 +323,7 @@ async def delete_prompt_template(
 
 @router.get("/settings", response_model=GlobalSettingsResponse)
 async def get_global_settings(
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("read")),
     session: AsyncSession = Depends(get_db_session),
 ) -> GlobalSettingsResponse:
     row = await session.get(GlobalSettings, "default")
@@ -338,7 +338,7 @@ async def get_global_settings(
 @router.patch("/settings", response_model=GlobalSettingsResponse)
 async def patch_global_settings(
     payload: GlobalSettingsPatchRequest,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("admin")),
     session: AsyncSession = Depends(get_db_session),
 ) -> GlobalSettingsResponse:
     row = await session.get(GlobalSettings, "default")
@@ -356,7 +356,7 @@ async def patch_global_settings(
 
 @router.get("/devices/modules", response_model=list[DeviceModulePrefResponse])
 async def list_device_modules(
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("read")),
     session: AsyncSession = Depends(get_db_session),
 ) -> list[DeviceModulePrefResponse]:
     rows = list(
@@ -382,7 +382,7 @@ async def list_device_modules(
 @router.get("/devices/{profile}/modules", response_model=DeviceModulePrefResponse)
 async def get_device_modules(
     profile: str,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("read")),
     session: AsyncSession = Depends(get_db_session),
 ) -> DeviceModulePrefResponse:
     if profile not in {"extension_desktop", "web_desktop", "pwa_mobile"}:
@@ -406,7 +406,7 @@ async def get_device_modules(
 async def update_device_modules(
     profile: str,
     payload: DeviceModulePrefUpdate,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("admin")),
     session: AsyncSession = Depends(get_db_session),
 ) -> DeviceModulePrefResponse:
     if profile not in {"extension_desktop", "web_desktop", "pwa_mobile"}:

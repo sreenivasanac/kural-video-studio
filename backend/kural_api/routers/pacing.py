@@ -14,7 +14,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kural_api.deps import get_app_settings, get_current_user, get_db_session
+from kural_api.deps import get_app_settings, get_db_session, require_scope
 from kural_api.render_worker import decide_compute_routing
 from kural_api.routers.rss import _resolve_media_path, stream_file_with_range
 from kural_api.routers.videos import _segment_to_contract, resolve_video_effective_config
@@ -111,7 +111,7 @@ async def _compute_video_pacing(
 @router.get("/videos/{video_id}/pacing/estimate", response_model=PacingEstimateResponse)
 async def get_pacing_estimate(
     video_id: str,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("read")),
     session: AsyncSession = Depends(get_db_session),
 ) -> PacingEstimateResponse:
     video, _trn_id, _cfg, estimate = await _compute_video_pacing(session, video_id)
@@ -122,7 +122,7 @@ async def get_pacing_estimate(
 async def post_pacing_estimate(
     video_id: str,
     payload: PacingEstimateRequest,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("pace")),
     session: AsyncSession = Depends(get_db_session),
 ) -> PacingEstimateResponse:
     video, _trn_id, _cfg, estimate = await _compute_video_pacing(
@@ -140,7 +140,7 @@ async def create_render_job(
     video_id: str,
     payload: RenderJobCreateRequest,
     request: Request,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("pace")),
     session: AsyncSession = Depends(get_db_session),
     settings: AppSettings = Depends(get_app_settings),
 ) -> RenderJobResponse:
@@ -206,7 +206,7 @@ async def create_render_job(
 async def stream_render_media(
     job_id: str,
     request: Request,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("read")),
     session: AsyncSession = Depends(get_db_session),
     settings: AppSettings = Depends(get_app_settings),
 ) -> Response:
@@ -228,7 +228,7 @@ async def stream_render_media(
 @router.get("/renders", response_model=list[RenderJobResponse])
 async def list_render_jobs(
     video_id: str | None = Query(default=None),
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("read")),
     session: AsyncSession = Depends(get_db_session),
 ) -> list[RenderJobResponse]:
     stmt = select(RenderJob).order_by(RenderJob.created_at.desc())
@@ -242,7 +242,7 @@ async def list_render_jobs(
 async def cancel_render_job(
     job_id: str,
     request: Request,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("pace")),
     session: AsyncSession = Depends(get_db_session),
 ) -> RenderJobResponse:
     row = await session.get(RenderJob, job_id)
@@ -315,7 +315,7 @@ async def _lookup_unified_job(
 @router.get("/jobs/{job_id}", response_model=UnifiedJobStatusResponse)
 async def get_job_status(
     job_id: str,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("read")),
     session: AsyncSession = Depends(get_db_session),
 ) -> UnifiedJobStatusResponse:
     job = await _lookup_unified_job(session, job_id)
@@ -329,7 +329,7 @@ async def stream_job_events(
     job_id: str,
     request: Request,
     once: bool = Query(default=False, description="Emit current status + keepalive and close."),
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("read")),
     session: AsyncSession = Depends(get_db_session),
 ) -> StreamingResponse:
     initial = await _lookup_unified_job(session, job_id)

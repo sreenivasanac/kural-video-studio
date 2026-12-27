@@ -1,0 +1,26 @@
+services:
+  kural:
+    build: .
+    container_name: kural-video-studio
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    # Wrap KURAL_ADMIN_PASSWORD_HASH in single quotes in .env (e.g. '$argon2id$...')
+    # so Docker Compose does not interpolate '$' characters.
+    env_file:
+      - .env
+    environment:
+      KURAL_DB_URL: sqlite+aiosqlite:////data/kural.db
+      KURAL_MEDIA_DIR: /data/media_cache
+      KURAL_WEB_DIST_DIR: /app/web_dist
+    volumes:
+      - kural_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/api/health | python3 -c \"import json,sys; d=json.load(sys.stdin); sys.exit(0 if d.get('status')=='ok' and d.get('database')=='ok' else 1)\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  kural_data:
