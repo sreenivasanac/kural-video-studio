@@ -143,7 +143,8 @@ export function StudioPage() {
   const [runningAsr, setRunningAsr] = useState(false);
   const [selectedMediaJobId, setSelectedMediaJobId] = useState<string | null>(null);
   const playIntervalRef = useRef<number | null>(null);
-  const passkeyMutationRevRef = useRef(0);
+  const passkeysAddedRef = useRef<Map<string, PasskeyCredential>>(new Map());
+  const passkeysDeletedRef = useRef<Set<string>>(new Set());
   const mediaElRef = useRef<HTMLMediaElement | null>(null);
   const eventSourcesRef = useRef<Map<string, EventSource>>(new Map());
   const renderRefreshSeqRef = useRef(0);
@@ -301,7 +302,6 @@ export function StudioPage() {
       if (cancelled) return;
       setAuthenticated(true);
 
-      const hydratePasskeyRev = passkeyMutationRevRef.current;
       const [vids, pr, kp, tp, dm, qs, rjs, cs, cl, pts, pks, dmSt] =
         await Promise.allSettled([
           api.listVideos(),
@@ -338,8 +338,15 @@ export function StudioPage() {
       if (cs.status === 'fulfilled') setCostSummary(cs.value);
       if (cl.status === 'fulfilled') setCostLedger(cl.value);
       if (pts.status === 'fulfilled') setPats(pts.value);
-      if (pks.status === 'fulfilled' && passkeyMutationRevRef.current === hydratePasskeyRev) {
-        setPasskeys(pks.value);
+      if (pks.status === 'fulfilled') {
+        const deleted = passkeysDeletedRef.current;
+        const added = passkeysAddedRef.current;
+        const snapshotIds = new Set(pks.value.map((pk) => pk.id));
+        const pendingAdds = Array.from(added.values()).filter(
+          (pk) => !deleted.has(pk.id) && !snapshotIds.has(pk.id),
+        );
+        const keptSnapshot = pks.value.filter((pk) => !deleted.has(pk.id));
+        setPasskeys([...pendingAdds, ...keptSnapshot]);
       }
       if (dmSt.status === 'fulfilled') setDaemonStatus(dmSt.value);
     }
@@ -1847,8 +1854,12 @@ export function StudioPage() {
                         cred,
                         label,
                       );
-                      passkeyMutationRevRef.current += 1;
-                      setPasskeys((prev) => [saved, ...prev]);
+                      passkeysDeletedRef.current.delete(saved.id);
+                      passkeysAddedRef.current.set(saved.id, saved);
+                      setPasskeys((prev) => [
+                        saved,
+                        ...prev.filter((pk) => pk.id !== saved.id),
+                      ]);
                       setPasskeyNotice(`Registered passkey "${saved.label}".`);
                     } catch (err) {
                       if (err instanceof DOMException && err.name === 'NotAllowedError') {
@@ -1869,7 +1880,8 @@ export function StudioPage() {
                   void api
                     .deletePasskey(id)
                     .then(() => {
-                      passkeyMutationRevRef.current += 1;
+                      passkeysAddedRef.current.delete(id);
+                      passkeysDeletedRef.current.add(id);
                       setPasskeys((prev) => prev.filter((pk) => pk.id !== id));
                       setPasskeyNotice('Passkey removed.');
                     })
