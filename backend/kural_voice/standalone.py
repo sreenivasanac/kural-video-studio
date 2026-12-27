@@ -91,6 +91,9 @@ class InMemoryStorage:
     async def asset_exists(self, relative_path: str) -> bool:
         return relative_path in self.assets
 
+    async def read_asset(self, relative_path: str) -> bytes | None:
+        return self.assets.get(relative_path)
+
 
 class InMemoryJobStore:
     """In-memory ``JobStatusPort`` enforcing the same preview/confirm invariant as SQLite CHECK."""

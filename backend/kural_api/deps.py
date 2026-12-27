@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from kural_core.asr import (
     ASRRouter,
     CaptionsASRAdapter,
+    GeminiASRAdapter,
     IndicConformerAdapter,
     KaptureV3Adapter,
     SarvamSaarasV4Adapter,
@@ -140,18 +141,17 @@ def build_llm_router(settings: AppSettings) -> LLMRouter:
     router.register("claude_cli", ClaudeCLIAdapter())
     router.register("ollama", OllamaAdapter())
     router.register("lmstudio", LMStudioAdapter())
-    router.register("apple_fm", AppleFMAdapter())
+    router.register("apple_fm", AppleFMAdapter(bearer_secret=settings.kural_apple_bridge_secret))
     return router
 
 
 def build_asr_router(settings: AppSettings) -> ASRRouter:
-    """Construct the pluggable ``ASRRouter`` from environment settings.
-
-    Note: ``GeminiASRAdapter`` is omitted until audio upload (Files API) lands in M3.
-    """
+    """Construct the pluggable ``ASRRouter`` from environment settings."""
     router = ASRRouter()
     router.register(CaptionsASRAdapter())
     router.register(SarvamSaarasV4Adapter(settings.sarvam_api_key))
+    router.register(GeminiASRAdapter(settings.gemini_api_key, model="gemini-3.5-flash"))
+    router.register(GeminiASRAdapter(settings.gemini_api_key, model="gemini-3-pro"))
     router.register(IndicConformerAdapter())
     router.register(ShrutiAdapter())
     router.register(KaptureV3Adapter(settings.kapture_api_key))
@@ -345,7 +345,7 @@ class LocalDiskStorageAdapter:
     async def save_asset(self, relative_path: str, content: bytes) -> str:
         full_path = (self._media_dir / relative_path).resolve()
         root = self._media_dir.resolve()
-        if not str(full_path).startswith(str(root)):
+        if not full_path.is_relative_to(root):
             raise ValueError("Asset path escapes media cache directory.")
         full_path.parent.mkdir(parents=True, exist_ok=True)
         full_path.write_bytes(content)
@@ -354,9 +354,16 @@ class LocalDiskStorageAdapter:
     async def asset_exists(self, relative_path: str) -> bool:
         full_path = (self._media_dir / relative_path).resolve()
         root = self._media_dir.resolve()
-        if not str(full_path).startswith(str(root)):
+        if not full_path.is_relative_to(root):
             return False
         return full_path.exists()
+
+    async def read_asset(self, relative_path: str) -> bytes | None:
+        full_path = (self._media_dir / relative_path).resolve()
+        root = self._media_dir.resolve()
+        if not full_path.is_relative_to(root) or not full_path.is_file():
+            return None
+        return full_path.read_bytes()
 
 
 class SQLAlchemyVoiceJobStore:
@@ -463,6 +470,16 @@ def build_voice_service_deps(
         storage=LocalDiskStorageAdapter(session_factory, settings.media_path),
         jobs=SQLAlchemyVoiceJobStore(session_factory),
         secret_key=settings.kural_secret_key,
+        provider_keys={
+            "elevenlabs": settings.elevenlabs_api_key,
+            "sarvam": settings.sarvam_api_key,
+            "krisp": settings.krisp_api_key,
+            "fish": settings.fish_api_key,
+            "modal_token_id": settings.modal_token_id,
+            "modal_token_secret": settings.modal_token_secret,
+            "heygen": settings.heygen_api_key,
+        },
+        auto_execute_confirmed=settings.kural_auto_voice_worker,
     )
 
 

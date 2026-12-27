@@ -26,6 +26,9 @@ class AppSettings(BaseSettings):
     kural_daemon_signing_key: str = ""
     kural_dev_mode: bool = True
     kural_auto_render_download: bool = True
+    kural_auto_queue_worker: bool = True
+    kural_auto_voice_worker: bool = True
+    kural_apple_bridge_secret: str = ""
 
     # Ingestion & ASR
     supadata_api_key: str = ""

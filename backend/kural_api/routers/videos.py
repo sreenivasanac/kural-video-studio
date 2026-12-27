@@ -31,6 +31,7 @@ from kural_api.schemas import (
     VideoSummaryItem,
 )
 from kural_core.asr import ASROptions, ASRRouter, transform_chapter_script
+from kural_core.asr.language_router import KikiwakeLanguageRouter
 from kural_core.budget import BudgetExceededError, BudgetGuard
 from kural_core.config import AppSettings
 from kural_core.contracts import (
@@ -560,6 +561,19 @@ async def run_video_asr(
         diarize=payload.diarize,
     )
 
+    kikiwake_lang: str | None = None
+    kikiwake_router = KikiwakeLanguageRouter()
+    if (
+        eff.enable_kikiwake_router
+        and opts.language_code == "unknown"
+        and local_audio_path
+        and Path(local_audio_path).exists()
+    ):
+        det = await asyncio.to_thread(kikiwake_router.detect, local_audio_path)
+        if det.available and det.language_code != "unknown" and det.confidence >= 0.5:
+            opts.language_code = det.language_code
+            kikiwake_lang = det.language_code
+
     # Per-provider fallback loop: fetch subtitles for free captions first, download audio only
     # when needed for a paid/local ASR provider, and enforce BudgetGuard per paid attempt.
     guard = BudgetGuard()
@@ -613,6 +627,12 @@ async def run_video_asr(
             except Exception as exc:  # noqa: BLE001
                 errors.append(f"{pid}: audio download failed ({exc})")
                 continue
+
+            if eff.enable_kikiwake_router and opts.language_code == "unknown" and audio_ref.local_path:
+                det = await asyncio.to_thread(kikiwake_router.detect, audio_ref.local_path)
+                if det.available and det.language_code != "unknown" and det.confidence >= 0.5:
+                    opts.language_code = det.language_code
+                    kikiwake_lang = det.language_code
 
         attempt_res = None
         est_micros = adapter.estimate_cost_micros(audio_ref.duration_sec or 60, opts)
@@ -710,6 +730,10 @@ async def run_video_asr(
         await session.commit()
         await session.refresh(trn)
 
+    metadata_out = dict(draft.metadata)
+    if kikiwake_lang is not None:
+        metadata_out["kikiwake_language_code"] = kikiwake_lang
+
     return ASRRunResponse(
         video_id=video.id,
         transcript=TranscriptResponse(
@@ -727,7 +751,7 @@ async def run_video_asr(
             created_at=trn.created_at,
         ),
         cost_ledger_id=reservation.ledger_id if reservation else None,
-        metadata=draft.metadata,
+        metadata=metadata_out,
     )
 
 

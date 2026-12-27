@@ -57,6 +57,7 @@ export interface VoiceRenderPayload {
 export interface VoicePreviewCallbackResult {
   estimatedTotalUsd?: number;
   previewCostUsd?: number;
+  previewUrl?: string | null;
 }
 
 export interface VoiceStudioPanelProps {
@@ -83,6 +84,7 @@ export function VoiceStudioPanel({
   const [previewPlaying, setPreviewPlaying] = useState(false);
   const [previewSec, setPreviewSec] = useState(0);
   const [previewHeard, setPreviewHeard] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [liveEstimateUsd, setLiveEstimateUsd] = useState<number | null>(null);
   const [gateError, setGateError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -113,6 +115,7 @@ export function VoiceStudioPanel({
     setSpendConfirmed(false);
     setJobApproved(false);
     setLiveEstimateUsd(null);
+    setPreviewUrl(null);
     setGateError(null);
   }
 
@@ -155,6 +158,9 @@ export function VoiceStudioPanel({
         const res = await maybeResult;
         if (res && typeof res.estimatedTotalUsd === 'number') {
           setLiveEstimateUsd(Number(res.estimatedTotalUsd.toFixed(2)));
+        }
+        if (res && typeof res.previewUrl === 'string' && res.previewUrl.length > 0) {
+          setPreviewUrl(res.previewUrl);
         }
       } catch (err) {
         setGateError(
@@ -401,6 +407,15 @@ export function VoiceStudioPanel({
               />
             </div>
           </div>
+          {previewUrl && (
+            <audio
+              controls
+              preload="metadata"
+              src={previewUrl}
+              aria-label="30-second voice preview audio"
+              style={{ width: '100%' }}
+            />
+          )}
           {previewHeard && (
             <div style={{ fontSize: '12px', color: 'var(--jade)' }}>
               30-second preview active for {selectedEngine.name}. Check accent naturalness before approving full spend.

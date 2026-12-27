@@ -246,3 +246,164 @@ async def test_voice_api_preview_confirm_gate_security_and_standalone_app() -> N
             json={"confirmation_token": token, "approved_max_cost_micros": est_full},
         )
         assert replay.status_code == 409
+
+        # 7. Asset streaming serves saved preview and rejects traversal attempts
+        asset_ok = await client.get(prev_data["preview_url"])
+        assert asset_ok.status_code == 200
+        assert len(asset_ok.content) > 0
+
+        traversal = await client.get("/api/voice/assets/..%2F..%2Fetc%2Fpasswd")
+        assert traversal.status_code == 400
+        backslash = await client.get("/api/voice/assets/foo\\bar.mp3")
+        assert backslash.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_voice_provider_clients_and_confirmed_execution() -> None:
+    """Verify all live kural_voice HTTP clients (mocked) and confirmed job execution."""
+    import base64
+
+    import httpx
+    import respx
+
+    from kural_core.contracts import MediaRef, VoiceServiceDeps
+    from kural_voice.providers import TalkingHeadPreFilter, VoiceProviderDispatcher
+    from kural_voice.service import VoiceConfirmRequest, VoicePreviewRequest, VoiceService
+    from kural_voice.standalone import InMemoryCostLedger, InMemoryJobStore, InMemoryStorage
+
+    wav_sample = b"RIFF_FAKE_WAV"
+    with respx.mock(assert_all_called=True) as router:
+        router.post(url__startswith="https://api.elevenlabs.io/v1/voice-changer/").mock(
+            return_value=httpx.Response(200, content=b"ID3_MP3_EL")
+        )
+        router.post("https://api.sarvam.ai/text-to-speech").mock(
+            return_value=httpx.Response(
+                200,
+                json={"audios": [base64.b64encode(wav_sample).decode("ascii")]},
+            )
+        )
+        router.post("https://api.krisp.ai/v1/accent-conversion").mock(
+            return_value=httpx.Response(200, content=b"RIFF_KRISP")
+        )
+        router.post("https://api.fish.audio/v1/tts").mock(
+            return_value=httpx.Response(200, content=b"ID3_FISH")
+        )
+        router.post("https://kural-musetalk.modal.run/lipsync").mock(
+            return_value=httpx.Response(200, content=b"MP4_MUSETALK")
+        )
+        router.post("https://api.heygen.com/v2/video_translate").mock(
+            return_value=httpx.Response(200, content=b"MP4_HEYGEN")
+        )
+
+        async with httpx.AsyncClient() as client:
+            dispatcher = VoiceProviderDispatcher(
+                {
+                    "elevenlabs": "el-key",
+                    "sarvam": "sv-key",
+                    "krisp": "kr-key",
+                    "fish": "fi-key",
+                    "modal_token_id": "mid",
+                    "modal_token_secret": "msec",
+                    "heygen": "hg-key",
+                },
+                http_client=client,
+            )
+            el_b, el_ext, el_live = await dispatcher.synthesize_audio(
+                "elevenlabs_vc_v2",
+                job_id="j1",
+                audio_bytes=b"AUDIO",
+                filename="in.mp3",
+                transcript_text="",
+                language_code="en-IN",
+                params={"accent_strength": 70, "melody_preservation": 80, "cadence_preservation": 85},
+                is_preview=True,
+            )
+            assert (el_b, el_ext, el_live) == (b"ID3_MP3_EL", "mp3", True)
+
+            sv_b, sv_ext, sv_live = await dispatcher.synthesize_audio(
+                "sarvam_dub",
+                job_id="j2",
+                audio_bytes=None,
+                filename="in.mp3",
+                transcript_text="Namaste world",
+                language_code="hi-IN",
+                params={},
+                is_preview=False,
+            )
+            assert (sv_b, sv_ext, sv_live) == (wav_sample, "wav", True)
+
+            kr_b, kr_ext, kr_live = await dispatcher.synthesize_audio(
+                "krisp_ac",
+                job_id="j3",
+                audio_bytes=b"AUDIO",
+                filename="in.mp3",
+                transcript_text="",
+                language_code="en-IN",
+                params={},
+                is_preview=False,
+            )
+            assert (kr_b, kr_ext, kr_live) == (b"RIFF_KRISP", "wav", True)
+
+            fi_b, fi_ext, fi_live = await dispatcher.synthesize_audio(
+                "fish_s2_pro",
+                job_id="j4",
+                audio_bytes=None,
+                filename="in.mp3",
+                transcript_text="Vanakkam friends",
+                language_code="ta-IN",
+                params={},
+                is_preview=False,
+            )
+            assert (fi_b, fi_ext, fi_live) == (b"ID3_FISH", "mp3", True)
+
+            ref = MediaRef(video_id="v1", remote_url="https://youtube.com/watch?v=abc")
+            assert TalkingHeadPreFilter.should_run_lipsync({"talking_head_ratio": 0.05}) is False
+            mt_b, mt_ext, mt_live = await dispatcher.synthesize_lipsync(
+                "musetalk_1_5",
+                job_id="j5",
+                audio_bytes=el_b,
+                media_ref=ref,
+                params={"talking_head_ratio": 0.6},
+            )
+            assert (mt_b, mt_ext, mt_live) == (b"MP4_MUSETALK", "mp4", True)
+
+            hg_b, hg_ext, hg_live = await dispatcher.synthesize_lipsync(
+                "heygen",
+                job_id="j6",
+                audio_bytes=el_b,
+                media_ref=ref,
+                params={"talking_head_ratio": 0.6},
+            )
+            assert (hg_b, hg_ext, hg_live) == (b"MP4_HEYGEN", "mp4", True)
+
+    # Full preview -> confirm -> execute_confirmed_job completes offline and records ledger entry
+    ledger = InMemoryCostLedger()
+    deps = VoiceServiceDeps(
+        cost_ledger=ledger,
+        storage=InMemoryStorage(),
+        jobs=InMemoryJobStore(),
+        auto_execute_confirmed=False,
+    )
+    svc = VoiceService(deps)
+    prev = await svc.create_preview(
+        VoicePreviewRequest(
+            video_id="v_exec",
+            audio_provider="sarvam_dub",
+            range_start_ms=0,
+            range_end_ms=60_000,
+        )
+    )
+    confirmed = await svc.confirm_job(
+        prev.job.id,
+        VoiceConfirmRequest(
+            confirmation_token=prev.confirmation_token,
+            approved_max_cost_micros=prev.estimated_full_cost_micros,
+        ),
+    )
+    assert confirmed.status == "confirmed_queued"
+    done = await svc.execute_confirmed_job(confirmed.id)
+    assert done is not None and done.status == "completed"
+    assert done.output_asset_path is not None
+    assert await deps.storage.asset_exists(done.output_asset_path)
+    assert len(ledger.entries) == 2
+

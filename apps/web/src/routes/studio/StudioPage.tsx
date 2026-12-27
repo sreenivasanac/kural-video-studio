@@ -141,6 +141,7 @@ export function StudioPage() {
   const mediaElRef = useRef<HTMLMediaElement | null>(null);
   const eventSourcesRef = useRef<Map<string, EventSource>>(new Map());
   const renderRefreshSeqRef = useRef(0);
+  const lastAppliedRenderRefreshSeqRef = useRef(0);
 
   const activeDeviceProfile = detectDeviceProfile();
   const activeProfileModules = useMemo(() => {
@@ -385,6 +386,31 @@ export function StudioPage() {
 
   const activeMediaSrc = activeMediaJob ? api.renderMediaUrl(activeMediaJob.id) : null;
 
+  const hasRunningQueue = useMemo(
+    () => queues.some((q) => q.status === 'running'),
+    [queues],
+  );
+
+  // Poll active batch queues every 4 s only while viewing the Queue tab with a running batch.
+  useEffect(() => {
+    if (!authenticated || mode !== 'queue' || !hasRunningQueue) return;
+    let active = true;
+    const timer = window.setInterval(() => {
+      void api
+        .listBatchQueues()
+        .then((fresh) => {
+          if (active) setQueues(fresh);
+        })
+        .catch(() => {
+          // Keep current view state across transient polling errors.
+        });
+    }, 4000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [authenticated, mode, hasRunningQueue, api]);
+
   // Live SSE subscriptions for non-terminal render jobs (auto-close on terminal/unmount)
   const nonTerminalRenderIds = useMemo(
     () =>
@@ -444,8 +470,10 @@ export function StudioPage() {
             void api
               .listRenderJobs()
               .then((fresh) => {
-                // Ignore superseded refresh responses so older snapshots never overwrite newer state.
-                if (reqSeq !== renderRefreshSeqRef.current) return;
+                // Ignore stale responses older than the latest applied snapshot so a failed
+                // newer refresh never discards an earlier valid refresh.
+                if (reqSeq < lastAppliedRenderRefreshSeqRef.current) return;
+                lastAppliedRenderRefreshSeqRef.current = reqSeq;
                 // Merge refreshed jobs by id so newer jobs added after this request began are preserved.
                 setRenderJobs((prev) => {
                   const isTerminal = (s: RenderJob['status']) =>
@@ -840,6 +868,7 @@ export function StudioPage() {
       return {
         estimatedTotalUsd: previewRes.estimated_full_cost_usd,
         previewCostUsd: previewRes.preview_cost_usd,
+        previewUrl: previewRes.preview_url,
       };
     }
 
@@ -1577,6 +1606,44 @@ export function StudioPage() {
                     return;
                   }
                   setQueues((prev) => prev.filter((q) => q.id !== queueId));
+                }}
+                onRetryQueue={(queueId) => {
+                  if (authenticated) {
+                    void api
+                      .retryBatchQueue(queueId)
+                      .then((updated) => {
+                        setQueues((prev) =>
+                          prev.map((q) => (q.id === queueId ? updated : q)),
+                        );
+                        setStatusNotice(`Retrying failed items in “${updated.name}”.`);
+                      })
+                      .catch((err) =>
+                        setStatusNotice(
+                          err instanceof Error ? err.message : 'Failed to retry batch queue.',
+                        ),
+                      );
+                    return;
+                  }
+                  setQueues((prev) =>
+                    prev.map((q) =>
+                      q.id === queueId
+                        ? {
+                            ...q,
+                            status: 'running',
+                            items: q.items.map((it) =>
+                              it.status === 'failed' || it.status === 'skipped_budget'
+                                ? {
+                                    ...it,
+                                    status: 'pending',
+                                    attempt_count: 0,
+                                    last_error: undefined,
+                                  }
+                                : it,
+                            ),
+                          }
+                        : q,
+                    ),
+                  );
                 }}
               />
             </div>

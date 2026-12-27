@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import base64
+import contextlib
 import importlib.util
 import json
 import math
@@ -615,11 +617,18 @@ class SarvamSaarasV4Adapter:
 
 
 class GeminiASRAdapter:
-    """Multimodal Gemini ASR adapter (``gemini-3.5-flash`` / ``gemini-3-pro``)."""
+    """Multimodal Gemini ASR adapter (``gemini-3.5-flash`` / ``gemini-3-pro``).
+
+    Sends inline base64 audio up to 15 MB, or uses the 2-step resumable Gemini Files API
+    for larger recordings with best-effort DELETE cleanup after transcription.
+    """
 
     supports_keyterms = True
     supports_diarization = True
     max_sync_duration_sec = 10_800  # 3 hours
+    INLINE_MAX_BYTES = 15 * 1024 * 1024
+    FILES_UPLOAD_URL = "https://generativelanguage.googleapis.com/upload/v1beta/files"
+    FILES_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
 
     def __init__(
         self,
@@ -627,16 +636,16 @@ class GeminiASRAdapter:
         *,
         model: str = "gemini-3.5-flash",
         client: httpx.AsyncClient | None = None,
+        timeout_sec: float = 120.0,
     ) -> None:
         self.api_key = api_key
         self.model = model
         self.id = model
         self._external_client = client
+        self.timeout_sec = timeout_sec
 
     def is_available(self) -> bool:
-        # Disabled until real audio upload (inlineData / Gemini Files API) lands in M3.
-        # Returning False prevents saving text-only model output as an audio transcript.
-        return False
+        return bool(self.api_key)
 
     def estimate_cost_micros(self, duration_sec: int, opts: ASROptions) -> int:
         _ = opts
@@ -644,26 +653,186 @@ class GeminiASRAdapter:
         usd_per_hr = 0.25 if "pro" in self.model else 0.08
         return int(math.ceil(hours * usd_per_hr * 1_000_000))
 
+    @staticmethod
+    def _parse_segment_json(
+        raw_text: str, duration_sec: int
+    ) -> list[TranscriptSegmentContract]:
+        cleaned = raw_text.strip()
+        if not cleaned:
+            return []
+        if cleaned.startswith("```"):
+            lines = cleaned.splitlines()
+            if len(lines) >= 2:
+                cleaned = "\n".join(
+                    ln for ln in lines[1:] if not ln.strip().startswith("```")
+                ).strip()
+        try:
+            parsed = json.loads(cleaned)
+        except json.JSONDecodeError:
+            parsed = None
+
+        raw_list: list[Any] | None = None
+        if isinstance(parsed, list):
+            raw_list = parsed
+        elif isinstance(parsed, dict) and isinstance(parsed.get("segments"), list):
+            raw_list = parsed["segments"]
+
+        if raw_list is not None:
+            segments: list[TranscriptSegmentContract] = []
+            for item in raw_list:
+                if not isinstance(item, dict):
+                    continue
+                txt = str(item.get("text") or item.get("text_codemix") or "").strip()
+                if not txt:
+                    continue
+                start_ms = max(0, int(item.get("start_ms", 0)))
+                end_ms = max(start_ms, int(item.get("end_ms", start_ms + 1000)))
+                speaker_raw = item.get("speaker")
+                segments.append(
+                    TranscriptSegmentContract(
+                        seq=len(segments),
+                        start_ms=start_ms,
+                        end_ms=end_ms,
+                        speaker=str(speaker_raw) if speaker_raw else None,
+                        text_codemix=txt,
+                    )
+                )
+            if segments:
+                return segments
+
+        return [
+            TranscriptSegmentContract(
+                seq=0,
+                start_ms=0,
+                end_ms=max(1000, duration_sec * 1000),
+                text_codemix=raw_text.strip(),
+            )
+        ]
+
+    async def _upload_resumable(
+        self,
+        client: httpx.AsyncClient,
+        audio_path: Path,
+        audio_bytes: bytes,
+        mime_type: str,
+        headers: dict[str, str],
+    ) -> tuple[str, str | None]:
+        """Execute 2-step Gemini resumable Files API upload; returns ``(file_uri, file_name)``."""
+        start_headers = {
+            **headers,
+            "X-Goog-Upload-Protocol": "resumable",
+            "X-Goog-Upload-Command": "start",
+            "X-Goog-Upload-Header-Content-Length": str(len(audio_bytes)),
+            "X-Goog-Upload-Header-Content-Type": mime_type,
+            "Content-Type": "application/json",
+        }
+        start_resp = await client.post(
+            self.FILES_UPLOAD_URL,
+            headers=start_headers,
+            json={"file": {"display_name": audio_path.name}},
+            timeout=self.timeout_sec,
+        )
+        start_resp.raise_for_status()
+        upload_url = start_resp.headers.get("x-goog-upload-url")
+        if not upload_url:
+            raise RuntimeError("Gemini Files API start response missing x-goog-upload-url header.")
+
+        finalize_headers = {
+            "Content-Length": str(len(audio_bytes)),
+            "X-Goog-Upload-Offset": "0",
+            "X-Goog-Upload-Command": "upload, finalize",
+            "Content-Type": mime_type,
+        }
+        fin_resp = await client.post(
+            upload_url,
+            headers=finalize_headers,
+            content=audio_bytes,
+            timeout=max(self.timeout_sec, 300.0),
+        )
+        fin_resp.raise_for_status()
+        meta = fin_resp.json().get("file") or {}
+        file_uri = meta.get("uri")
+        file_name = meta.get("name")
+        if not file_uri:
+            raise RuntimeError(f"Gemini Files API finalize response missing file.uri: {fin_resp.text}")
+        return str(file_uri), str(file_name) if file_name else None
+
     async def transcribe(self, audio: MediaRef, opts: ASROptions) -> TranscriptDraft:
         if not self.api_key:
             raise RuntimeError("GEMINI_API_KEY is not configured.")
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent"
-        prompt = (
-            f"Transcribe this audio in {opts.mode} mode. "
-            f"Key terms to preserve accurately: {', '.join(opts.keyterms[:50])}"
+        if not audio.local_path:
+            raise RuntimeError("GeminiASRAdapter requires audio.local_path to an existing audio file.")
+        audio_path = Path(audio.local_path)
+        if not audio_path.is_file():
+            raise RuntimeError(f"GeminiASRAdapter audio file not found: {audio_path}")
+
+        audio_bytes = audio_path.read_bytes()
+        mime_type = _infer_audio_mime(audio_path.name)
+        keyterms_note = (
+            f" Key terms to preserve accurately: {', '.join(opts.keyterms[:50])}."
+            if opts.keyterms
+            else ""
         )
-        body = {
-            "contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": {"temperature": 0.1},
-        }
+        diarize_note = " Label speakers when voices change." if opts.diarize else ""
+        lang_hint = (
+            f" Expected language: {opts.language_code}."
+            if opts.language_code and opts.language_code != "unknown"
+            else ""
+        )
+        prompt = (
+            f"Transcribe the attached audio in '{opts.mode}' mode.{lang_hint}{keyterms_note}"
+            f"{diarize_note} Preserve code-mixed English, Tamil, Hindi, and Sanskrit phrases accurately. "
+            "Return ONLY a JSON array of objects with keys: start_ms (int), end_ms (int), "
+            "speaker (string or null), text (string)."
+        )
         headers = {"x-goog-api-key": self.api_key}
+        gen_url = f"{self.FILES_BASE_URL}/models/{self.model}:generateContent"
+
+        async def _run(client: httpx.AsyncClient) -> tuple[dict[str, Any], str]:
+            uploaded_name: str | None = None
+            try:
+                if len(audio_bytes) <= self.INLINE_MAX_BYTES:
+                    media_part: dict[str, Any] = {
+                        "inline_data": {
+                            "mime_type": mime_type,
+                            "data": base64.b64encode(audio_bytes).decode("ascii"),
+                        }
+                    }
+                    upload_mode = "inline"
+                else:
+                    file_uri, uploaded_name = await self._upload_resumable(
+                        client, audio_path, audio_bytes, mime_type, headers
+                    )
+                    media_part = {"file_data": {"mime_type": mime_type, "file_uri": file_uri}}
+                    upload_mode = "files_api"
+
+                body = {
+                    "contents": [{"parts": [media_part, {"text": prompt}]}],
+                    "generationConfig": {
+                        "temperature": 0.1,
+                        "responseMimeType": "application/json",
+                    },
+                }
+                resp = await client.post(
+                    gen_url, headers=headers, json=body, timeout=self.timeout_sec
+                )
+                resp.raise_for_status()
+                return resp.json(), upload_mode
+            finally:
+                if uploaded_name:
+                    with contextlib.suppress(Exception):
+                        await client.delete(
+                            f"{self.FILES_BASE_URL}/{uploaded_name}",
+                            headers=headers,
+                            timeout=30.0,
+                        )
+
         if self._external_client is not None:
-            resp = await self._external_client.post(url, headers=headers, json=body, timeout=60.0)
+            data, upload_mode = await _run(self._external_client)
         else:
-            async with httpx.AsyncClient(timeout=60.0) as client:
-                resp = await client.post(url, headers=headers, json=body)
-        resp.raise_for_status()
-        data = resp.json()
+            async with httpx.AsyncClient(timeout=self.timeout_sec) as client:
+                data, upload_mode = await _run(client)
+
         text_out = (
             data.get("candidates", [{}])[0]
             .get("content", {})
@@ -671,18 +840,7 @@ class GeminiASRAdapter:
             .get("text", "")
             .strip()
         )
-        segments = (
-            [
-                TranscriptSegmentContract(
-                    seq=0,
-                    start_ms=0,
-                    end_ms=max(1000, audio.duration_sec * 1000),
-                    text_codemix=text_out,
-                )
-            ]
-            if text_out
-            else []
-        )
+        segments = self._parse_segment_json(text_out, audio.duration_sec)
         return TranscriptDraft(
             provider=self.id,
             mode=opts.mode,
@@ -691,7 +849,7 @@ class GeminiASRAdapter:
             diarized=opts.diarize,
             segments=segments,
             cost_usd_micros=self.estimate_cost_micros(audio.duration_sec, opts),
-            metadata={"model": self.model},
+            metadata={"model": self.model, "upload_mode": upload_mode, "audio_bytes": len(audio_bytes)},
         )
 
 

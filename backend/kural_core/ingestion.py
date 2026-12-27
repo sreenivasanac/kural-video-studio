@@ -474,6 +474,53 @@ class YtDlpWrapper:
                 return ext, found[0].read_text(encoding="utf-8", errors="replace")
         return None
 
+    async def expand_playlist(self, url: str, max_items: int = 25) -> list[str]:
+        """Expand a YouTube playlist or channel URL into up to ``max_items`` canonical video URLs."""
+        safe_limit = max(1, min(200, int(max_items)))
+        rc, stdout, stderr = await self._run(
+            [
+                "--flat-playlist",
+                "--dump-json",
+                "--playlist-end",
+                str(safe_limit),
+                "--no-warnings",
+                url,
+            ],
+            timeout_sec=60.0,
+        )
+        if rc != 0:
+            raise RuntimeError(f"yt-dlp playlist expansion failed ({rc}): {stderr.strip()}")
+
+        seen: set[str] = set()
+        urls: list[str] = []
+        for raw_line in stdout.splitlines():
+            line = raw_line.strip()
+            if not line:
+                continue
+            try:
+                entry = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(entry, dict):
+                continue
+            candidate = entry.get("webpage_url") or entry.get("url")
+            entry_id = entry.get("id")
+            if isinstance(candidate, str) and candidate.startswith(("http://", "https://")):
+                video_url = candidate
+            elif isinstance(entry_id, str) and _YT_ID_RE.match(entry_id):
+                video_url = f"https://www.youtube.com/watch?v={entry_id}"
+            elif isinstance(candidate, str) and _YT_ID_RE.match(candidate):
+                video_url = f"https://www.youtube.com/watch?v={candidate}"
+            else:
+                continue
+            if video_url in seen:
+                continue
+            seen.add(video_url)
+            urls.append(video_url)
+            if len(urls) >= safe_limit:
+                break
+        return urls
+
 
 class SupadataClient:
     """Async HTTP client for Tier-3 Supadata transcript fallback (YouTube & X)."""

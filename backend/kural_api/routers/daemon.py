@@ -449,26 +449,32 @@ async def complete_daemon_job(
         values["time_map_json"] = parsed_time_map
 
     # Conditional write guarantees a concurrent cancel or prior completion is never overwritten.
-    upd = await session.execute(
-        update(RenderJob)
-        .where(
-            RenderJob.id == job.id,
-            RenderJob.status.notin_(["cancelled", "completed"]),
+    try:
+        upd = await session.execute(
+            update(RenderJob)
+            .where(
+                RenderJob.id == job.id,
+                RenderJob.status.notin_(["cancelled", "completed"]),
+            )
+            .values(**values)
+            .execution_options(synchronize_session=False)
         )
-        .values(**values)
-        .execution_options(synchronize_session=False)
-    )
-    if upd.rowcount != 1:
+        if upd.rowcount != 1:
+            await session.rollback()
+            with contextlib.suppress(OSError):
+                abs_out.unlink(missing_ok=True)
+            current = await session.get(RenderJob, job_id, populate_existing=True)
+            return {
+                "ok": True,
+                "job_id": job_id,
+                "status": current.status if current is not None else prev_status,
+            }
+        await session.commit()
+    except Exception:
         await session.rollback()
         with contextlib.suppress(OSError):
             abs_out.unlink(missing_ok=True)
-        current = await session.get(RenderJob, job_id, populate_existing=True)
-        return {
-            "ok": True,
-            "job_id": job_id,
-            "status": current.status if current is not None else prev_status,
-        }
-    await session.commit()
+        raise
 
     return {
         "ok": True,

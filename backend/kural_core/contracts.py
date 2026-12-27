@@ -9,7 +9,7 @@ with zero rewrite.
 from __future__ import annotations
 
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Literal, Protocol, runtime_checkable
 
@@ -193,6 +193,10 @@ class StoragePort(Protocol):
     async def asset_exists(self, relative_path: str) -> bool:
         ...
 
+    async def read_asset(self, relative_path: str) -> bytes | None:
+        """Read bytes stored at relative_path, or None if missing / invalid."""
+        ...
+
 
 @runtime_checkable
 class JobStatusPort(Protocol):
@@ -220,6 +224,9 @@ class VoiceServiceDeps:
     jobs: JobStatusPort
     secret_key: str = "kural-dev-voice-secret"
     confirmation_ttl_minutes: int = 15
+    provider_keys: dict[str, str] = field(default_factory=dict)
+    auto_execute_confirmed: bool = False
+    http_client: Any | None = None
 
 
 # ---------------------------------------------------------------------------

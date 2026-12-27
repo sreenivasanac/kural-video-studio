@@ -29,6 +29,8 @@ def test_settings(tmp_path: Path) -> AppSettings:
         kural_media_dir=str(media_dir),
         kural_dev_mode=True,
         kural_auto_render_download=False,
+        kural_auto_queue_worker=False,
+        kural_auto_voice_worker=False,
     )
 
 
