@@ -1,0 +1,14 @@
+offLimits:
+  - production Hetzner DB and .env
+  - paid Voice/GPU providers without 30s preview and explicit dollar confirmation
+services:
+  api:
+    port: 8080
+    start: cd backend && KURAL_DEV_MODE=true uv run uvicorn kural_api.main:app --host 127.0.0.1 --port 8080
+    stop: pkill -f "uvicorn kural_api.main:app"
+    healthcheck: curl -sf http://127.0.0.1:8080/api/health
+  web:
+    port: 5173
+    start: pnpm run dev:web
+    stop: pkill -f "vite"
+    healthcheck: curl -sf http://127.0.0.1:5173/

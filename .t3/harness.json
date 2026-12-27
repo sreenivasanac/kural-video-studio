@@ -1,0 +1,22 @@
+{
+  "harness": "full",
+  "models": "neon",
+  "designIn": "html",
+  "deploy": true,
+  "lock": true,
+  "hotZones": [
+    "backend/kural_api/routers/auth.py",
+    "backend/kural_voice/**",
+    "backend/alembic/**",
+    "deploy/**",
+    "Dockerfile",
+    "docker-compose.yml"
+  ],
+  "checks": [
+    "pnpm run typecheck",
+    "pnpm run test:web",
+    "pnpm run test:ext",
+    "cd backend && uv run ruff check .",
+    "cd backend && uv run pytest -q"
+  ]
+}

@@ -25,6 +25,7 @@ rsync -az --delete \
   --exclude '.ruff_cache' \
   --exclude '.build' \
   --exclude 'media_cache' \
+  --exclude 'data' \
   --exclude '*.db' \
   --exclude '*.db-wal' \
   --exclude '*.db-shm' \
