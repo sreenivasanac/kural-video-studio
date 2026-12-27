@@ -53,6 +53,7 @@ from kural_core.models import (
     APIToken,
     CostLedger,
     GlobalSettings,
+    RenderJob,
     Session,
     Transcript,
     TranscriptSegment,
@@ -381,9 +382,25 @@ class LocalDiskStorageAdapter:
             if video is None:
                 return None
             cache = video.media_cache_json or {}
+            local_path = cache.get("local_path")
+            if not (local_path and Path(str(local_path)).is_file()):
+                # Fall back to the most recent completed rendered artifact when source audio isn't cached.
+                rendered = await session.scalar(
+                    select(RenderJob)
+                    .where(
+                        RenderJob.video_id == video_id,
+                        RenderJob.status == "completed",
+                        RenderJob.output_path.is_not(None),
+                    )
+                    .order_by(RenderJob.completed_at.desc(), RenderJob.created_at.desc())
+                )
+                if rendered is not None and rendered.output_path:
+                    cand = (self._media_dir / rendered.output_path).resolve()
+                    if cand.is_relative_to(self._media_dir.resolve()) and cand.is_file():
+                        local_path = str(cand)
             return MediaRef(
                 video_id=video.id,
-                local_path=cache.get("local_path"),
+                local_path=str(local_path) if local_path else None,
                 remote_url=video.source_url,
                 duration_sec=video.duration_sec or 0,
                 byte_size=cache.get("byte_size"),

@@ -199,7 +199,7 @@ class RenderWorker:
                 )
                 src_path = Path(local_path_str) if local_path_str else None
                 if src_path is None or not src_path.exists():
-                    ytdlp = YtDlpWrapper()
+                    ytdlp = YtDlpWrapper(cookies_file=self._settings.kural_ytdlp_cookies_file)
                     if not ytdlp.is_available():
                         raise RuntimeError("No cached media file and yt-dlp is unavailable.")
                     out_dir = self._settings.media_path / "audio"

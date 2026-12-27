@@ -118,6 +118,7 @@ export interface CreateVoicePreviewRequest {
   preview_duration_sec?: number;
   params?: {
     target_accent?: string;
+    speaker?: string;
     accent_strength?: number;
     melody_preservation?: number;
     cadence_preservation?: number;
@@ -149,6 +150,10 @@ function mapVideoFromApi(raw: unknown): Video {
         : {};
   return VideoSchema.parse({
     ...obj,
+    has_cached_audio:
+      typeof obj.has_cached_audio === 'boolean' ? obj.has_cached_audio : undefined,
+    has_cached_video:
+      typeof obj.has_cached_video === 'boolean' ? obj.has_cached_video : undefined,
     detected_langs_json: detected,
     overrides_json: overrides,
   });
@@ -453,6 +458,65 @@ export function createKuralApiClient(
       });
       return { ok: true };
     },
+
+    uploadVideoFile: async (
+      file: File,
+      meta: { title?: string; channel_name?: string } = {},
+    ): Promise<Video> => {
+      const form = new FormData();
+      form.append('file', file);
+      if (meta.title) form.append('title', meta.title);
+      if (meta.channel_name) form.append('channel_name', meta.channel_name);
+      const headers = new Headers({ Accept: 'application/json' });
+      if (options.token) headers.set('Authorization', `Bearer ${options.token}`);
+      const res = await fetchFn(`${normalizedBase}/api/videos/upload`, {
+        method: 'POST',
+        headers,
+        body: form,
+        credentials: 'include',
+      });
+      if (!res.ok) {
+        let message = `Upload failed with status ${res.status}`;
+        try {
+          const payload = (await res.json()) as Record<string, unknown>;
+          if (typeof payload.detail === 'string') message = payload.detail;
+        } catch {
+          // ignore
+        }
+        throw new KuralApiError(res.status, `HTTP_${res.status}`, message);
+      }
+      return mapVideoFromApi(await res.json());
+    },
+
+    uploadMediaForVideo: async (videoId: string, file: File): Promise<Video> => {
+      const form = new FormData();
+      form.append('file', file);
+      const headers = new Headers({ Accept: 'application/json' });
+      if (options.token) headers.set('Authorization', `Bearer ${options.token}`);
+      const res = await fetchFn(
+        `${normalizedBase}/api/videos/${encodeURIComponent(videoId)}/media`,
+        {
+          method: 'POST',
+          headers,
+          body: form,
+          credentials: 'include',
+        },
+      );
+      if (!res.ok) {
+        let message = `Media upload failed with status ${res.status}`;
+        try {
+          const payload = (await res.json()) as Record<string, unknown>;
+          if (typeof payload.detail === 'string') message = payload.detail;
+        } catch {
+          // ignore
+        }
+        throw new KuralApiError(res.status, `HTTP_${res.status}`, message);
+      }
+      return mapVideoFromApi(await res.json());
+    },
+
+    videoMediaUrl: (videoId: string): string =>
+      `${normalizedBase}/api/videos/${encodeURIComponent(videoId)}/media`,
 
     // Transcripts, Search & Script Transforms
     getActiveTranscript: async (

@@ -7,7 +7,8 @@ import {
 } from '@kural/shared-types';
 import { getSegmentText } from '@kural/ui';
 
-const CAR_SPEED_PRESETS = ['1.1x Natural', '1.25x Natural', '1.45x Crisp'];
+export const CAR_SPEED_LABELS = ['1.0x Paced', '1.15x Brisk', '1.3x Crisp'] as const;
+export const CAR_SPEED_RATES = [1.0, 1.15, 1.3] as const;
 const SCRIPT_CYCLE: ScriptView[] = ['codemix', 'native', 'translit', 'english'];
 
 export interface CarListenViewProps {
@@ -26,6 +27,12 @@ export interface CarListenViewProps {
   savedPct: number;
   speedPresetIdx: number;
   onCycleSpeed: () => void;
+  hasAudio: boolean;
+  audioLabel: string;
+  currentSec: number;
+  durationSec: number;
+  onSeekSec: (sec: number) => void;
+  onOpenPace?: () => void;
 }
 
 export function CarListenView({
@@ -44,13 +51,17 @@ export function CarListenView({
   savedPct,
   speedPresetIdx,
   onCycleSpeed,
+  hasAudio,
+  audioLabel,
+  currentSec,
+  durationSec,
+  onSeekSec,
+  onOpenPace,
 }: CarListenViewProps) {
   const start = Math.max(0, activeSegmentIdx - 1);
   const end = Math.min(segments.length, start + 3);
   const visible = segments.slice(start, end);
-  const activeSeg = segments[activeSegmentIdx] ?? segments[0];
-  const progressPct =
-    segments.length > 0 ? Math.round(((activeSegmentIdx + 1) / segments.length) * 100) : 0;
+  const effectiveDur = durationSec > 0 ? durationSec : pacedSec;
 
   function cycleScript() {
     const next = SCRIPT_CYCLE[(SCRIPT_CYCLE.indexOf(script) + 1) % SCRIPT_CYCLE.length];
@@ -75,9 +86,38 @@ export function CarListenView({
             <div style={{ fontSize: '13px', color: 'var(--rail-muted)', marginTop: '2px' }}>
               {speaker}
             </div>
+            <div style={{ fontSize: '12px', color: 'var(--rail-muted)', marginTop: '4px' }}>
+              Hands-free driving player · {hasAudio ? audioLabel : 'no audio cached yet'}
+            </div>
           </div>
           <span className="kural-badge-sample-rail">Car Listen</span>
         </div>
+
+        {/* Missing-audio callout so Car Listen never pretends to play silently */}
+        {!hasAudio && (
+          <div
+            role="status"
+            style={{
+              padding: '12px 14px',
+              borderRadius: 'var(--radius-md)',
+              border: '1px solid rgba(255, 255, 255, 0.2)',
+              background: 'rgba(255, 255, 255, 0.08)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '10px',
+              flexWrap: 'wrap',
+              fontSize: '12.5px',
+            }}
+          >
+            <span>No audio file is cached for this discourse yet.</span>
+            {onOpenPace && (
+              <button type="button" className="car-pill is-accent" onClick={onOpenPace}>
+                Open Pace to Render or Upload
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Brink-inspired Spotlight Active Prose */}
         <div
@@ -114,7 +154,7 @@ export function CarListenView({
             className="car-pill is-accent"
             onClick={onCycleSpeed}
           >
-            {CAR_SPEED_PRESETS[speedPresetIdx % CAR_SPEED_PRESETS.length]}
+            {CAR_SPEED_LABELS[speedPresetIdx % CAR_SPEED_LABELS.length]}
           </button>
           <button type="button" className="car-pill" onClick={cycleScript}>
             Script: {script[0].toUpperCase() + script.slice(1)}
@@ -135,28 +175,22 @@ export function CarListenView({
             }}
           >
             <span className="kural-mono">
-              {activeSeg ? formatTimestamp(activeSeg.start_ms) : '00:00'}
+              {formatTimestamp(Math.round(currentSec * 1000))}
             </span>
-            <span className="kural-mono">{formatDuration(pacedSec)} paced</span>
+            <span className="kural-mono">{formatDuration(Math.round(effectiveDur))} paced</span>
           </div>
-          <div
-            style={{
-              height: '6px',
-              borderRadius: 'var(--radius-pill)',
-              background: 'rgba(255, 255, 255, 0.16)',
-              overflow: 'hidden',
-            }}
-          >
-            <div
-              style={{
-                height: '100%',
-                width: `${progressPct}%`,
-                background: 'var(--accent)',
-                borderRadius: 'var(--radius-pill)',
-                transition: 'width 180ms linear',
-              }}
-            />
-          </div>
+          <input
+            type="range"
+            className="kural-range"
+            aria-label="Seek car playback position"
+            min={0}
+            max={effectiveDur > 0 ? effectiveDur : 1}
+            step={0.1}
+            disabled={!hasAudio || durationSec <= 0}
+            value={Math.min(currentSec, effectiveDur > 0 ? effectiveDur : 1)}
+            onChange={(e) => onSeekSec(Number(e.target.value))}
+            style={{ width: '100%' }}
+          />
         </div>
 
         {/* >= 62px Thumb Transport Controls */}
@@ -172,6 +206,7 @@ export function CarListenView({
           <button
             type="button"
             className="car-skip-btn kural-mono"
+            disabled={!hasAudio}
             onClick={onSkipBack}
             aria-label="Skip back 15 seconds"
           >
@@ -180,7 +215,9 @@ export function CarListenView({
           <button
             type="button"
             className="car-play-btn"
+            disabled={!hasAudio}
             onClick={onTogglePlay}
+            style={!hasAudio ? { opacity: 0.45, cursor: 'not-allowed' } : undefined}
             aria-label={playing ? 'Pause playback' : 'Play playback'}
           >
             {playing ? <Pause size={28} /> : <Play size={28} style={{ marginLeft: '3px' }} />}
@@ -188,6 +225,7 @@ export function CarListenView({
           <button
             type="button"
             className="car-skip-btn kural-mono"
+            disabled={!hasAudio}
             onClick={onSkipForward}
             aria-label="Skip forward 30 seconds"
           >

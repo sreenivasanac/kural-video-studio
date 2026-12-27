@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import shutil
+from pathlib import Path
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -343,7 +346,18 @@ async def seed_builtin_data(session: AsyncSession) -> None:
     await session.commit()
 
 
-async def seed_sample_talks(session: AsyncSession) -> list[Video]:
+def _resolve_sample_audio_source(filename: str) -> Path | None:
+    repo_root = Path(__file__).resolve().parents[2]
+    for candidate in (
+        repo_root / "apps" / "web" / "dist" / "samples" / filename,
+        repo_root / "apps" / "web" / "public" / "samples" / filename,
+    ):
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+async def seed_sample_talks(session: AsyncSession, media_dir: Path | None = None) -> list[Video]:
     """Idempotently seed synthetic sample talks for local demo/exploration.
 
     All entries are explicitly tagged as synthetic sample data.
@@ -355,6 +369,7 @@ async def seed_sample_talks(session: AsyncSession) -> list[Video]:
     sample_specs = [
         {
             "id": "vid_demo_sarvapriyananda",
+            "sample_audio": "sarvapriyananda-01-orig.m4a",
             "source_platform": "youtube",
             "source_id": "demoSarva01",
             "source_url": "https://www.youtube.com/watch?v=demoSarva01",
@@ -500,6 +515,7 @@ async def seed_sample_talks(session: AsyncSession) -> list[Video]:
         },
         {
             "id": "vid_demo_dushyanth",
+            "sample_audio": "dushyanth-04-orig.m4a",
             "source_platform": "youtube",
             "source_id": "demoDushy01",
             "source_url": "https://www.youtube.com/watch?v=demoDushy01",
@@ -614,8 +630,24 @@ async def seed_sample_talks(session: AsyncSession) -> list[Video]:
     ]
 
     for spec in sample_specs:
+        sample_audio_name = spec.get("sample_audio")
+        cached_local_path: str | None = None
+        if media_dir is not None and isinstance(sample_audio_name, str):
+            src_audio = _resolve_sample_audio_source(sample_audio_name)
+            if src_audio is not None:
+                audio_dir = media_dir / "audio"
+                audio_dir.mkdir(parents=True, exist_ok=True)
+                dest_audio = audio_dir / f"{spec['id']}.m4a"
+                if not dest_audio.is_file():
+                    shutil.copy2(src_audio, dest_audio)
+                cached_local_path = str(dest_audio)
+
         video = await session.get(Video, spec["id"])
         if video is None:
+            mc: dict[str, object] = {"synthetic_demo": True, "cache_host": "server"}
+            if cached_local_path:
+                mc["local_path"] = cached_local_path
+                mc["byte_size"] = Path(cached_local_path).stat().st_size
             video = Video(
                 id=spec["id"],
                 source_platform=spec["source_platform"],
@@ -626,7 +658,7 @@ async def seed_sample_talks(session: AsyncSession) -> list[Video]:
                 channel_name=spec["channel_name"],
                 duration_sec=spec["duration_sec"],
                 detected_langs_json=spec["detected_langs_json"],
-                media_cache_json={"synthetic_demo": True, "cache_host": "server"},
+                media_cache_json=mc,
                 matched_preset_id=spec["matched_preset_id"],
                 overrides_json={},
                 status="ready",
@@ -682,6 +714,12 @@ async def seed_sample_talks(session: AsyncSession) -> list[Video]:
                     latency_ms=120,
                 )
             )
+        elif cached_local_path:
+            existing_mc = dict(video.media_cache_json or {})
+            if not existing_mc.get("local_path") or not Path(str(existing_mc["local_path"])).is_file():
+                existing_mc["local_path"] = cached_local_path
+                existing_mc["byte_size"] = Path(cached_local_path).stat().st_size
+                video.media_cache_json = existing_mc
         seeded_videos.append(video)
 
     await session.commit()

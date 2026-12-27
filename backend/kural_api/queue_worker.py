@@ -84,7 +84,7 @@ class BatchQueueWorker:
         self._llm_router = llm_router
         self._render_worker = render_worker
         self._daemon_hub = daemon_hub
-        self._ytdlp = ytdlp or YtDlpWrapper()
+        self._ytdlp = ytdlp or YtDlpWrapper(cookies_file=settings.kural_ytdlp_cookies_file)
         self._backoff_seconds = backoff_seconds
         self._max_attempts = max(1, max_attempts)
         self._guard = BudgetGuard()

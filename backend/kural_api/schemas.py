@@ -171,6 +171,8 @@ class VideoSummaryItem(BaseModel):
     thumbnail_url: str | None = None
     detected_langs: list[dict[str, Any]] | None = None
     matched_preset_id: str | None = None
+    has_cached_audio: bool = False
+    has_cached_video: bool = False
     status: str
     created_at: datetime
     updated_at: datetime

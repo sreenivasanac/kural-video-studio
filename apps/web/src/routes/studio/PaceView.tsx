@@ -1,14 +1,29 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Switch } from '@base-ui/react/switch';
-import { Car, Check, Copy, Download, Film, Headphones, Play, RefreshCw, Rss } from 'lucide-react';
+import {
+  Car,
+  Check,
+  Copy,
+  Download,
+  Film,
+  Headphones,
+  Pause,
+  Play,
+  RefreshCw,
+  Rss,
+  Upload,
+} from 'lucide-react';
 import {
   estimatePacedDuration,
   formatDuration,
+  formatTimestamp,
   type PacingConfig,
   type RenderJob,
   type StretchEngine,
 } from '@kural/shared-types';
 import { VadCadenceRibbon } from '@kural/ui';
+
+export type PaceAudioMode = 'paced' | 'live_pace' | 'original';
 
 export interface PaceViewProps {
   origDurationSec: number;
@@ -22,9 +37,22 @@ export interface PaceViewProps {
   onRotateRss: () => void;
   onOpenCarListen: () => void;
   onPlayArtifact?: (job: RenderJob) => void;
-  mediaUrlForJob?: (jobId: string) => string;
+  mediaUrlForJob?: (job: RenderJob) => string;
   activeMediaJobId?: string | null;
   daemonOnline: boolean;
+  audioMode: PaceAudioMode;
+  onAudioModeChange: (next: PaceAudioMode) => void;
+  hasPacedAudio: boolean;
+  hasOriginalAudio: boolean;
+  playing: boolean;
+  onTogglePlay: () => void;
+  currentSec: number;
+  durationSec: number;
+  onSeekSec: (sec: number) => void;
+  liveRate: number | null;
+  liveCadenceMode: string | null;
+  onUploadAudio?: (file: File) => void;
+  uploadingAudio?: boolean;
 }
 
 export function PaceView({
@@ -42,10 +70,44 @@ export function PaceView({
   mediaUrlForJob,
   activeMediaJobId,
   daemonOnline,
+  audioMode,
+  onAudioModeChange,
+  hasPacedAudio,
+  hasOriginalAudio,
+  playing,
+  onTogglePlay,
+  currentSec,
+  durationSec,
+  onSeekSec,
+  liveRate,
+  liveCadenceMode,
+  onUploadAudio,
+  uploadingAudio = false,
 }: PaceViewProps) {
   const [copiedRss, setCopiedRss] = useState(false);
+  const uploadInputRef = useRef<HTMLInputElement | null>(null);
   const estimate = estimatePacedDuration(origDurationSec, pacing);
-  const savedMins = Math.max(1, Math.round(estimate.saved_sec / 60));
+  const savedLabel =
+    estimate.saved_sec < 60
+      ? `${Math.max(0, Math.round(estimate.saved_sec))}s`
+      : `${Math.round(estimate.saved_sec / 60)}m`;
+  const hasAnyAudio = hasPacedAudio || hasOriginalAudio;
+  const effectiveDuration = durationSec > 0 ? durationSec : 0;
+
+  const activeBadge =
+    audioMode === 'paced'
+      ? 'Rendered Car M4A · -16 LUFS'
+      : audioMode === 'live_pace'
+        ? liveRate !== null
+          ? `${liveRate.toFixed(2)}x ${
+              liveCadenceMode === 'SILENCE_RAMP'
+                ? 'pause skip'
+                : liveCadenceMode === 'BREATH_HOLD'
+                  ? 'breath hold'
+                  : 'speech'
+            }`
+          : `${pacing.base_speed.toFixed(2)}x live sliders`
+        : '1.00x original source';
 
   async function copyRssUrl() {
     try {
@@ -94,9 +156,162 @@ export function PaceView({
               Dead air trimmed
             </div>
             <div className="kural-mono" style={{ fontSize: '20px', fontWeight: 600, letterSpacing: '-0.02em' }}>
-              -{estimate.saved_pct}% ({savedMins}m)
+              -{estimate.saved_pct}% ({savedLabel})
             </div>
           </div>
+        </div>
+
+        {/* Listen & Compare Audio Bar (flush row above sliders) */}
+        <div
+          style={{
+            padding: '14px 18px',
+            borderTop: '1px solid var(--border)',
+            borderBottom: '1px solid var(--border)',
+            background: 'var(--ground)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '10px',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '10px',
+              flexWrap: 'wrap',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="kural-btn-outline"
+                disabled={!hasAnyAudio}
+                onClick={onTogglePlay}
+              >
+                {playing ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
+                {playing ? 'Pause audio' : 'Play paced audio'}
+              </button>
+
+              <div role="group" aria-label="Playback audio mode" style={{ display: 'inline-flex', gap: '6px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="kural-btn-outline"
+                  disabled={!hasPacedAudio}
+                  aria-pressed={audioMode === 'paced'}
+                  onClick={() => onAudioModeChange('paced')}
+                  style={{
+                    minHeight: '34px',
+                    padding: '4px 10px',
+                    fontSize: '12px',
+                    background: audioMode === 'paced' ? 'var(--accent-soft)' : undefined,
+                    borderColor: audioMode === 'paced' ? 'var(--accent)' : undefined,
+                  }}
+                >
+                  Smart Paced (Car M4A)
+                </button>
+                <button
+                  type="button"
+                  className="kural-btn-outline"
+                  disabled={!hasOriginalAudio}
+                  aria-pressed={audioMode === 'live_pace'}
+                  onClick={() => onAudioModeChange('live_pace')}
+                  style={{
+                    minHeight: '34px',
+                    padding: '4px 10px',
+                    fontSize: '12px',
+                    background: audioMode === 'live_pace' ? 'var(--accent-soft)' : undefined,
+                    borderColor: audioMode === 'live_pace' ? 'var(--accent)' : undefined,
+                  }}
+                >
+                  Live Pace (Sliders)
+                </button>
+                <button
+                  type="button"
+                  className="kural-btn-outline"
+                  disabled={!hasOriginalAudio}
+                  aria-pressed={audioMode === 'original'}
+                  onClick={() => onAudioModeChange('original')}
+                  style={{
+                    minHeight: '34px',
+                    padding: '4px 10px',
+                    fontSize: '12px',
+                    background: audioMode === 'original' ? 'var(--accent-soft)' : undefined,
+                    borderColor: audioMode === 'original' ? 'var(--accent)' : undefined,
+                  }}
+                >
+                  Original
+                </button>
+              </div>
+            </div>
+
+            <span className="kural-mono" style={{ fontSize: '12px', color: 'var(--jade)', fontWeight: 500 }}>
+              {hasAnyAudio ? activeBadge : 'No audio cached yet'}
+            </span>
+          </div>
+
+          {hasAnyAudio ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <span className="kural-mono" style={{ fontSize: '12px', color: 'var(--ink-secondary)', minWidth: '40px' }}>
+                {formatTimestamp(Math.round(currentSec * 1000))}
+              </span>
+              <input
+                type="range"
+                className="kural-range"
+                aria-label="Seek paced audio position"
+                min={0}
+                max={effectiveDuration > 0 ? effectiveDuration : 1}
+                step={0.1}
+                disabled={effectiveDuration <= 0}
+                value={Math.min(currentSec, effectiveDuration > 0 ? effectiveDuration : 1)}
+                onChange={(e) => onSeekSec(Number(e.target.value))}
+                style={{ flex: 1 }}
+              />
+              <span className="kural-mono" style={{ fontSize: '12px', color: 'var(--ink-secondary)', minWidth: '40px', textAlign: 'right' }}>
+                {formatTimestamp(Math.round(effectiveDuration * 1000))}
+              </span>
+            </div>
+          ) : (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '10px',
+                flexWrap: 'wrap',
+                fontSize: '12.5px',
+                color: 'var(--ink-secondary)',
+              }}
+            >
+              <span>
+                No source audio or rendered Car M4A is cached for this talk yet. Upload an audio/video file (up to 50 MB) or pair your Mac M4 Pro daemon to listen.
+              </span>
+              {onUploadAudio && (
+                <>
+                  <input
+                    ref={uploadInputRef}
+                    type="file"
+                    accept="audio/*,video/*"
+                    hidden
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (file) onUploadAudio(file);
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="kural-btn-outline"
+                    disabled={uploadingAudio}
+                    onClick={() => uploadInputRef.current?.click()}
+                  >
+                    <Upload size={14} aria-hidden="true" />
+                    {uploadingAudio ? 'Uploading…' : 'Upload audio/video'}
+                  </button>
+                </>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Registered Dual-Baseline VAD Timeline */}
@@ -299,7 +514,7 @@ export function PaceView({
               </div>
               {renderJobs.map((job) => {
                 const isPlayable = job.status === 'completed' && Boolean(job.output_path);
-                const mediaHref = isPlayable && mediaUrlForJob ? mediaUrlForJob(job.id) : null;
+                const mediaHref = isPlayable && mediaUrlForJob ? mediaUrlForJob(job) : null;
                 return (
                   <div
                     key={job.id}

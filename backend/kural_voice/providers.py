@@ -24,7 +24,46 @@ from kural_core.contracts import MediaRef
 SARVAM_TTS_MAX_CHARS = 2500
 FISH_TTS_MAX_CHARS = 4000
 ELEVENLABS_MAX_CHUNK_SEC = 300.0  # Voice Changer v2 accepts <= 5 minutes per request
-DEFAULT_ELEVENLABS_VOICE_ID = "21m00Tcm4TlvDq8ikWAM"
+# Premade George voice (works on free and paid ElevenLabs API plans; library voices return 402 on free).
+DEFAULT_ELEVENLABS_VOICE_ID = "JBFqnCBsd6RMkjVDRZzb"
+
+_ELEVENLABS_ACCENT_ALIASES: dict[str, str] = {
+    "us": "american",
+    "en-us": "american",
+    "en_us": "american",
+    "american": "american",
+    "uk": "british",
+    "gb": "british",
+    "en-gb": "british",
+    "en_gb": "british",
+    "british": "british",
+    "au": "australian",
+    "en-au": "australian",
+    "australian": "australian",
+    "ca": "canadian",
+    "en-ca": "canadian",
+    "canadian": "canadian",
+    "in": "indian",
+    "en-in": "indian",
+    "indian": "indian",
+    "ng": "nigerian",
+    "nigerian": "nigerian",
+    "scottish": "scottish",
+    "za": "south_african",
+    "en-za": "south_african",
+    "south_african": "south_african",
+    "south african": "south_african",
+}
+
+
+def normalize_elevenlabs_accent(raw: Any) -> str | None:
+    """Map UI/BCP-47 accent labels onto ElevenLabs Voice Changer v2 enum values."""
+    if raw is None:
+        return None
+    cleaned = str(raw).strip().lower()
+    if not cleaned:
+        return None
+    return _ELEVENLABS_ACCENT_ALIASES.get(cleaned)
 
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.?!।\n])\s+")
 
@@ -223,8 +262,8 @@ class ElevenLabsVoiceChangerClient:
     """ElevenLabs Voice Changer v2 (``eleven_voice_changer_v2``) HTTP adapter.
 
     UI sliders represent *preservation* for melody/cadence (100% = keep source intact),
-    whereas Voice Changer v2 defines ``melody``/``cadence`` from ``0`` (follow source)
-    to ``1`` (adopt target), so values are inverted accordingly.
+    whereas Voice Changer v2 defines ``melody_strength``/``cadence_strength`` from ``0``
+    (follow source) to ``1`` (adopt target), so values are inverted accordingly.
     """
 
     BASE_URL = "https://api.elevenlabs.io/v1/voice-changer"
@@ -256,15 +295,15 @@ class ElevenLabsVoiceChangerClient:
         headers = {"xi-api-key": self.api_key}
         form_data: dict[str, str] = {
             "model_id": self.MODEL_ID,
-            "mode": "speech",
+            "voice_changer_mode": "speech",
             "accent_strength": f"{accent_strength:.2f}",
-            "melody": f"{round(1.0 - melody_keep, 2):.2f}",
-            "cadence": f"{round(1.0 - cadence_keep, 2):.2f}",
+            "melody_strength": f"{round(1.0 - melody_keep, 2):.2f}",
+            "cadence_strength": f"{round(1.0 - cadence_keep, 2):.2f}",
             "remove_background_noise": str(bool(params.get("remove_background_noise", False))).lower(),
         }
-        target_accent = params.get("target_accent")
-        if target_accent:
-            form_data["accent"] = str(target_accent).strip()
+        normalized_accent = normalize_elevenlabs_accent(params.get("target_accent"))
+        if normalized_accent:
+            form_data["target_accent"] = normalized_accent
         files = {"audio": (filename, audio_bytes, "audio/mpeg")}
 
         if self._client is not None:
@@ -301,12 +340,16 @@ class SarvamDubClient:
         language_code: str,
         opts: dict[str, Any],
     ) -> bytes:
+        raw_pace = float(opts.get("pace", 1.0))
+        pace = max(0.5, min(2.0, raw_pace))
+        speaker = str(opts.get("speaker") or "shubh").strip().lower() or "shubh"
         payload = {
             "text": chunk,
             "language_code": language_code or "hi-IN",
             "model": str(opts.get("model") or "bulbul:v3"),
-            "speaker": str(opts.get("speaker") or "shubh"),
-            "pace": float(opts.get("pace", 1.0)),
+            "speaker": speaker,
+            "pace": pace,
+            "enable_preprocessing": True,
         }
         headers = {"api-subscription-key": self.api_key}
         resp = await client.post(
@@ -684,11 +727,12 @@ class VoiceProviderDispatcher:
         duration_sec: float | None = None,
     ) -> tuple[bytes, str, bool]:
         """Return ``(content_bytes, file_ext, used_live_api)``."""
-        if (
-            audio_provider == "elevenlabs_vc_v2"
-            and self._keys.get("elevenlabs")
-            and (audio_bytes or (source_path is not None and source_path.is_file()))
-        ):
+        if audio_provider == "elevenlabs_vc_v2" and self._keys.get("elevenlabs"):
+            if not audio_bytes and not (source_path is not None and source_path.is_file()):
+                raise ValueError(
+                    "ElevenLabs Voice Changer requires cached source audio for this video. "
+                    "Upload an audio/video file or run a render/daemon download first."
+                )
             client = ElevenLabsVoiceChangerClient(
                 self._keys["elevenlabs"], client=self._client
             )
@@ -738,24 +782,39 @@ class VoiceProviderDispatcher:
                         idx += 1
                 return await _concat_mp3_chunks(mp3_parts), "mp3", True
             if audio_bytes is None:
-                placeholder = f"KURAL_VOICE_{'PREVIEW' if is_preview else 'OUTPUT'}:{job_id}:{audio_provider}:offline".encode()
-                return placeholder, "m4a", False
+                raise ValueError(
+                    "ElevenLabs Voice Changer requires cached source audio for this video. "
+                    "Upload an audio/video file or run a render/daemon download first."
+                )
             content, ext = await client.convert(audio_bytes, filename, params)
             return content, ext, True
 
-        if audio_provider == "sarvam_dub" and self._keys.get("sarvam") and transcript_text.strip():
+        if audio_provider == "sarvam_dub" and self._keys.get("sarvam"):
+            if not transcript_text.strip():
+                raise ValueError(
+                    "Sarvam Dub requires a transcript for this video. Run transcription first."
+                )
             client = SarvamDubClient(self._keys["sarvam"], client=self._client)
             content, ext = await client.synthesize(
                 transcript_text, language_code=language_code or "hi-IN", params=params
             )
             return content, ext, True
 
-        if audio_provider == "krisp_ac" and self._keys.get("krisp") and audio_bytes:
+        if audio_provider == "krisp_ac" and self._keys.get("krisp"):
+            if not audio_bytes:
+                raise ValueError(
+                    "Krisp Accent Conversion requires cached source audio for this video. "
+                    "Upload an audio/video file or run a render/daemon download first."
+                )
             client = KrispAccentClient(self._keys["krisp"], client=self._client)
             content, ext = await client.convert(audio_bytes, filename)
             return content, ext, True
 
-        if audio_provider == "fish_s2_pro" and self._keys.get("fish") and transcript_text.strip():
+        if audio_provider == "fish_s2_pro" and self._keys.get("fish"):
+            if not transcript_text.strip():
+                raise ValueError(
+                    "Fish Audio S2.1 Pro requires a transcript for this video. Run transcription first."
+                )
             client = FishAudioS2Client(self._keys["fish"], client=self._client)
             content, ext = await client.synthesize(transcript_text, params=params)
             return content, ext, True

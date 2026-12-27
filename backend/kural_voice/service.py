@@ -15,6 +15,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import httpx
 from pydantic import BaseModel, Field
 from ulid import ULID
 
@@ -61,7 +62,7 @@ class VoicePreviewRequest(BaseModel):
     heygen_precision: bool = False
     params: dict[str, Any] = Field(
         default_factory=lambda: {
-            "target_accent": "US",
+            "target_accent": "american",
             "accent_strength": 65,
             "melody_preservation": 80,
             "cadence_preservation": 85,
@@ -410,7 +411,52 @@ class VoiceService:
                         }
                     )
                 )
-            raise
+            raise VoiceGateError(str(exc)[:500], status_code=502) from exc
+        except ValueError as exc:
+            await self._safe_reconcile(preview_ledger_id, actual_cost_micros=0)
+            with contextlib.suppress(Exception):
+                await self.deps.jobs.update_voice_job(
+                    job.model_copy(
+                        update={
+                            "status": "failed",
+                            "actual_cost_micros": 0,
+                            "error_message": str(exc)[:500],
+                            "completed_at": datetime.now(UTC),
+                        }
+                    )
+                )
+            raise VoiceGateError(str(exc)[:500], status_code=422) from exc
+        except httpx.HTTPStatusError as exc:
+            detail = exc.response.text.strip()[:300] or str(exc)
+            msg = f"Voice provider error ({exc.response.status_code}): {detail}"
+            await self._safe_reconcile(preview_ledger_id, actual_cost_micros=billed_micros)
+            with contextlib.suppress(Exception):
+                await self.deps.jobs.update_voice_job(
+                    job.model_copy(
+                        update={
+                            "status": "failed",
+                            "actual_cost_micros": billed_micros,
+                            "error_message": msg[:500],
+                            "completed_at": datetime.now(UTC),
+                        }
+                    )
+                )
+            raise VoiceGateError(msg[:500], status_code=502) from exc
+        except RuntimeError as exc:
+            msg = str(exc)[:500]
+            await self._safe_reconcile(preview_ledger_id, actual_cost_micros=billed_micros)
+            with contextlib.suppress(Exception):
+                await self.deps.jobs.update_voice_job(
+                    job.model_copy(
+                        update={
+                            "status": "failed",
+                            "actual_cost_micros": billed_micros,
+                            "error_message": msg,
+                            "completed_at": datetime.now(UTC),
+                        }
+                    )
+                )
+            raise VoiceGateError(msg, status_code=502) from exc
         except Exception as exc:
             await self._safe_reconcile(preview_ledger_id, actual_cost_micros=billed_micros)
             with contextlib.suppress(Exception):

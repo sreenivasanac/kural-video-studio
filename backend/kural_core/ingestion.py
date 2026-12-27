@@ -290,8 +290,9 @@ def parse_webvtt(
 class YtDlpWrapper:
     """Async local ``yt-dlp`` wrapper using ``create_subprocess_exec`` (never shell)."""
 
-    def __init__(self, binary: str = "yt-dlp") -> None:
+    def __init__(self, binary: str = "yt-dlp", cookies_file: str | None = None) -> None:
         self.binary = binary
+        self.cookies_file = (cookies_file or "").strip() or None
 
     def is_available(self) -> bool:
         return shutil.which(self.binary) is not None
@@ -299,9 +300,12 @@ class YtDlpWrapper:
     async def _run(self, args: list[str], timeout_sec: float = 120.0) -> tuple[int, str, str]:
         if not self.is_available():
             raise RuntimeError(f"'{self.binary}' is not installed or not on PATH.")
+        cmd_args = list(args)
+        if self.cookies_file and Path(self.cookies_file).is_file():
+            cmd_args = ["--cookies", self.cookies_file, *cmd_args]
         proc = await asyncio.create_subprocess_exec(
             self.binary,
-            *args,
+            *cmd_args,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
@@ -380,7 +384,13 @@ class YtDlpWrapper:
             timeout_sec=300.0,
         )
         if rc != 0:
-            raise RuntimeError(f"yt-dlp audio download failed ({rc}): {stderr.strip()}")
+            err_text = stderr.strip()
+            if "Sign in to confirm" in err_text or "not a bot" in err_text:
+                raise RuntimeError(
+                    "YouTube blocked this cloud server IP (bot check). Upload the audio/video file "
+                    "directly in Studio or pair your Mac M4 Pro daemon in Settings."
+                )
+            raise RuntimeError(f"yt-dlp audio download failed ({rc}): {err_text}")
 
         matches = sorted(
             p for p in out_dir.glob(f"{video_id}.*") if p.suffix.lower() not in {".part", ".ytdl"}
@@ -420,7 +430,13 @@ class YtDlpWrapper:
             timeout_sec=600.0,
         )
         if rc != 0:
-            raise RuntimeError(f"yt-dlp video download failed ({rc}): {stderr.strip()}")
+            err_text = stderr.strip()
+            if "Sign in to confirm" in err_text or "not a bot" in err_text:
+                raise RuntimeError(
+                    "YouTube blocked this cloud server IP (bot check). Upload the audio/video file "
+                    "directly in Studio or pair your Mac M4 Pro daemon in Settings."
+                )
+            raise RuntimeError(f"yt-dlp video download failed ({rc}): {err_text}")
 
         matches = sorted(
             p
