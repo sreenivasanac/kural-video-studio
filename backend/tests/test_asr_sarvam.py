@@ -406,7 +406,7 @@ async def test_api_run_video_asr_persists_transcript_and_cost_ledger(
 
 
 @pytest.mark.asyncio
-async def test_captions_fallback_still_enforces_budget_and_gemini_disabled(
+async def test_captions_fallback_still_enforces_budget_and_gemini_enabled(
     authed_client: httpx.AsyncClient,
     test_settings: object,
 ) -> None:
@@ -415,8 +415,9 @@ async def test_captions_fallback_still_enforces_budget_and_gemini_disabled(
     from kural_core.db import create_engine_and_sessionmaker
     from kural_core.models import Video as VideoModel
 
-    # Text-only Gemini adapter must stay unavailable until audio upload lands in M3
-    assert GeminiASRAdapter(api_key="fake-gemini-key").is_available() is False
+    # M3 enables Gemini audio ASR via inline base64 / resumable Files API when API key is set
+    assert GeminiASRAdapter(api_key="fake-gemini-key").is_available() is True
+    assert GeminiASRAdapter(api_key="").is_available() is False
 
     assert isinstance(test_settings, AppSettings)
     wav_path = test_settings.media_path / "audio" / "budget_fb.wav"

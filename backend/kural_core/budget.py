@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Literal
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kural_core.contracts import (
@@ -46,6 +47,11 @@ class BudgetReservation:
     estimated_cost_micros: int
     category: CostCategory
     provider: str
+
+
+# Process-wide lock protecting shared daily/monthly ledger totals across concurrent queues on SQLite.
+_SHARED_BUDGET_LOCK = asyncio.Lock()
+_PG_BUDGET_ADVISORY_KEY = 72_819_403
 
 
 class BudgetGuard:
@@ -150,68 +156,75 @@ class BudgetGuard:
                 spent_micros=0,
             )
 
-        # 2. Daily & monthly cap checks
-        summary = await self.get_spend_summary(session, now=now)
-        daily_cap = usd_to_micros(budget_config.daily_cap_usd)
-        monthly_cap = usd_to_micros(budget_config.monthly_budget_usd)
+        # Serialize shared daily/monthly cap check + reservation across all queues & workers.
+        # Postgres uses a transaction-scoped advisory lock; SQLite pairs a process lock with WAL.
+        async with _SHARED_BUDGET_LOCK:
+            bind = session.get_bind()
+            if bind is not None and bind.dialect.name == "postgresql":
+                await session.execute(text(f"SELECT pg_advisory_xact_lock({_PG_BUDGET_ADVISORY_KEY})"))
 
-        if summary["daily_spent_micros"] + estimated_cost_micros > daily_cap:
-            raise BudgetExceededError(
-                scope="daily",
-                requested_micros=estimated_cost_micros,
-                limit_micros=daily_cap,
-                spent_micros=summary["daily_spent_micros"],
-            )
+            # 2. Daily & monthly cap checks
+            summary = await self.get_spend_summary(session, now=now)
+            daily_cap = usd_to_micros(budget_config.daily_cap_usd)
+            monthly_cap = usd_to_micros(budget_config.monthly_budget_usd)
 
-        if summary["monthly_spent_micros"] + estimated_cost_micros > monthly_cap:
-            raise BudgetExceededError(
-                scope="monthly",
-                requested_micros=estimated_cost_micros,
-                limit_micros=monthly_cap,
-                spent_micros=summary["monthly_spent_micros"],
-            )
-
-        # 3. Optional batch queue total cap check
-        queue_obj: BatchQueue | None = None
-        if batch_queue_id is not None:
-            queue_obj = await session.get(BatchQueue, batch_queue_id)
-            queue_limit = (
-                max_queue_cost_micros
-                if max_queue_cost_micros is not None
-                else (queue_obj.max_total_cost_micros if queue_obj is not None else None)
-            )
-            queue_spent = queue_obj.spent_cost_micros if queue_obj is not None else 0
-            if queue_limit is not None and queue_spent + estimated_cost_micros > queue_limit:
+            if summary["daily_spent_micros"] + estimated_cost_micros > daily_cap:
                 raise BudgetExceededError(
-                    scope="queue",
+                    scope="daily",
                     requested_micros=estimated_cost_micros,
-                    limit_micros=queue_limit,
-                    spent_micros=queue_spent,
+                    limit_micros=daily_cap,
+                    spent_micros=summary["daily_spent_micros"],
                 )
 
-        # Reserve immediately using actual_cost_micros = estimated_cost_micros until reconciled.
-        entry = CostLedger(
-            video_id=video_id,
-            batch_queue_id=batch_queue_id,
-            category=category,
-            provider=provider,
-            units_consumed=units_estimated,
-            unit_type=unit_type,
-            estimated_cost_micros=estimated_cost_micros,
-            actual_cost_micros=estimated_cost_micros,
-            is_preview=is_preview,
-        )
-        session.add(entry)
-        if queue_obj is not None:
-            queue_obj.spent_cost_micros += estimated_cost_micros
-        await session.flush()
+            if summary["monthly_spent_micros"] + estimated_cost_micros > monthly_cap:
+                raise BudgetExceededError(
+                    scope="monthly",
+                    requested_micros=estimated_cost_micros,
+                    limit_micros=monthly_cap,
+                    spent_micros=summary["monthly_spent_micros"],
+                )
 
-        return BudgetReservation(
-            ledger_id=entry.id,
-            estimated_cost_micros=estimated_cost_micros,
-            category=category,
-            provider=provider,
-        )
+            # 3. Optional batch queue total cap check
+            queue_obj: BatchQueue | None = None
+            if batch_queue_id is not None:
+                queue_obj = await session.get(BatchQueue, batch_queue_id)
+                queue_limit = (
+                    max_queue_cost_micros
+                    if max_queue_cost_micros is not None
+                    else (queue_obj.max_total_cost_micros if queue_obj is not None else None)
+                )
+                queue_spent = queue_obj.spent_cost_micros if queue_obj is not None else 0
+                if queue_limit is not None and queue_spent + estimated_cost_micros > queue_limit:
+                    raise BudgetExceededError(
+                        scope="queue",
+                        requested_micros=estimated_cost_micros,
+                        limit_micros=queue_limit,
+                        spent_micros=queue_spent,
+                    )
+
+            # Reserve immediately using actual_cost_micros = estimated_cost_micros until reconciled.
+            entry = CostLedger(
+                video_id=video_id,
+                batch_queue_id=batch_queue_id,
+                category=category,
+                provider=provider,
+                units_consumed=units_estimated,
+                unit_type=unit_type,
+                estimated_cost_micros=estimated_cost_micros,
+                actual_cost_micros=estimated_cost_micros,
+                is_preview=is_preview,
+            )
+            session.add(entry)
+            if queue_obj is not None:
+                queue_obj.spent_cost_micros += estimated_cost_micros
+            await session.flush()
+
+            return BudgetReservation(
+                ledger_id=entry.id,
+                estimated_cost_micros=estimated_cost_micros,
+                category=category,
+                provider=provider,
+            )
 
     async def reconcile_actual(
         self,

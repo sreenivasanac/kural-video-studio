@@ -9,7 +9,7 @@ with zero rewrite.
 from __future__ import annotations
 
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Literal, Protocol, runtime_checkable
 
@@ -175,6 +175,33 @@ class CostLedgerPort(Protocol):
         """Persist a ledger row and return its ID."""
         ...
 
+    async def reserve_entry(
+        self,
+        *,
+        video_id: str | None,
+        category: CostCategory,
+        provider: str,
+        units_estimated: float,
+        unit_type: Literal["audio_sec", "tokens", "credits", "gpu_sec"],
+        estimated_cost_micros: int,
+        is_preview: bool = False,
+    ) -> tuple[bool, str | None, str | None]:
+        """Atomically check budget caps and reserve spend.
+
+        Returns ``(allowed, ledger_entry_id, reason_if_denied)``.
+        """
+        ...
+
+    async def reconcile_entry(
+        self,
+        entry_id: str,
+        *,
+        actual_cost_micros: int,
+        units_consumed: float | None = None,
+    ) -> None:
+        """Replace a reserved entry's estimate with reconciled actual cost."""
+        ...
+
 
 @runtime_checkable
 class StoragePort(Protocol):
@@ -191,6 +218,10 @@ class StoragePort(Protocol):
         ...
 
     async def asset_exists(self, relative_path: str) -> bool:
+        ...
+
+    async def read_asset(self, relative_path: str) -> bytes | None:
+        """Read bytes stored at relative_path, or None if missing / invalid."""
         ...
 
 
@@ -210,6 +241,12 @@ class JobStatusPort(Protocol):
     async def update_voice_job(self, job: VoiceJobRecord) -> VoiceJobRecord:
         ...
 
+    async def compare_and_swap_voice_job(
+        self, expected_status: VoiceJobStatus, job: VoiceJobRecord
+    ) -> bool:
+        """Atomically update ``job`` only if its stored status equals ``expected_status``."""
+        ...
+
 
 @dataclass(slots=True)
 class VoiceServiceDeps:
@@ -220,6 +257,9 @@ class VoiceServiceDeps:
     jobs: JobStatusPort
     secret_key: str = "kural-dev-voice-secret"
     confirmation_ttl_minutes: int = 15
+    provider_keys: dict[str, str] = field(default_factory=dict)
+    auto_execute_confirmed: bool = False
+    http_client: Any | None = None
 
 
 # ---------------------------------------------------------------------------

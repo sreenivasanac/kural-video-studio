@@ -19,3 +19,4 @@ apps/web/test-shots/
 .impeccable/hook.cache.json
 
 backend/media_cache/
+.build/

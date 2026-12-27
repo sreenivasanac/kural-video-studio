@@ -6026,6 +6026,48 @@
         ]
       }
     },
+    "/api/queues/{queue_id}/retry-failed": {
+      "post": {
+        "operationId": "retry_failed_batch_queue_api_queues__queue_id__retry_failed_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "queue_id",
+            "required": true,
+            "schema": {
+              "title": "Queue Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchQueueResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retry Failed Batch Queue",
+        "tags": [
+          "queues"
+        ]
+      }
+    },
     "/api/renders": {
       "get": {
         "operationId": "list_render_jobs_api_renders_get",
@@ -7069,6 +7111,46 @@
         "summary": "Transform Video Transcript",
         "tags": [
           "videos"
+        ]
+      }
+    },
+    "/api/voice/assets/{asset_path}": {
+      "get": {
+        "operationId": "stream_voice_asset_api_voice_assets__asset_path__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_path",
+            "required": true,
+            "schema": {
+              "title": "Asset Path",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stream Voice Asset",
+        "tags": [
+          "voice"
         ]
       }
     },

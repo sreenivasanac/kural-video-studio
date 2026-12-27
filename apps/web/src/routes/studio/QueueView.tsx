@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react';
-import { Pause, Play, Plus, Trash2 } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Pause, Play, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import {
   formatMicrosUsd,
   usdToMicros,
@@ -29,6 +29,7 @@ export interface QueueViewProps {
   }) => Promise<boolean | void> | boolean | void;
   onToggleQueueStatus: (queueId: string) => void;
   onCancelQueue: (queueId: string) => void;
+  onRetryQueue?: (queueId: string) => void;
 }
 
 export function QueueView({
@@ -37,15 +38,23 @@ export function QueueView({
   onCreateQueue,
   onToggleQueueStatus,
   onCancelQueue,
+  onRetryQueue,
 }: QueueViewProps) {
   const [sourceUrl, setSourceUrl] = useState('');
   const [queueName, setQueueName] = useState('');
   const [sourceType, setSourceType] = useState<'playlist' | 'channel' | 'url_list'>('playlist');
-  const [presetId, setPresetId] = useState<string>(presets[0]?.id ?? '');
+  const [presetId, setPresetId] = useState<string>('');
   const [stages, setStages] = useState<BatchStage[]>(['ingest', 'asr', 'summary', 'car_m4a']);
   const [maxItemUsd, setMaxItemUsd] = useState(0.5);
   const [maxTotalUsd, setMaxTotalUsd] = useState(3.0);
   const [submitting, setSubmitting] = useState(false);
+
+  // Reset stale sample/deleted preset selections once live presets hydrate from SQLite.
+  useEffect(() => {
+    if (presetId !== '' && !presets.some((p) => p.id === presetId)) {
+      setPresetId('');
+    }
+  }, [presetId, presets]);
 
   function toggleStage(stage: BatchStage) {
     setStages((prev) =>
@@ -264,6 +273,9 @@ export function QueueView({
           queue.max_total_cost_micros > 0
             ? Math.min(100, Math.round((queue.spent_cost_micros / queue.max_total_cost_micros) * 100))
             : 0;
+        const hasRetryable =
+          queue.status !== 'cancelled' &&
+          queue.items.some((i) => i.status === 'failed' || i.status === 'skipped_budget');
 
         return (
           <div key={queue.id} className="kural-panel">
@@ -279,6 +291,16 @@ export function QueueView({
                 <span className="kural-mono" style={{ fontSize: '12.5px', color: 'var(--ink-secondary)' }}>
                   {formatMicrosUsd(queue.spent_cost_micros)} / {formatMicrosUsd(queue.max_total_cost_micros)} cap
                 </span>
+                {hasRetryable && onRetryQueue && (
+                  <button
+                    type="button"
+                    className="kural-btn-outline"
+                    onClick={() => onRetryQueue(queue.id)}
+                  >
+                    <RotateCcw size={14} />
+                    Retry failed
+                  </button>
+                )}
                 <button
                   type="button"
                   className="kural-btn-outline"

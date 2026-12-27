@@ -12,12 +12,13 @@ from typing import Literal
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
 from fastapi import Depends, HTTPException, Request, status
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from kural_core.asr import (
     ASRRouter,
     CaptionsASRAdapter,
+    GeminiASRAdapter,
     IndicConformerAdapter,
     KaptureV3Adapter,
     SarvamSaarasV4Adapter,
@@ -140,18 +141,17 @@ def build_llm_router(settings: AppSettings) -> LLMRouter:
     router.register("claude_cli", ClaudeCLIAdapter())
     router.register("ollama", OllamaAdapter())
     router.register("lmstudio", LMStudioAdapter())
-    router.register("apple_fm", AppleFMAdapter())
+    router.register("apple_fm", AppleFMAdapter(bearer_secret=settings.kural_apple_bridge_secret))
     return router
 
 
 def build_asr_router(settings: AppSettings) -> ASRRouter:
-    """Construct the pluggable ``ASRRouter`` from environment settings.
-
-    Note: ``GeminiASRAdapter`` is omitted until audio upload (Files API) lands in M3.
-    """
+    """Construct the pluggable ``ASRRouter`` from environment settings."""
     router = ASRRouter()
     router.register(CaptionsASRAdapter())
     router.register(SarvamSaarasV4Adapter(settings.sarvam_api_key))
+    router.register(GeminiASRAdapter(settings.gemini_api_key, model="gemini-3.5-flash"))
+    router.register(GeminiASRAdapter(settings.gemini_api_key, model="gemini-3-pro"))
     router.register(IndicConformerAdapter())
     router.register(ShrutiAdapter())
     router.register(KaptureV3Adapter(settings.kapture_api_key))
@@ -274,6 +274,58 @@ class SQLAlchemyCostLedgerAdapter:
             await session.commit()
             return entry.id
 
+    async def reserve_entry(
+        self,
+        *,
+        video_id: str | None,
+        category: CostCategory,
+        provider: str,
+        units_estimated: float,
+        unit_type: Literal["audio_sec", "tokens", "credits", "gpu_sec"],
+        estimated_cost_micros: int,
+        is_preview: bool = False,
+    ) -> tuple[bool, str | None, str | None]:
+        from kural_core.budget import BudgetExceededError
+
+        async with self._session_factory() as session:
+            gs = await session.get(GlobalSettings, "default")
+            cb_raw = (gs.settings_json or {}).get("compute_budget", {}) if gs else {}
+            budget_cfg = ComputeAndBudgetConfig.model_validate(cb_raw)
+            try:
+                res = await self._guard.check_and_reserve(
+                    session,
+                    category=category,
+                    provider=provider,
+                    units_estimated=units_estimated,
+                    unit_type=unit_type,
+                    estimated_cost_micros=estimated_cost_micros,
+                    budget_config=budget_cfg,
+                    video_id=video_id,
+                    is_preview=is_preview,
+                    explicitly_confirmed=not is_preview,
+                )
+                await session.commit()
+                return True, res.ledger_id, None
+            except BudgetExceededError as exc:
+                await session.rollback()
+                return False, None, str(exc)
+
+    async def reconcile_entry(
+        self,
+        entry_id: str,
+        *,
+        actual_cost_micros: int,
+        units_consumed: float | None = None,
+    ) -> None:
+        async with self._session_factory() as session:
+            await self._guard.reconcile_actual(
+                session,
+                entry_id,
+                actual_cost_micros=actual_cost_micros,
+                units_consumed=units_consumed,
+            )
+            await session.commit()
+
 
 class LocalDiskStorageAdapter:
     """Adapts local media cache + SQLAlchemy metadata to ``kural_core.contracts.StoragePort``."""
@@ -345,7 +397,7 @@ class LocalDiskStorageAdapter:
     async def save_asset(self, relative_path: str, content: bytes) -> str:
         full_path = (self._media_dir / relative_path).resolve()
         root = self._media_dir.resolve()
-        if not str(full_path).startswith(str(root)):
+        if not full_path.is_relative_to(root):
             raise ValueError("Asset path escapes media cache directory.")
         full_path.parent.mkdir(parents=True, exist_ok=True)
         full_path.write_bytes(content)
@@ -354,9 +406,16 @@ class LocalDiskStorageAdapter:
     async def asset_exists(self, relative_path: str) -> bool:
         full_path = (self._media_dir / relative_path).resolve()
         root = self._media_dir.resolve()
-        if not str(full_path).startswith(str(root)):
+        if not full_path.is_relative_to(root):
             return False
         return full_path.exists()
+
+    async def read_asset(self, relative_path: str) -> bytes | None:
+        full_path = (self._media_dir / relative_path).resolve()
+        root = self._media_dir.resolve()
+        if not full_path.is_relative_to(root) or not full_path.is_file():
+            return None
+        return full_path.read_bytes()
 
 
 class SQLAlchemyVoiceJobStore:
@@ -452,6 +511,33 @@ class SQLAlchemyVoiceJobStore:
             await session.refresh(row)
             return self._to_record(row)
 
+    async def compare_and_swap_voice_job(
+        self, expected_status: str, job: VoiceJobRecord
+    ) -> bool:
+        async with self._session_factory() as session:
+            res = await session.execute(
+                update(VoiceJob)
+                .where(VoiceJob.id == job.id, VoiceJob.status == expected_status)
+                .values(
+                    status=job.status,
+                    params_json=job.params_json,
+                    preview_asset_path=job.preview_asset_path,
+                    confirmation_token_hash=job.confirmation_token_hash,
+                    confirmation_expires_at=job.confirmation_expires_at,
+                    confirmed_at=job.confirmed_at,
+                    actual_cost_micros=job.actual_cost_micros,
+                    output_asset_path=job.output_asset_path,
+                    error_message=job.error_message,
+                    completed_at=job.completed_at,
+                )
+                .execution_options(synchronize_session=False)
+            )
+            if res.rowcount != 1:
+                await session.rollback()
+                return False
+            await session.commit()
+            return True
+
 
 def build_voice_service_deps(
     session_factory: async_sessionmaker[AsyncSession],
@@ -463,6 +549,16 @@ def build_voice_service_deps(
         storage=LocalDiskStorageAdapter(session_factory, settings.media_path),
         jobs=SQLAlchemyVoiceJobStore(session_factory),
         secret_key=settings.kural_secret_key,
+        provider_keys={
+            "elevenlabs": settings.elevenlabs_api_key,
+            "sarvam": settings.sarvam_api_key,
+            "krisp": settings.krisp_api_key,
+            "fish": settings.fish_api_key,
+            "modal_token_id": settings.modal_token_id,
+            "modal_token_secret": settings.modal_token_secret,
+            "heygen": settings.heygen_api_key,
+        },
+        auto_execute_confirmed=settings.kural_auto_voice_worker,
     )
 
 

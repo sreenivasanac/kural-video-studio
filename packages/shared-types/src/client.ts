@@ -778,6 +778,14 @@ export function createKuralApiClient(
       return mapBatchQueueFromApi(row);
     },
 
+    retryBatchQueue: async (queueId: string): Promise<BatchQueue> => {
+      const row = await request<JsonDict>(
+        `/api/queues/${encodeURIComponent(queueId)}/retry-failed`,
+        { method: 'POST' },
+      );
+      return mapBatchQueueFromApi(row);
+    },
+
     // Voice Studio (Mandatory 30s Preview + Explicit Cost Confirm Gate)
     createVoicePreview: (
       body: CreateVoicePreviewRequest,
