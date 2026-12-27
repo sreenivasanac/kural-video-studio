@@ -176,6 +176,19 @@ export class LiveAudioPacer {
   private zeroAccumMs = 0;
   private source: LivePacerSource = 'idle';
   private onStateChange?: (state: LivePacerState) => void;
+  private handleVisibilityChange = (): void => {
+    if (typeof document !== 'undefined' && document.hidden && this.el) {
+      this.controller.reset();
+      ensurePitchPreservation(this.el);
+      this.el.playbackRate = this.pacing.base_speed;
+      this.onStateChange?.({
+        mode: 'SPEECH',
+        currentRate: this.pacing.base_speed,
+        targetRate: this.pacing.base_speed,
+        source: this.source,
+      });
+    }
+  };
 
   constructor(initial: PacingConfig, onStateChange?: (state: LivePacerState) => void) {
     this.pacing = { ...initial };
@@ -203,6 +216,9 @@ export class LiveAudioPacer {
     if (!el) return;
     ensurePitchPreservation(el);
     this.setupAudioGraph(el);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', this.handleVisibilityChange);
+    }
     this.startLoop();
   }
 
@@ -216,6 +232,9 @@ export class LiveAudioPacer {
 
   detach(): void {
     this.stopLoop();
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+    }
     if (this.el) {
       try {
         ensurePitchPreservation(this.el);
@@ -324,6 +343,10 @@ export class LiveAudioPacer {
       const dtMs = Math.min(120, Math.max(0, now - this.lastTickMs));
       this.lastTickMs = now;
       if (this.el && !this.el.paused && !this.el.ended) {
+        if (typeof document !== 'undefined' && document.hidden) {
+          this.rafId = window.requestAnimationFrame(tick);
+          return;
+        }
         let prob: number | null = null;
         if (this.source === 'webaudio') {
           prob = this.sampleWebAudioProb(this.el, dtMs);

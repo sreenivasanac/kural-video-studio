@@ -7172,9 +7172,26 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "audio/mp4": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
               }
             },
-            "description": "Successful Response"
+            "description": "Full source audio or video stream."
+          },
+          "206": {
+            "content": {
+              "audio/mp4": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Partial byte-range media response."
           },
           "422": {
             "content": {

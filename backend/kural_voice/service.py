@@ -413,19 +413,23 @@ class VoiceService:
                 )
             raise VoiceGateError(str(exc)[:500], status_code=502) from exc
         except ValueError as exc:
-            await self._safe_reconcile(preview_ledger_id, actual_cost_micros=0)
+            await self._safe_reconcile(preview_ledger_id, actual_cost_micros=billed_micros)
             with contextlib.suppress(Exception):
                 await self.deps.jobs.update_voice_job(
                     job.model_copy(
                         update={
                             "status": "failed",
-                            "actual_cost_micros": 0,
+                            "actual_cost_micros": billed_micros,
                             "error_message": str(exc)[:500],
                             "completed_at": datetime.now(UTC),
                         }
                     )
                 )
-            raise VoiceGateError(str(exc)[:500], status_code=422) from exc
+            # If audio spend already occurred (e.g. malformed upstream JSON), report 502 instead of 422.
+            raise VoiceGateError(
+                str(exc)[:500],
+                status_code=502 if billed_micros > 0 else 422,
+            ) from exc
         except httpx.HTTPStatusError as exc:
             detail = exc.response.text.strip()[:300] or str(exc)
             msg = f"Voice provider error ({exc.response.status_code}): {detail}"

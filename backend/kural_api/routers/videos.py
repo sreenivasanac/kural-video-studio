@@ -143,7 +143,7 @@ async def _persist_upload_file(
                 tmp.write(chunk)
         if total_bytes == 0:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded file is empty.")
-        dest_path = dest_dir / f"{video_id}{ext}"
+        dest_path = (dest_dir / f"{video_id}_{ULID()}{ext}").resolve()
         tmp_path.replace(dest_path)
         tmp_path = None
         return dest_path, total_bytes, hasher.hexdigest(), ext
@@ -489,6 +489,7 @@ async def upload_video_media(
     clean_channel = (channel_name or "").strip() or "Uploaded Media"
     audio_dir = settings.media_path / "audio"
     dest_path, byte_size, sha256, ext = await _persist_upload_file(file, audio_dir, vid_id)
+    committed = False
     try:
         duration_sec = await YtDlpWrapper(cookies_file=settings.kural_ytdlp_cookies_file).probe_duration_sec(
             dest_path
@@ -523,10 +524,12 @@ async def upload_video_media(
         )
         session.add(video)
         await session.commit()
+        committed = True
         await session.refresh(video)
         return _video_summary_dto(video)
     except Exception:
-        dest_path.unlink(missing_ok=True)
+        if not committed:
+            dest_path.unlink(missing_ok=True)
         raise
 
 
@@ -544,29 +547,63 @@ async def attach_video_media(
         raise HTTPException(status_code=404, detail="Video not found.")
     audio_dir = settings.media_path / "audio"
     dest_path, byte_size, sha256, ext = await _persist_upload_file(file, audio_dir, video.id)
-    duration_sec = await YtDlpWrapper(cookies_file=settings.kural_ytdlp_cookies_file).probe_duration_sec(
-        dest_path
-    )
-    cache_info = dict(video.media_cache_json or {})
-    cache_info.update(
-        {
-            "local_path": str(dest_path),
-            "byte_size": byte_size,
-            "sha256": sha256,
-            "cache_host": "server",
-        }
-    )
-    if ext in _VIDEO_EXTS:
-        cache_info["video_local_path"] = str(dest_path)
-    video.media_cache_json = cache_info
-    if duration_sec > 0 and not video.duration_sec:
-        video.duration_sec = duration_sec
-    await session.commit()
+    committed = False
+    old_cache = dict(video.media_cache_json or {})
+    old_paths = {
+        str(old_cache[k])
+        for k in ("local_path", "video_local_path")
+        if old_cache.get(k)
+    }
+    try:
+        duration_sec = await YtDlpWrapper(cookies_file=settings.kural_ytdlp_cookies_file).probe_duration_sec(
+            dest_path
+        )
+        cache_info = dict(old_cache)
+        cache_info.update(
+            {
+                "local_path": str(dest_path),
+                "byte_size": byte_size,
+                "sha256": sha256,
+                "cache_host": "server",
+            }
+        )
+        if ext in _VIDEO_EXTS:
+            cache_info["video_local_path"] = str(dest_path)
+        else:
+            cache_info.pop("video_local_path", None)
+        video.media_cache_json = cache_info
+        if duration_sec > 0 and not video.duration_sec:
+            video.duration_sec = duration_sec
+        await session.commit()
+        committed = True
+    except Exception:
+        if not committed:
+            dest_path.unlink(missing_ok=True)
+        raise
+    # Remove superseded files only after commit succeeds so failures never lose existing media.
+    media_root = settings.media_path.resolve()
+    for old_raw in old_paths:
+        if old_raw != str(dest_path):
+            old_path = Path(old_raw).resolve()
+            if old_path.is_relative_to(media_root) and old_path.is_file():
+                old_path.unlink(missing_ok=True)
     await session.refresh(video)
     return _video_summary_dto(video)
 
 
-@router.get("/videos/{video_id}/media")
+@router.get(
+    "/videos/{video_id}/media",
+    responses={
+        200: {
+            "description": "Full source audio or video stream.",
+            "content": {"audio/mp4": {"schema": {"type": "string", "format": "binary"}}},
+        },
+        206: {
+            "description": "Partial byte-range media response.",
+            "content": {"audio/mp4": {"schema": {"type": "string", "format": "binary"}}},
+        },
+    },
+)
 @router.head("/videos/{video_id}/media", include_in_schema=False)
 async def stream_video_source_media(
     video_id: str,
@@ -579,10 +616,14 @@ async def stream_video_source_media(
     if video is None:
         raise HTTPException(status_code=404, detail="Video not found.")
     cache = video.media_cache_json or {}
-    raw_path = cache.get("local_path") or cache.get("video_local_path")
-    if not raw_path:
+    media_path: Path | None = None
+    for key in ("local_path", "video_local_path"):
+        cand = cache.get(key)
+        if cand and Path(str(cand)).is_file():
+            media_path = _resolve_media_path(str(cand), settings.media_path)
+            break
+    if media_path is None:
         raise HTTPException(status_code=404, detail="No cached source media for this video.")
-    media_path = _resolve_media_path(str(raw_path), settings.media_path)
     media_type = _EXT_MIME_TYPES.get(media_path.suffix.lower(), "application/octet-stream")
     return stream_file_with_range(
         media_path,
@@ -596,9 +637,8 @@ async def stream_video_source_media(
 async def demo_seed_videos(
     _user: User = Depends(require_scope("ingest")),
     session: AsyncSession = Depends(get_db_session),
-    settings: AppSettings = Depends(get_app_settings),
 ) -> list[VideoSummaryItem]:
-    videos = await seed_sample_talks(session, media_dir=settings.media_path)
+    videos = await seed_sample_talks(session)
     return [_video_summary_dto(v) for v in videos]
 
 

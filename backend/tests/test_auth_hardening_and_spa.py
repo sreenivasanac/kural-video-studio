@@ -25,7 +25,7 @@ from kural_api.deps import (
 )
 from kural_api.main import create_app
 from kural_core.config import AppSettings
-from kural_core.models import User, WebAuthnChallenge, WebAuthnCredential
+from kural_core.models import User, Video, WebAuthnChallenge, WebAuthnCredential
 
 
 def _b64u(data: bytes) -> str:
@@ -713,7 +713,7 @@ async def test_media_upload_range_streaming_samples_and_head_root(
         )
         assert bad_ext.status_code == 415
 
-        # Valid audio upload -> has_cached_audio=True and HTTP 206 streaming
+        # Valid audio upload -> has_cached_audio=True, absolute stored path, and HTTP 206 streaming
         audio_bytes = b"0123456789fake-m4a-payload"
         uploaded = await client.post(
             "/api/videos/upload",
@@ -724,6 +724,10 @@ async def test_media_upload_range_streaming_samples_and_head_root(
         vid = uploaded.json()
         assert vid["has_cached_audio"] is True
         assert vid["source_platform"] == "upload"
+        async with app.state.session_factory() as session:
+            db_vid = await session.get(Video, vid["id"])
+            assert db_vid is not None
+            assert Path(db_vid.media_cache_json["local_path"]).is_absolute()
 
         media_head = await client.head(f"/api/videos/{vid['id']}/media")
         assert media_head.status_code == 200

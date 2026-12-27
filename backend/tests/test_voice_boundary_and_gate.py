@@ -539,3 +539,9 @@ async def test_voice_live_key_without_audio_fails_cleanly_and_assets_support_ran
         )
         assert bad.status_code == 416
 
+        huge = await client.get(
+            "/api/voice/assets/voice_previews/range_test.mp3",
+            headers={"Range": f"bytes={'9' * 5000}-"},
+        )
+        assert huge.status_code == 416
+

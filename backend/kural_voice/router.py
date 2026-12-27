@@ -65,23 +65,29 @@ def _build_asset_response(
             headers={**base_headers, "Content-Range": f"bytes */{total}"},
         )
     start_s, end_s = match.group(1), match.group(2)
-    if not start_s and not end_s:
+    if (not start_s and not end_s) or len(start_s) > 20 or len(end_s) > 20:
         return Response(
             status_code=416,
             headers={**base_headers, "Content-Range": f"bytes */{total}"},
         )
-    if start_s == "":
-        suffix = int(end_s)
-        if suffix <= 0:
-            return Response(
-                status_code=416,
-                headers={**base_headers, "Content-Range": f"bytes */{total}"},
-            )
-        start = max(0, total - suffix)
-        end = total - 1
-    else:
-        start = int(start_s)
-        end = min(int(end_s) if end_s else total - 1, total - 1)
+    try:
+        if start_s == "":
+            suffix = int(end_s)
+            if suffix <= 0:
+                return Response(
+                    status_code=416,
+                    headers={**base_headers, "Content-Range": f"bytes */{total}"},
+                )
+            start = max(0, total - suffix)
+            end = total - 1
+        else:
+            start = int(start_s)
+            end = min(int(end_s) if end_s else total - 1, total - 1)
+    except ValueError:
+        return Response(
+            status_code=416,
+            headers={**base_headers, "Content-Range": f"bytes */{total}"},
+        )
     if start >= total or start > end:
         return Response(
             status_code=416,

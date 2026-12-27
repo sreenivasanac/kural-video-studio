@@ -135,6 +135,7 @@ export function VoiceStudioPanel({
   const [jobApproved, setJobApproved] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const pendingAutoPlayRef = useRef(false);
+  const requestGenRef = useRef(0);
 
   const selectedEngine =
     VOICE_ENGINES.find((e) => e.id === engineId) ?? VOICE_ENGINES[0];
@@ -169,12 +170,14 @@ export function VoiceStudioPanel({
 
   // Reset preview & confirmation whenever audio parameters change
   function resetConfirmation() {
+    requestGenRef.current += 1;
     const el = audioRef.current;
     if (el) {
       el.pause();
       el.currentTime = 0;
     }
     pendingAutoPlayRef.current = false;
+    setLoadingPreview(false);
     setSpendConfirmed(false);
     setJobApproved(false);
     setLiveEstimateUsd(null);
@@ -211,6 +214,7 @@ export function VoiceStudioPanel({
     setGateError(null);
     setAutoplayNotice(null);
     setLoadingPreview(true);
+    const reqGen = ++requestGenRef.current;
     try {
       const payload: VoiceRenderPayload = {
         audioProvider: engineId,
@@ -223,6 +227,7 @@ export function VoiceStudioPanel({
         estimatedTotalUsd: fallbackEstimate,
       };
       const res = await onGeneratePreview?.(payload);
+      if (reqGen !== requestGenRef.current) return;
       if (res && typeof res.estimatedTotalUsd === 'number') {
         setLiveEstimateUsd(Number(res.estimatedTotalUsd.toFixed(2)));
       }
@@ -236,11 +241,14 @@ export function VoiceStudioPanel({
         );
       }
     } catch (err) {
+      if (reqGen !== requestGenRef.current) return;
       setGateError(
         err instanceof Error ? err.message : 'Preview request failed.',
       );
     } finally {
-      setLoadingPreview(false);
+      if (reqGen === requestGenRef.current) {
+        setLoadingPreview(false);
+      }
     }
   }
 

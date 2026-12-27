@@ -155,6 +155,7 @@ export function StudioPage() {
   const mediaElRef = useRef<HTMLMediaElement | null>(null);
   const livePacerRef = useRef<LiveAudioPacer | null>(null);
   const topUploadInputRef = useRef<HTMLInputElement | null>(null);
+  const pendingPlayAfterSrcRef = useRef(false);
   const eventSourcesRef = useRef<Map<string, EventSource>>(new Map());
   const renderRefreshSeqRef = useRef(0);
   const lastAppliedRenderRefreshSeqRef = useRef(0);
@@ -621,7 +622,9 @@ export function StudioPage() {
       if (!livePacerRef.current) {
         livePacerRef.current = new LiveAudioPacer(config.pacing, setLivePacerState);
       }
-      livePacerRef.current.setSegments(activeTranscript.segments);
+      livePacerRef.current.setSegments(
+        activeTranscript.provider === 'pending' ? [] : activeTranscript.segments,
+      );
       livePacerRef.current.updatePacing(config.pacing);
       livePacerRef.current.attach(el);
       return () => {
@@ -654,11 +657,16 @@ export function StudioPage() {
     }
   }, [mode, playing]);
 
-  // Reset elapsed timer when source URL swaps
+  // Reset elapsed timer when source URL swaps while preserving explicit Play requests.
   useEffect(() => {
     setMediaCurrentSec(0);
     setMediaDurationSec(0);
-    setPlaying(false);
+    if (pendingPlayAfterSrcRef.current) {
+      pendingPlayAfterSrcRef.current = false;
+      setPlaying(Boolean(activeMediaSrc));
+    } else {
+      setPlaying(false);
+    }
   }, [activeMediaSrc]);
 
   // Real playback control (no silent fake timer)
@@ -1666,6 +1674,10 @@ export function StudioPage() {
                     }}
                     onOpenCarListen={() => updateParams({ mode: 'car' })}
                     onPlayArtifact={(job) => {
+                      const nextUrl = resolveJobMediaUrl(job);
+                      if (nextUrl !== activeMediaSrc) {
+                        pendingPlayAfterSrcRef.current = true;
+                      }
                       setSelectedMediaJobId(job.id);
                       setAudioMode('paced');
                       setPlaying(true);
