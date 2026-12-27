@@ -666,6 +666,8 @@ class GeminiASRAdapter:
     ) -> list[TranscriptSegmentContract]:
         cleaned = raw_text.strip()
         if not cleaned:
+            if expect_json:
+                raise RuntimeError("Gemini returned empty transcript output.")
             return []
         if cleaned.startswith("```"):
             lines = cleaned.splitlines()
@@ -673,11 +675,10 @@ class GeminiASRAdapter:
                 cleaned = "\n".join(
                     ln for ln in lines[1:] if not ln.strip().startswith("```")
                 ).strip()
-        looks_like_json = cleaned.startswith(("[", "{"))
         try:
             parsed = json.loads(cleaned)
         except json.JSONDecodeError as exc:
-            if expect_json and looks_like_json:
+            if expect_json:
                 raise RuntimeError("Gemini returned incomplete or malformed JSON transcript.") from exc
             parsed = None
 
@@ -711,7 +712,7 @@ class GeminiASRAdapter:
                 return segments
             if expect_json:
                 raise RuntimeError("Gemini returned JSON without valid transcript segments.")
-        elif expect_json and looks_like_json:
+        elif expect_json:
             raise RuntimeError("Gemini returned unexpected JSON shape for transcript segments.")
 
         return [

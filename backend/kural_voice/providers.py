@@ -29,6 +29,19 @@ DEFAULT_ELEVENLABS_VOICE_ID = "21m00Tcm4TlvDq8ikWAM"
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.?!।\n])\s+")
 
 
+class PartialProviderUsageError(RuntimeError):
+    """Raised when a chunked voice synthesis fails after completing >=1 paid chunk."""
+
+    def __init__(self, message: str, *, completed_chunks: int, total_chunks: int) -> None:
+        super().__init__(message)
+        self.completed_chunks = completed_chunks
+        self.total_chunks = max(1, total_chunks)
+
+    @property
+    def completed_ratio(self) -> float:
+        return max(0.0, min(1.0, self.completed_chunks / self.total_chunks))
+
+
 def split_text_chunks(text: str, max_chars: int) -> list[str]:
     """Split text into ordered chunks of at most ``max_chars`` without truncating content."""
     cleaned = text.strip()
@@ -52,6 +65,7 @@ def split_text_chunks(text: str, max_chars: int) -> list[str]:
                 else:
                     if current:
                         chunks.append(current)
+                        current = ""
                     if len(word) > max_chars:
                         for i in range(0, len(word), max_chars):
                             sub = word[i : i + max_chars]
@@ -300,17 +314,32 @@ class SarvamDubClient:
         if not chunks:
             raise RuntimeError("Sarvam TTS requires non-empty text.")
 
+        wav_parts: list[bytes] = []
         if self._client is not None:
-            wav_parts = [
-                await self._synthesize_one(self._client, ch, language_code, opts)
-                for ch in chunks
-            ]
+            for idx, ch in enumerate(chunks):
+                try:
+                    wav_parts.append(await self._synthesize_one(self._client, ch, language_code, opts))
+                except Exception as exc:
+                    if idx > 0:
+                        raise PartialProviderUsageError(
+                            f"Sarvam chunk {idx + 1}/{len(chunks)} failed: {exc}",
+                            completed_chunks=idx,
+                            total_chunks=len(chunks),
+                        ) from exc
+                    raise
         else:
             async with httpx.AsyncClient(timeout=self.timeout_sec) as client:
-                wav_parts = [
-                    await self._synthesize_one(client, ch, language_code, opts)
-                    for ch in chunks
-                ]
+                for idx, ch in enumerate(chunks):
+                    try:
+                        wav_parts.append(await self._synthesize_one(client, ch, language_code, opts))
+                    except Exception as exc:
+                        if idx > 0:
+                            raise PartialProviderUsageError(
+                                f"Sarvam chunk {idx + 1}/{len(chunks)} failed: {exc}",
+                                completed_chunks=idx,
+                                total_chunks=len(chunks),
+                            ) from exc
+                        raise
         return _concat_wav_bytes(wav_parts), "wav"
 
 
@@ -387,11 +416,32 @@ class FishAudioS2Client:
         if not chunks:
             raise RuntimeError("Fish Audio TTS requires non-empty text.")
 
+        mp3_parts: list[bytes] = []
         if self._client is not None:
-            mp3_parts = [await self._synthesize_one(self._client, ch, opts) for ch in chunks]
+            for idx, ch in enumerate(chunks):
+                try:
+                    mp3_parts.append(await self._synthesize_one(self._client, ch, opts))
+                except Exception as exc:
+                    if idx > 0:
+                        raise PartialProviderUsageError(
+                            f"Fish Audio chunk {idx + 1}/{len(chunks)} failed: {exc}",
+                            completed_chunks=idx,
+                            total_chunks=len(chunks),
+                        ) from exc
+                    raise
         else:
             async with httpx.AsyncClient(timeout=self.timeout_sec) as client:
-                mp3_parts = [await self._synthesize_one(client, ch, opts) for ch in chunks]
+                for idx, ch in enumerate(chunks):
+                    try:
+                        mp3_parts.append(await self._synthesize_one(client, ch, opts))
+                    except Exception as exc:
+                        if idx > 0:
+                            raise PartialProviderUsageError(
+                                f"Fish Audio chunk {idx + 1}/{len(chunks)} failed: {exc}",
+                                completed_chunks=idx,
+                                total_chunks=len(chunks),
+                            ) from exc
+                        raise
         return await _concat_mp3_chunks(mp3_parts), "mp3"
 
 
@@ -563,6 +613,45 @@ class VoiceProviderDispatcher:
         self._keys = dict(provider_keys or {})
         self._client = http_client
 
+    def has_live_heygen(self) -> bool:
+        return bool(self._keys.get("heygen"))
+
+    @staticmethod
+    def resolve_heygen_video_url(
+        media_ref: MediaRef | None,
+        params: dict[str, Any],
+        *,
+        is_preview: bool,
+        requested_duration_sec: float | None,
+    ) -> str:
+        """Select a range-matched video URL for HeyGen so previews never reuse/bill full videos."""
+        video_url = media_ref.remote_url if media_ref is not None else None
+        full_dur = float(media_ref.duration_sec) if media_ref is not None else 0.0
+        is_subrange = (
+            requested_duration_sec is not None
+            and full_dur > 0
+            and requested_duration_sec < full_dur - 1.0
+        )
+        if is_preview:
+            preview_clip = params.get("preview_clipped_video_url") or params.get("clipped_video_url")
+            if preview_clip:
+                return str(preview_clip)
+            raise RuntimeError(
+                "HeyGen requires a preview_clipped_video_url (or clipped_video_url) for previews "
+                "so full-length videos are never billed unintentionally."
+            )
+        if is_subrange:
+            full_clip = params.get("full_clipped_video_url")
+            if full_clip:
+                return str(full_clip)
+            raise RuntimeError(
+                "HeyGen requires a full_clipped_video_url for sub-range renders "
+                "(preview clips are never reused for longer ranges)."
+            )
+        if not video_url:
+            raise RuntimeError("HeyGen requires a valid video_url.")
+        return str(video_url)
+
     async def synthesize_audio(
         self,
         audio_provider: str,
@@ -579,8 +668,10 @@ class VoiceProviderDispatcher:
         duration_sec: float | None = None,
     ) -> tuple[bytes, str, bool]:
         """Return ``(content_bytes, file_ext, used_live_api)``."""
-        if audio_provider == "elevenlabs_vc_v2" and self._keys.get("elevenlabs") and (
-            audio_bytes or (source_path is not None and source_path.is_file())
+        if (
+            audio_provider == "elevenlabs_vc_v2"
+            and self._keys.get("elevenlabs")
+            and (audio_bytes or (source_path is not None and source_path.is_file()))
         ):
             client = ElevenLabsVoiceChangerClient(
                 self._keys["elevenlabs"], client=self._client
@@ -593,6 +684,10 @@ class VoiceProviderDispatcher:
             ):
                 # Voice Changer v2 caps individual uploads at 5 minutes; chunk and re-stitch.
                 mp3_parts: list[bytes] = []
+                total_chunks = max(
+                    1,
+                    int((float(duration_sec) + ELEVENLABS_MAX_CHUNK_SEC - 1e-6) // ELEVENLABS_MAX_CHUNK_SEC),
+                )
                 with tempfile.TemporaryDirectory(prefix="kural_elchunk_") as tmpdir:
                     cursor_ms = range_start_ms
                     remaining = float(duration_sec)
@@ -606,9 +701,18 @@ class VoiceProviderDispatcher:
                             start_ms=cursor_ms,
                             duration_sec=chunk_dur,
                         )
-                        part_bytes, _ext = await client.convert(
-                            slice_path.read_bytes(), f"{job_id}_c{idx:03d}.mp3", params
-                        )
+                        try:
+                            part_bytes, _ext = await client.convert(
+                                slice_path.read_bytes(), f"{job_id}_c{idx:03d}.mp3", params
+                            )
+                        except Exception as exc:
+                            if idx > 0:
+                                raise PartialProviderUsageError(
+                                    f"ElevenLabs chunk {idx + 1}/{total_chunks} failed: {exc}",
+                                    completed_chunks=idx,
+                                    total_chunks=total_chunks,
+                                ) from exc
+                            raise
                         mp3_parts.append(part_bytes)
                         cursor_ms += int(round(chunk_dur * 1000))
                         remaining -= chunk_dur
@@ -675,22 +779,16 @@ class VoiceProviderDispatcher:
             )
             return content, ext, True
 
-        if lipsync_provider == "heygen" and self._keys.get("heygen") and video_url:
-            clipped_url = params.get("clipped_video_url")
-            full_dur = float(media_ref.duration_sec) if media_ref is not None else 0.0
-            is_subrange = (
-                requested_duration_sec is not None
-                and full_dur > 0
-                and requested_duration_sec < full_dur - 1.0
+        if lipsync_provider == "heygen" and self._keys.get("heygen"):
+            selected_url = self.resolve_heygen_video_url(
+                media_ref,
+                params,
+                is_preview=is_preview,
+                requested_duration_sec=requested_duration_sec,
             )
-            if (is_preview or is_subrange) and not clipped_url:
-                raise RuntimeError(
-                    "HeyGen requires a clipped_video_url for previews or sub-range renders "
-                    "so full-length videos are never billed unintentionally."
-                )
             client = HeyGenVideoClient(self._keys["heygen"], client=self._client)
             content, ext = await client.render(
-                video_url=str(clipped_url or video_url),
+                video_url=selected_url,
                 target_language=str(params.get("target_language") or "English"),
                 precision=bool(params.get("heygen_precision", False)),
             )

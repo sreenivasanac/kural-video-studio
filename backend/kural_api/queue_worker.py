@@ -109,7 +109,10 @@ class BatchQueueWorker:
         task = asyncio.create_task(self.run_queue(queue_id), name=f"kural-queue-{queue_id}")
         self._tasks[queue_id] = task
 
-        def _on_done(_t: asyncio.Task[None], qid: str = queue_id) -> None:
+        def _on_done(finished_task: asyncio.Task[None], qid: str = queue_id) -> None:
+            # Only the currently registered task may clear or re-trigger the slot.
+            if self._tasks.get(qid) is not finished_task:
+                return
             self._tasks.pop(qid, None)
             if qid in self._rerun_requested:
                 self._rerun_requested.discard(qid)
@@ -761,22 +764,6 @@ class BatchQueueWorker:
                     keyterms=keyterms,
                     provider_chain=[pid],
                 )
-                if llm_ledger_id is not None:
-                    async with self._budget_lock(queue_id), self._session_factory() as session:
-                        await self._guard.reconcile_actual(
-                            session,
-                            llm_ledger_id,
-                            actual_cost_micros=resp.cost_usd_micros,
-                            units_consumed=float(resp.input_tokens + resp.output_tokens),
-                        )
-                        it = await session.get(BatchQueueItem, item_id)
-                        if it is not None:
-                            it.estimated_cost_micros = max(
-                                it.estimated_cost_micros, resp.cost_usd_micros
-                            )
-                            it.actual_cost_micros += resp.cost_usd_micros
-                        await session.commit()
-                break
             except asyncio.CancelledError:
                 if llm_ledger_id is not None and not provider_invoked:
                     with contextlib.suppress(Exception):
@@ -790,24 +777,45 @@ class BatchQueueWorker:
                 # Reconcile completed map calls before releasing only the unused remainder.
                 total_partial_cost += exc.cost_usd_micros
                 if llm_ledger_id is not None:
-                    async with self._budget_lock(queue_id), self._session_factory() as session:
-                        await self._guard.reconcile_actual(
-                            session,
-                            llm_ledger_id,
-                            actual_cost_micros=exc.cost_usd_micros,
-                            units_consumed=float(exc.input_tokens + exc.output_tokens),
-                        )
-                        it = await session.get(BatchQueueItem, item_id)
-                        if it is not None:
-                            it.actual_cost_micros += exc.cost_usd_micros
-                        await session.commit()
+                    with contextlib.suppress(Exception):
+                        async with self._budget_lock(queue_id), self._session_factory() as session:
+                            await self._guard.reconcile_actual(
+                                session,
+                                llm_ledger_id,
+                                actual_cost_micros=exc.cost_usd_micros,
+                                units_consumed=float(exc.input_tokens + exc.output_tokens),
+                            )
+                            it = await session.get(BatchQueueItem, item_id)
+                            if it is not None:
+                                it.actual_cost_micros += exc.cost_usd_micros
+                            await session.commit()
                 continue
             except Exception:  # noqa: BLE001
                 if llm_ledger_id is not None:
-                    async with self._budget_lock(queue_id), self._session_factory() as session:
-                        await self._guard.release_reservation(session, llm_ledger_id)
-                        await session.commit()
+                    with contextlib.suppress(Exception):
+                        async with self._budget_lock(queue_id), self._session_factory() as session:
+                            await self._guard.release_reservation(session, llm_ledger_id)
+                            await session.commit()
                 continue
+
+            # Keep accounting outside provider fallback handling so a DB hiccup after a paid
+            # response never zeros the reservation or invokes another paid provider.
+            if llm_ledger_id is not None:
+                async with self._budget_lock(queue_id), self._session_factory() as session:
+                    await self._guard.reconcile_actual(
+                        session,
+                        llm_ledger_id,
+                        actual_cost_micros=resp.cost_usd_micros,
+                        units_consumed=float(resp.input_tokens + resp.output_tokens),
+                    )
+                    it = await session.get(BatchQueueItem, item_id)
+                    if it is not None:
+                        it.estimated_cost_micros = max(
+                            it.estimated_cost_micros, resp.cost_usd_micros
+                        )
+                        it.actual_cost_micros += resp.cost_usd_micros
+                    await session.commit()
+            break
 
         if resp is not None:
             content_md = resp.content
@@ -815,7 +823,7 @@ class BatchQueueWorker:
             llm_provider = resp.provider
             llm_model = resp.model
             in_tok, out_tok = resp.input_tokens, resp.output_tokens
-            cost_micros, latency_ms = resp.cost_usd_micros, resp.latency_ms
+            cost_micros, latency_ms = resp.cost_usd_micros + total_partial_cost, resp.latency_ms
         else:
             content_md, structured = _extractive_fallback_summary(title, contract_segs, tpl_name)
             llm_provider = provider_chain[0] if provider_chain else "local"

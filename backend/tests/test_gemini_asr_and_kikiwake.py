@@ -220,3 +220,9 @@ async def test_gemini_polls_processing_file_and_rejects_truncated_json(tmp_path:
 
     with pytest.raises(RuntimeError, match="malformed JSON"):
         GeminiASRAdapter._parse_segment_json('[{"start_ms":0,"text":"unterminated', 60)
+    with pytest.raises(RuntimeError, match="empty"):
+        GeminiASRAdapter._parse_segment_json("", 60, expect_json=True)
+    with pytest.raises(RuntimeError, match="unexpected JSON"):
+        GeminiASRAdapter._parse_segment_json('"Unable to transcribe"', 60, expect_json=True)
+    with pytest.raises(RuntimeError, match="malformed JSON"):
+        GeminiASRAdapter._parse_segment_json("Plain text refusal", 60, expect_json=True)

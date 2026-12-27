@@ -520,6 +520,7 @@ class SQLAlchemyVoiceJobStore:
                 .where(VoiceJob.id == job.id, VoiceJob.status == expected_status)
                 .values(
                     status=job.status,
+                    params_json=job.params_json,
                     preview_asset_path=job.preview_asset_path,
                     confirmation_token_hash=job.confirmation_token_hash,
                     confirmation_expires_at=job.confirmation_expires_at,

@@ -426,6 +426,11 @@ async def test_voice_provider_clients_and_confirmed_execution() -> None:
     assert all(len(c) <= 250 for c in chunks)
     assert " ".join(chunks) == long_text
 
+    # Exact-multiple oversized token must not repeat preceding text
+    exact_mult = "hello " + ("x" * 5000) + " ending"
+    em_chunks = split_text_chunks(exact_mult, 2500)
+    assert em_chunks == ["hello", "x" * 2500, "x" * 2500, "ending"]
+
     # Full preview -> concurrent confirm (CAS) -> execute_confirmed_job completes once
     import asyncio
 
