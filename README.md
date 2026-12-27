@@ -2,7 +2,7 @@
 
 Kural Video Studio turns long-form YouTube and X videos into code-mixed transcripts, structured summaries, natural breath-preserving Car M4A and MP4 pacing, and opt-in voice conversion. It is built for listeners who follow multilingual Indian discourses (English, Hinglish, Tanglish, Tamil, Hindi, and Sanskrit) and want control over models, pacing, privacy, and spend.
 
-- Web app (planned production address, M4): `https://kural.pragnyalabs.com`
+- Web app: `https://kural.pragnyalabs.com`
 - Source code: `https://github.com/sreenivasanac/kural-video-studio`
 - Browser extension: unpacked Chrome and Comet MV3 side panel in `apps/extension/dist`
 
@@ -33,7 +33,13 @@ Obsidian and Kosha one-click exports are deferred past v1.
 
 ## Status
 
-Milestones 1 through 4 (hardening, WebAuthn passkeys, SPA serving, and deployment packaging) are complete and verified locally. Live Hetzner CX33 launch awaits owner confirmation.
+Milestones 1 through 4 are complete and live at `https://kural.pragnyalabs.com` (Hetzner CX33, `127.0.0.1:8080`, systemd `kural-video-studio.service`, `MemoryMax=1536M`).
+
+Verified live on `https://kural.pragnyalabs.com` (2026-12-26, `$0.00` live API spend):
+
+- HTTPS and headers: `GET /` returned HTTP `200` (`ttfb=0.897s`), `Cache-Control: no-cache, no-transform`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, and CSP. `/docs` falls back to the SPA without exposing Swagger UI.
+- Health and memory: `/api/health` returned `status="ok"`, `dev_mode=false`, `database="ok"`, `ffmpeg` available, and `yt-dlp` available (`~/.local/bin/yt-dlp`); systemd RSS sat at `117.7 MiB` out of `1536 MiB`.
+- Live Playwright and Umami: desktop (`1440x900`, `/` loaded in `3287ms`) and phone (`390x844`, `/` loaded in `1608ms`) checks passed interactive demo switching, real `/login` sign-in, all 6 Studio routes (`/app?mode=read|pace|voice|car|queue|settings`), and logout with `0` console/page/HTTP errors and `0` horizontal overflows. First-party Umami `/u/p.js` returned HTTP `200`, `/u/e` succeeded (`2xx`), and Postgres recorded the test visit.
 
 Verified in Milestone 4 (building on Milestones 1 through 3):
 
@@ -47,7 +53,6 @@ Earlier verified milestones:
 
 - Live Sarvam `saaras:v4` spike ([results](docs/research/sarvam-spike-results.md)): 3 real YouTube clips (`R3No-fFeiKs` 25 s Tanglish REST in 2.60 s with 46/46 timed words, `G320aawWnH4` 45 s Tamil Upanyasam 5-step Batch on AWS in 8.64 s with 83/83 timed words, and `kRVveygyTfw` 45 s English and Sanskrit 5-step Batch on AWS in 8.64 s with 111/111 timed words). Total estimated cost: `$0.009905`, with `0` null word timestamps across `240` words.
 - M4 Pro pacing render smoke (`G320aawWnH4` 45 s excerpt, `base_speed=1.25`, `pause_floor_ms=250`, `silence_speed=3.0`): `h264_videotoolbox` detected, `pysilero_vad` ran in `0.13 s` (`11` speech intervals), Car M4A rendered in `1.049 s` (`45,000 ms` to `35,000 ms`, `22.22%` trimmed, `287,104 bytes`, `-16.33 LUFS`).
-- Still open: first public launch on Hetzner CX33 (`kural.pragnyalabs.com`) and live desktop/phone end-to-end verification after launch approval.
 
 ## Quick start
 
