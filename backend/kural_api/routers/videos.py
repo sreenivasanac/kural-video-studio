@@ -85,6 +85,13 @@ from kural_core.models import (
 )
 from kural_core.seed import seed_sample_talks
 
+
+class _BinaryAudioResponse(Response):
+    """Binary response class so OpenAPI documents audio/video bytes instead of application/json."""
+
+    media_type = "audio/mp4"
+
+
 router = APIRouter(prefix="/api", tags=["videos"])
 _search_repo = SQLiteFTS5SearchRepo()
 
@@ -569,8 +576,6 @@ async def attach_video_media(
         )
         if ext in _VIDEO_EXTS:
             cache_info["video_local_path"] = str(dest_path)
-        else:
-            cache_info.pop("video_local_path", None)
         video.media_cache_json = cache_info
         if duration_sec > 0 and not video.duration_sec:
             video.duration_sec = duration_sec
@@ -580,10 +585,15 @@ async def attach_video_media(
         if not committed:
             dest_path.unlink(missing_ok=True)
         raise
-    # Remove superseded files only after commit succeeds so failures never lose existing media.
+    # Remove superseded files only after commit succeeds and only when no cache slot references them.
+    active_paths = {
+        str(cache_info[k])
+        for k in ("local_path", "video_local_path")
+        if cache_info.get(k)
+    }
     media_root = settings.media_path.resolve()
     for old_raw in old_paths:
-        if old_raw != str(dest_path):
+        if old_raw not in active_paths:
             old_path = Path(old_raw).resolve()
             if old_path.is_relative_to(media_root) and old_path.is_file():
                 old_path.unlink(missing_ok=True)
@@ -593,6 +603,7 @@ async def attach_video_media(
 
 @router.get(
     "/videos/{video_id}/media",
+    response_class=_BinaryAudioResponse,
     responses={
         200: {
             "description": "Full source audio or video stream.",
@@ -616,11 +627,16 @@ async def stream_video_source_media(
     if video is None:
         raise HTTPException(status_code=404, detail="Video not found.")
     cache = video.media_cache_json or {}
+    media_root = settings.media_path.resolve()
     media_path: Path | None = None
     for key in ("local_path", "video_local_path"):
         cand = cache.get(key)
-        if cand and Path(str(cand)).is_file():
-            media_path = _resolve_media_path(str(cand), settings.media_path)
+        if not cand:
+            continue
+        p = Path(str(cand))
+        resolved = p.resolve() if p.is_file() else (media_root / p).resolve()
+        if resolved.is_relative_to(media_root) and resolved.is_file():
+            media_path = _resolve_media_path(str(resolved), settings.media_path)
             break
     if media_path is None:
         raise HTTPException(status_code=404, detail="No cached source media for this video.")

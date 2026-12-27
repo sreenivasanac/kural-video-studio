@@ -7170,9 +7170,6 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
-              },
               "audio/mp4": {
                 "schema": {
                   "format": "binary",

@@ -90,6 +90,8 @@ export interface VoicePreviewCallbackResult {
   estimatedTotalUsd?: number;
   previewCostUsd?: number;
   previewUrl?: string | null;
+  confirmationExpiresAt?: string | null;
+  previewLabel?: string;
 }
 
 export interface VoiceStudioPanelProps {
@@ -126,6 +128,8 @@ export function VoiceStudioPanel({
   const [previewDuration, setPreviewDuration] = useState(30);
   const [previewHeard, setPreviewHeard] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewExpiresAtMs, setPreviewExpiresAtMs] = useState<number | null>(null);
+  const [previewLabel, setPreviewLabel] = useState<string | null>(null);
   const [liveEstimateUsd, setLiveEstimateUsd] = useState<number | null>(null);
   const [gateError, setGateError] = useState<string | null>(null);
   const [autoplayNotice, setAutoplayNotice] = useState<string | null>(null);
@@ -182,6 +186,8 @@ export function VoiceStudioPanel({
     setJobApproved(false);
     setLiveEstimateUsd(null);
     setPreviewUrl(null);
+    setPreviewExpiresAtMs(null);
+    setPreviewLabel(null);
     setPreviewPlaying(false);
     setPreviewSec(0);
     setPreviewDuration(30);
@@ -191,26 +197,7 @@ export function VoiceStudioPanel({
     setAutoplayNotice(null);
   }
 
-  async function togglePreview() {
-    if (loadingPreview) return;
-    const el = audioRef.current;
-
-    if (previewPlaying && el) {
-      el.pause();
-      return;
-    }
-
-    if (activeAudioSrc && el) {
-      setGateError(null);
-      setAutoplayNotice(null);
-      try {
-        await el.play();
-      } catch {
-        setAutoplayNotice('Browser blocked autoplay — press play directly on the audio control below.');
-      }
-      return;
-    }
-
+  async function generateNewPreview() {
     setGateError(null);
     setAutoplayNotice(null);
     setLoadingPreview(true);
@@ -235,6 +222,9 @@ export function VoiceStudioPanel({
         pendingAutoPlayRef.current = true;
         setCompareSource('converted');
         setPreviewUrl(res.previewUrl);
+        setPreviewLabel(res.previewLabel ?? null);
+        const expMs = res.confirmationExpiresAt ? Date.parse(res.confirmationExpiresAt) : NaN;
+        setPreviewExpiresAtMs(Number.isFinite(expMs) ? expMs : null);
       } else {
         setGateError(
           'No preview audio was returned for this selection. Check cached source audio or upload a file in Studio.',
@@ -250,6 +240,40 @@ export function VoiceStudioPanel({
         setLoadingPreview(false);
       }
     }
+  }
+
+  async function togglePreview() {
+    if (loadingPreview) return;
+    const el = audioRef.current;
+
+    if (previewPlaying && el) {
+      el.pause();
+      return;
+    }
+
+    const previewExpired =
+      previewExpiresAtMs !== null && Date.now() >= previewExpiresAtMs;
+    if (activeAudioSrc && el && !previewExpired) {
+      setGateError(null);
+      setAutoplayNotice(null);
+      try {
+        await el.play();
+      } catch {
+        setAutoplayNotice('Browser blocked autoplay — press play directly on the audio control below.');
+      }
+      return;
+    }
+
+    if (previewExpired) {
+      resetConfirmation();
+    }
+    await generateNewPreview();
+  }
+
+  async function handleRegeneratePreview() {
+    if (loadingPreview) return;
+    resetConfirmation();
+    await generateNewPreview();
   }
 
   function switchCompareSource(next: 'converted' | 'original') {
@@ -284,9 +308,14 @@ export function VoiceStudioPanel({
         `Confirmed (${formatUsd(estimatedTotal)} max) — queued ${selectedEngine.name}${lipsyncEnabled ? ' + MuseTalk 1.5' : ''}.`,
       );
     } catch (err) {
-      setGateError(
-        err instanceof Error ? err.message : 'Failed to confirm voice job.',
-      );
+      const message = err instanceof Error ? err.message : 'Failed to confirm voice job.';
+      if (/expired|403/i.test(message)) {
+        setPreviewUrl(null);
+        setPreviewExpiresAtMs(null);
+        setPreviewLabel(null);
+        setSpendConfirmed(false);
+      }
+      setGateError(message);
     } finally {
       setConfirming(false);
     }
@@ -553,6 +582,17 @@ export function VoiceStudioPanel({
                     : 'Play 30s sample'}
             </button>
 
+            {previewUrl && !isSample && (
+              <button
+                type="button"
+                className="kural-btn-outline"
+                disabled={loadingPreview}
+                onClick={() => void handleRegeneratePreview()}
+              >
+                Regenerate
+              </button>
+            )}
+
             {previewUrl && originalAudioUrl && (
               <div
                 role="group"
@@ -572,7 +612,9 @@ export function VoiceStudioPanel({
                     borderColor: compareSource === 'converted' ? 'var(--accent)' : undefined,
                   }}
                 >
-                  Converted ({selectedEngine.supportsSliders ? targetAccent : selectedEngine.supportsSpeaker ? sarvamSpeaker : 'preview'})
+                  {previewLabel
+                    ? `Converted: ${previewLabel}`
+                    : `Converted (${selectedEngine.supportsSliders ? targetAccent : selectedEngine.supportsSpeaker ? sarvamSpeaker : 'preview'})`}
                 </button>
                 <button
                   type="button"
@@ -650,9 +692,13 @@ export function VoiceStudioPanel({
 
           {previewHeard && activeAudioSrc && (
             <div style={{ fontSize: '12px', color: 'var(--jade)' }}>
-              Playing real {compareSource === 'original' ? 'original source' : selectedEngine.name} audio
+              Playing real{' '}
+              {compareSource === 'original'
+                ? 'original source'
+                : previewLabel || selectedEngine.name}{' '}
+              audio
               {isSample && compareSource === 'converted'
-                ? ' (pre-rendered demo clip — American and British ElevenLabs Voice Changer v2 samples bundled).'
+                ? '.'
                 : '. Check accent naturalness before approving full spend.'}
             </div>
           )}

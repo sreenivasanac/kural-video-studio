@@ -159,6 +159,7 @@ describe('Studio Workspace (/app)', () => {
       estimatedTotalUsd: 0.42,
       previewCostUsd: 0,
       previewUrl: '/samples/dushyanth-04-voice-american.mp3',
+      previewLabel: 'American (ElevenLabs VC v2 demo)',
     });
     render(
       <VoiceStudioPanel
@@ -176,6 +177,9 @@ describe('Studio Workspace (/app)', () => {
       const audio = screen.getByLabelText('30-second voice preview audio') as HTMLAudioElement;
       expect(audio.getAttribute('src')).toBe('/samples/dushyanth-04-voice-american.mp3');
     });
+    expect(
+      screen.getByRole('button', { name: /Converted: American \(ElevenLabs VC v2 demo\)/i }),
+    ).toBeInTheDocument();
     expect(onGeneratePreview).toHaveBeenCalledWith(
       expect.objectContaining({
         audioProvider: 'elevenlabs_vc_v2',

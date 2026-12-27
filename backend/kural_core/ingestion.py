@@ -397,7 +397,7 @@ class YtDlpWrapper:
         )
         if not matches:
             raise RuntimeError("yt-dlp completed but no output audio file was created.")
-        audio_path = matches[0]
+        audio_path = matches[0].resolve()
         raw_bytes = audio_path.read_bytes()
         duration_sec = await self.probe_duration_sec(audio_path)
         return MediaRef(
@@ -445,7 +445,7 @@ class YtDlpWrapper:
         )
         if not matches:
             raise RuntimeError("yt-dlp completed but no output video file was created.")
-        video_path = matches[0]
+        video_path = matches[0].resolve()
         duration_sec = await self.probe_duration_sec(video_path)
         byte_size = video_path.stat().st_size
         hasher = hashlib.sha256()

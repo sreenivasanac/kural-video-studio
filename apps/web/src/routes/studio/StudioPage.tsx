@@ -147,6 +147,7 @@ export function StudioPage() {
   const [mediaDurationSec, setMediaDurationSec] = useState(0);
   const [livePacerState, setLivePacerState] = useState<LivePacerState | null>(null);
   const [uploadingAudio, setUploadingAudio] = useState(false);
+  const [mediaRevision, setMediaRevision] = useState(0);
   const [isAskingQa, setIsAskingQa] = useState(false);
   const [runningAsr, setRunningAsr] = useState(false);
   const [selectedMediaJobId, setSelectedMediaJobId] = useState<string | null>(null);
@@ -156,6 +157,7 @@ export function StudioPage() {
   const livePacerRef = useRef<LiveAudioPacer | null>(null);
   const topUploadInputRef = useRef<HTMLInputElement | null>(null);
   const pendingPlayAfterSrcRef = useRef(false);
+  const playReqSeqRef = useRef(0);
   const eventSourcesRef = useRef<Map<string, EventSource>>(new Map());
   const renderRefreshSeqRef = useRef(0);
   const lastAppliedRenderRefreshSeqRef = useRef(0);
@@ -427,10 +429,11 @@ export function StudioPage() {
       return samplePath;
     }
     if (authenticated && !activeVideo.is_sample && activeVideo.has_cached_audio) {
-      return api.videoMediaUrl(activeVideo.id);
+      const baseMediaUrl = api.videoMediaUrl(activeVideo.id);
+      return mediaRevision > 0 ? `${baseMediaUrl}?v=${mediaRevision}` : baseMediaUrl;
     }
     return null;
-  }, [activeVideo.id, activeVideo.is_sample, activeVideo.has_cached_audio, activeVideo.media_cache_json, authenticated, api]);
+  }, [activeVideo.id, activeVideo.is_sample, activeVideo.has_cached_audio, activeVideo.media_cache_json, authenticated, api, mediaRevision]);
 
   // Keep selected audioMode valid whenever the active discourse or available artifacts change
   useEffect(() => {
@@ -669,9 +672,10 @@ export function StudioPage() {
     }
   }, [activeMediaSrc]);
 
-  // Real playback control (no silent fake timer)
+  // Real playback control (no silent fake timer); ignore AbortError from superseded play requests.
   useEffect(() => {
     const el = mediaElRef.current;
+    const reqSeq = ++playReqSeqRef.current;
     if (!activeMediaSrc || !el) {
       if (playing) setPlaying(false);
       return;
@@ -681,6 +685,7 @@ export function StudioPage() {
       const playRes = el.play();
       if (playRes && typeof playRes.then === 'function') {
         void playRes.catch(() => {
+          if (reqSeq !== playReqSeqRef.current) return;
           setPlaying(false);
           setStatusNotice('Press play on the audio bar to start playback.');
         });
@@ -879,6 +884,9 @@ export function StudioPage() {
       if (attachToActiveVideo && !activeVideo.is_sample) {
         const updated = await api.uploadMediaForVideo(activeVideo.id, file);
         setVideos((prev) => prev.map((v) => (v.id === updated.id ? updated : v)));
+        if (updated.id === activeVideo.id) {
+          setMediaRevision((r) => r + 1);
+        }
         setStatusNotice(`Attached source audio (${file.name}) to “${updated.title}”.`);
       } else {
         const created = await api.uploadVideoFile(file);
@@ -1111,22 +1119,35 @@ export function StudioPage() {
         estimatedTotalUsd: previewRes.estimated_full_cost_usd,
         previewCostUsd: previewRes.preview_cost_usd,
         previewUrl: previewRes.preview_url,
+        confirmationExpiresAt: previewRes.confirmation_expires_at,
       };
     }
 
     const previewMap = SAMPLE_VOICE_PREVIEWS[activeVideo.id];
-    const samplePreviewUrl =
-      payload.audioProvider === 'sarvam_dub'
-        ? previewMap?.sarvam_dub
-        : previewMap?.[payload.targetAccent ?? 'american'] ?? previewMap?.default;
+    const requestedAccent = payload.targetAccent ?? 'american';
+    let samplePreviewUrl: string | undefined;
+    let previewLabel = 'Bundled demo audio';
+    if (payload.audioProvider === 'sarvam_dub') {
+      samplePreviewUrl = previewMap?.sarvam_dub;
+      previewLabel = 'Sarvam bulbul:v3 demo';
+    } else if (
+      payload.audioProvider === 'elevenlabs_vc_v2' &&
+      (requestedAccent === 'american' || requestedAccent === 'british') &&
+      previewMap?.[requestedAccent]
+    ) {
+      samplePreviewUrl = previewMap[requestedAccent];
+      previewLabel = `${requestedAccent === 'british' ? 'British' : 'American'} (ElevenLabs VC v2 demo)`;
+    } else {
+      samplePreviewUrl = previewMap?.default;
+      previewLabel = 'American (ElevenLabs VC v2 demo fallback)';
+    }
     if (samplePreviewUrl) {
-      setStatusNotice(
-        `Loaded bundled ${payload.audioProvider === 'sarvam_dub' ? 'Sarvam bulbul:v3' : `${payload.targetAccent ?? 'american'} ElevenLabs VC v2`} demo audio ($0.00).`,
-      );
+      setStatusNotice(`Loaded ${previewLabel} ($0.00).`);
       return {
         estimatedTotalUsd: payload.estimatedTotalUsd,
         previewCostUsd: 0,
         previewUrl: samplePreviewUrl,
+        previewLabel,
       };
     }
 

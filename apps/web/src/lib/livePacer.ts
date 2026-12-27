@@ -321,6 +321,9 @@ export class LiveAudioPacer {
         }
       } else {
         this.zeroAccumMs = 0;
+        if (this.source === 'timeline_fallback') {
+          this.source = 'webaudio';
+        }
       }
     }
     const energy = Math.min(1, rms / 0.022);
@@ -348,7 +351,8 @@ export class LiveAudioPacer {
           return;
         }
         let prob: number | null = null;
-        if (this.source === 'webaudio') {
+        // Keep probing an existing WebAudio graph during fallback so genuine digital silence can recover.
+        if (this.source === 'webaudio' || mediaAudioGraphs.has(this.el)) {
           prob = this.sampleWebAudioProb(this.el, dtMs);
         }
         if (prob === null) {

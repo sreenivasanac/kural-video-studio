@@ -766,3 +766,53 @@ async def test_media_upload_range_streaming_samples_and_head_root(
                 files={"file": ("big.m4a", b"0123456789", "audio/mp4")},
             )
             assert too_big.status_code == 413
+
+        # Attaching audio to an uploaded MP4 preserves video_local_path and keeps the MP4 file on disk.
+        mp4_up = await client.post(
+            "/api/videos/upload",
+            data={"title": "Uploaded MP4", "channel_name": "Self"},
+            files={"file": ("clip.mp4", b"ftypmp42fakevideo", "video/mp4")},
+        )
+        assert mp4_up.status_code == 201
+        mp4_id = mp4_up.json()["id"]
+        async with app.state.session_factory() as session:
+            mp4_row = await session.get(Video, mp4_id)
+            assert mp4_row is not None
+            orig_mp4_path = Path(mp4_row.media_cache_json["video_local_path"])
+            assert orig_mp4_path.is_file()
+
+        reattached = await client.post(
+            f"/api/videos/{mp4_id}/media",
+            files={"file": ("better.m4a", b"M4Aaudio-replacement", "audio/mp4")},
+        )
+        assert reattached.status_code == 200
+        assert reattached.json()["has_cached_video"] is True
+        async with app.state.session_factory() as session:
+            mp4_after = await session.get(Video, mp4_id)
+            assert mp4_after is not None
+            assert mp4_after.media_cache_json["video_local_path"] == str(orig_mp4_path)
+            assert orig_mp4_path.is_file()
+
+        # Relative cached path (media_root-relative) streams with HTTP 206.
+        target_dir = Path(test_settings.kural_media_dir) / "audio"
+        target_dir.mkdir(parents=True, exist_ok=True)
+        abs_file = target_dir / f"{yt_id}_rel.m4a"
+        abs_file.write_bytes(b"RELAUDIO123456")
+        rel_under_root = str(Path("audio") / f"{yt_id}_rel.m4a")
+        async with app.state.session_factory() as session:
+            yt_row = await session.get(Video, yt_id)
+            assert yt_row is not None
+            yt_row.media_cache_json = {"local_path": rel_under_root}
+            await session.commit()
+        rel_resp = await client.get(
+            f"/api/videos/{yt_id}/media",
+            headers={"Range": "bytes=0-7"},
+        )
+        assert rel_resp.status_code == 206
+        assert rel_resp.content == b"RELAUDIO"
+
+        # OpenAPI documents binary audio/mp4 (no application/json) on GET /api/videos/{video_id}/media
+        schema = app.openapi()
+        media_200 = schema["paths"]["/api/videos/{video_id}/media"]["get"]["responses"]["200"]["content"]
+        assert "audio/mp4" in media_200
+        assert "application/json" not in media_200
