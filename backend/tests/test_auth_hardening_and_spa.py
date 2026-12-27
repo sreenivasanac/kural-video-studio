@@ -225,16 +225,21 @@ async def test_webauthn_passkey_lifecycle_and_replay_protection(
         assert pk["label"] == "MacBook Touch ID"
         assert pk["credential_id"] == fake_cred_b64
 
-        # Replaying the same registration challenge must fail with 400
-        replay = await client.post(
-            "/api/auth/passkeys/register/verify",
-            json={
-                "challenge_id": challenge_id,
-                "label": "Replay Attempt",
-                "credential": fake_cred_payload,
-            },
-        )
+        # Replaying the same registration challenge must fail with 400 before verifier runs
+        with patch(
+            "kural_api.routers.auth.verify_registration_response",
+            return_value=fake_verified_reg,
+        ) as mock_verify:
+            replay = await client.post(
+                "/api/auth/passkeys/register/verify",
+                json={
+                    "challenge_id": challenge_id,
+                    "label": "Replay Attempt",
+                    "credential": fake_cred_payload,
+                },
+            )
         assert replay.status_code == 400
+        mock_verify.assert_not_called()
 
         # Duplicate credential on a fresh challenge must fail with 409
         reg_opts2 = await client.post(
@@ -265,15 +270,20 @@ async def test_webauthn_passkey_lifecycle_and_replay_protection(
             assert ch_row is not None
             ch_row.expires_at = datetime.now(UTC) - timedelta(seconds=10)
             await session.commit()
-        exp_resp = await client.post(
-            "/api/auth/passkeys/register/verify",
-            json={
-                "challenge_id": exp_id,
-                "label": "Expired",
-                "credential": fake_cred_payload,
-            },
-        )
+        with patch(
+            "kural_api.routers.auth.verify_registration_response",
+            return_value=fake_verified_reg,
+        ) as mock_verify:
+            exp_resp = await client.post(
+                "/api/auth/passkeys/register/verify",
+                json={
+                    "challenge_id": exp_id,
+                    "label": "Expired",
+                    "credential": fake_cred_payload,
+                },
+            )
         assert exp_resp.status_code == 400
+        mock_verify.assert_not_called()
 
         # List passkeys
         listed = await client.get("/api/auth/passkeys")
@@ -300,15 +310,20 @@ async def test_webauthn_passkey_lifecycle_and_replay_protection(
             assert ch_other is not None
             ch_other.user_id = other_id
             await session.commit()
-        wrong_user = await client.post(
-            "/api/auth/passkeys/register/verify",
-            json={
-                "challenge_id": other_ch_id,
-                "label": "Hijack",
-                "credential": fake_cred_payload,
-            },
-        )
+        with patch(
+            "kural_api.routers.auth.verify_registration_response",
+            return_value=fake_verified_reg,
+        ) as mock_verify:
+            wrong_user = await client.post(
+                "/api/auth/passkeys/register/verify",
+                json={
+                    "challenge_id": other_ch_id,
+                    "label": "Hijack",
+                    "credential": fake_cred_payload,
+                },
+            )
         assert wrong_user.status_code == 400
+        mock_verify.assert_not_called()
 
         # Logout and sign in via Passkey assertion
         await client.post("/api/auth/logout")
@@ -417,6 +432,67 @@ async def test_pat_scope_enforcement_matrix(authed_client: AsyncClient) -> None:
         await authed_client.delete(f"/api/auth/tokens/{read_pat['id']}", headers=eh)
     ).status_code == 403
     assert (await authed_client.post("/api/videos/demo-seed", headers=eh)).status_code == 200
+
+    # Queue containing car_m4a requires pace scope on create, resume, and retry-failed
+    cookie_admin = await authed_client.post(
+        "/api/auth/login",
+        json={"email": "admin@kural.local", "password": DEV_DEFAULT_PASSWORD},
+    )
+    assert cookie_admin.status_code == 200
+    ingest_only_pat = (
+        await authed_client.post(
+            "/api/auth/tokens",
+            json={"name": "Ingest Only", "scopes": ["read", "ingest"]},
+        )
+    ).json()
+    car_queue = (
+        await authed_client.post(
+            "/api/queues",
+            json={
+                "name": "Car Audio Queue",
+                "source_type": "url_list",
+                "urls": ["https://youtu.be/Vedanta1234"],
+                "pipeline_stages": ["ingest", "car_m4a"],
+            },
+        )
+    ).json()
+    await authed_client.post(f"/api/queues/{car_queue['id']}/pause")
+    await authed_client.post("/api/auth/logout")
+    ih = {"Authorization": f"Bearer {ingest_only_pat['plaintext_token']}"}
+    assert (
+        await authed_client.post(
+            "/api/queues",
+            json={
+                "name": "Blocked Car Queue",
+                "source_type": "url_list",
+                "urls": ["https://youtu.be/Vedanta1234"],
+                "pipeline_stages": ["ingest", "car_m4a"],
+            },
+            headers=ih,
+        )
+    ).status_code == 403
+    assert (
+        await authed_client.post(f"/api/queues/{car_queue['id']}/resume", headers=ih)
+    ).status_code == 403
+    assert (
+        await authed_client.post(f"/api/queues/{car_queue['id']}/retry-failed", headers=ih)
+    ).status_code == 403
+    assert (
+        await authed_client.post(
+            "/api/queues",
+            json={
+                "name": "Ingest Only Queue",
+                "source_type": "url_list",
+                "urls": ["https://youtu.be/Vedanta1234"],
+                "pipeline_stages": ["ingest"],
+            },
+            headers=ih,
+        )
+    ).status_code == 201
+    assert (
+        await authed_client.post(f"/api/queues/{car_queue['id']}/resume", headers=eh)
+    ).status_code == 200
+
     assert (
         await authed_client.delete(f"/api/auth/tokens/{ext_pat['id']}", headers=eh)
     ).status_code == 204

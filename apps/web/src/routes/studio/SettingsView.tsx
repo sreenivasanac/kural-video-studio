@@ -826,6 +826,7 @@ export function SettingsView({
               className="kural-field"
               style={{ flex: 1, minWidth: '200px' }}
               value={passkeyLabel}
+              maxLength={120}
               onChange={(e) => setPasskeyLabel(e.target.value)}
               placeholder="MacBook Touch ID"
               aria-label="New passkey label"

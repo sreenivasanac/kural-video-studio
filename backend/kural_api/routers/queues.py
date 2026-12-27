@@ -50,6 +50,18 @@ def _queue_dto(row: BatchQueue) -> BatchQueueResponse:
     )
 
 
+def _require_pace_if_car_m4a(request: Request, pipeline_stages: list[str] | tuple[str, ...]) -> None:
+    if "car_m4a" not in pipeline_stages:
+        return
+    scopes: set[str] | None = getattr(request.state, "auth_scopes", None)
+    if scopes is None or "admin" in scopes or "*" in scopes or "pace" in scopes:
+        return
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="API token missing required scope(s): pace (needed for car_m4a queue stage).",
+    )
+
+
 async def _load_queue(session: AsyncSession, queue_id: str) -> BatchQueue:
     row = await session.scalar(
         select(BatchQueue)
@@ -69,6 +81,7 @@ async def create_batch_queue(
     session: AsyncSession = Depends(get_db_session),
     settings: AppSettings = Depends(get_app_settings),
 ) -> BatchQueueResponse:
+    _require_pace_if_car_m4a(request, payload.pipeline_stages)
     resolved_urls = [u.strip() for u in payload.urls if u.strip()]
     if (
         not resolved_urls
@@ -185,6 +198,7 @@ async def resume_batch_queue(
     row = await _load_queue(session, queue_id)
     if row.status not in {"paused", "queued"}:
         raise HTTPException(status_code=409, detail=f"Cannot resume queue in status '{row.status}'.")
+    _require_pace_if_car_m4a(request, list(row.pipeline_stages_json or []))
     row.status = "running"
     await session.commit()
     worker = getattr(request.app.state, "queue_worker", None)
@@ -204,6 +218,7 @@ async def retry_failed_batch_queue(
     row = await _load_queue(session, queue_id)
     if row.status == "cancelled":
         raise HTTPException(status_code=409, detail="Cannot retry items on a cancelled queue.")
+    _require_pace_if_car_m4a(request, list(row.pipeline_stages_json or []))
     retried = 0
     for item in row.items:
         if item.status in {"failed", "skipped_budget"}:

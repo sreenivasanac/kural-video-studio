@@ -146,8 +146,7 @@ Copy `.env.example` to `.env` (kept out of git, `chmod 600` on servers) and popu
 Generate an Argon2id password hash without placing the plaintext password on your command line:
 
 ```bash
-cd backend
-uv run kural-hash-password
+(cd backend && uv run kural-hash-password)
 ```
 
 For production (`KURAL_DEV_MODE=false`), set a non-default `KURAL_SECRET_KEY` of at least 32 characters and `KURAL_ADMIN_PASSWORD_HASH` before startup. Configure `KURAL_RP_ID`, `KURAL_RP_ORIGINS`, and `KURAL_CORS_ORIGINS` for your domain to enable WebAuthn passkeys.

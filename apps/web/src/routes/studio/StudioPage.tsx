@@ -143,6 +143,7 @@ export function StudioPage() {
   const [runningAsr, setRunningAsr] = useState(false);
   const [selectedMediaJobId, setSelectedMediaJobId] = useState<string | null>(null);
   const playIntervalRef = useRef<number | null>(null);
+  const passkeyMutationRevRef = useRef(0);
   const mediaElRef = useRef<HTMLMediaElement | null>(null);
   const eventSourcesRef = useRef<Map<string, EventSource>>(new Map());
   const renderRefreshSeqRef = useRef(0);
@@ -300,6 +301,7 @@ export function StudioPage() {
       if (cancelled) return;
       setAuthenticated(true);
 
+      const hydratePasskeyRev = passkeyMutationRevRef.current;
       const [vids, pr, kp, tp, dm, qs, rjs, cs, cl, pts, pks, dmSt] =
         await Promise.allSettled([
           api.listVideos(),
@@ -336,7 +338,9 @@ export function StudioPage() {
       if (cs.status === 'fulfilled') setCostSummary(cs.value);
       if (cl.status === 'fulfilled') setCostLedger(cl.value);
       if (pts.status === 'fulfilled') setPats(pts.value);
-      if (pks.status === 'fulfilled') setPasskeys(pks.value);
+      if (pks.status === 'fulfilled' && passkeyMutationRevRef.current === hydratePasskeyRev) {
+        setPasskeys(pks.value);
+      }
       if (dmSt.status === 'fulfilled') setDaemonStatus(dmSt.value);
     }
     void hydrateFromApi();
@@ -1843,6 +1847,7 @@ export function StudioPage() {
                         cred,
                         label,
                       );
+                      passkeyMutationRevRef.current += 1;
                       setPasskeys((prev) => [saved, ...prev]);
                       setPasskeyNotice(`Registered passkey "${saved.label}".`);
                     } catch (err) {
@@ -1864,6 +1869,7 @@ export function StudioPage() {
                   void api
                     .deletePasskey(id)
                     .then(() => {
+                      passkeyMutationRevRef.current += 1;
                       setPasskeys((prev) => prev.filter((pk) => pk.id !== id));
                       setPasskeyNotice('Passkey removed.');
                     })

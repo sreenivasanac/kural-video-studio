@@ -38,11 +38,20 @@ echo "3/4 Installing backend dependencies, migrating DB, and restarting service.
 ssh "$REMOTE_HOST" "bash -lc 'set -euo pipefail
   cd ${REMOTE_DIR}/backend
   ~/.local/bin/uv sync --frozen --no-dev
-  ~/.local/bin/uv run alembic upgrade head
+  ~/.local/bin/uv run --no-sync alembic upgrade head
   sudo systemctl restart kural-video-studio
 '"
 
-echo "4/4 Checking local health on Hetzner..."
-ssh "$REMOTE_HOST" "curl -fsS http://127.0.0.1:8080/api/health"
+echo "4/4 Waiting for local health on Hetzner..."
+ssh "$REMOTE_HOST" "bash -lc 'set -euo pipefail
+  for i in \$(seq 1 30); do
+    if curl -fsS --max-time 3 http://127.0.0.1:8080/api/health; then
+      exit 0
+    fi
+    sleep 1
+  done
+  echo \"Health check did not succeed within 30s\" >&2
+  exit 1
+'"
 echo ""
 echo "Deploy complete."

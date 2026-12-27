@@ -125,9 +125,9 @@ class WebAuthnCredential(Base):
     user_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
-    credential_id: Mapped[str] = mapped_column(String(512), nullable=False, unique=True)
+    credential_id: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
     public_key: Mapped[str] = mapped_column(Text, nullable=False)
-    sign_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    sign_count: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
     label: Mapped[str] = mapped_column(String(120), nullable=False, default="Passkey")
     transports_json: Mapped[list[str]] = mapped_column(JSONType, nullable=False, default=list)
     aaguid: Mapped[str | None] = mapped_column(String(64), nullable=True)

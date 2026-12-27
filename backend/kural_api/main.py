@@ -131,6 +131,8 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
             "Indic code-mixed ASR, ToS-safe LLM insights, breath-safe natural pacing, "
             "and decoupled preview-gated Voice Studio."
         ),
+        docs_url="/docs" if cfg.kural_dev_mode else None,
+        redoc_url="/redoc" if cfg.kural_dev_mode else None,
         lifespan=lifespan,
     )
 
@@ -158,7 +160,20 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
         content_type = response.headers.get("content-type", "")
         if "text/html" in content_type.lower():
             response.headers["Cache-Control"] = "no-cache, no-transform"
-            response.headers.setdefault("Content-Security-Policy", _CSP_HEADER)
+            if request.url.path in {"/docs", "/redoc"} and cfg.kural_dev_mode:
+                response.headers.setdefault(
+                    "Content-Security-Policy",
+                    (
+                        "default-src 'self'; "
+                        "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+                        "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; "
+                        "font-src 'self' https://fonts.gstatic.com data:; "
+                        "img-src 'self' data: https://fastapi.tiangolo.com https:; "
+                        "frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+                    ),
+                )
+            else:
+                response.headers.setdefault("Content-Security-Policy", _CSP_HEADER)
         return response
 
     application.add_middleware(
