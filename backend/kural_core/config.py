@@ -29,6 +29,22 @@ class AppSettings(BaseSettings):
     kural_auto_queue_worker: bool = True
     kural_auto_voice_worker: bool = True
     kural_apple_bridge_secret: str = ""
+    kural_rp_id: str = "localhost"
+    kural_rp_name: str = "Kural Video Studio"
+    kural_rp_origins: str = (
+        "http://localhost:5173,http://127.0.0.1:5173,"
+        "http://localhost:4173,http://127.0.0.1:4173,"
+        "http://localhost:8080,http://127.0.0.1:8080,"
+        "https://kural.pragnyalabs.com"
+    )
+    kural_cors_origins: str = (
+        "http://localhost:5173,http://127.0.0.1:5173,"
+        "http://localhost:4173,http://127.0.0.1:4173,"
+        "https://kural.pragnyalabs.com"
+    )
+    kural_web_dist_dir: str = ""
+    kural_umami_website_id: str = ""
+    kural_umami_domains: str = "kural.pragnyalabs.com"
 
     # Ingestion & ASR
     supadata_api_key: str = ""
@@ -55,6 +71,14 @@ class AppSettings(BaseSettings):
         path = Path(self.kural_media_dir)
         path.mkdir(parents=True, exist_ok=True)
         return path
+
+    @property
+    def rp_origins_list(self) -> list[str]:
+        return [o.strip() for o in self.kural_rp_origins.split(",") if o.strip()]
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        return [o.strip() for o in self.kural_cors_origins.split(",") if o.strip()]
 
 
 @lru_cache(maxsize=1)

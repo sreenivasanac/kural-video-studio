@@ -1,0 +1,24 @@
+services:
+  kural:
+    build: .
+    container_name: kural-video-studio
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    env_file:
+      - .env
+    environment:
+      KURAL_DB_URL: sqlite+aiosqlite:////data/kural.db
+      KURAL_MEDIA_DIR: /data/media_cache
+      KURAL_WEB_DIST_DIR: /app/web_dist
+    volumes:
+      - kural_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  kural_data:

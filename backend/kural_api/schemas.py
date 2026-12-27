@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from kural_core.contracts import (
     EffectiveVideoConfig,
@@ -45,6 +45,20 @@ class CreateAPITokenRequest(BaseModel):
     scopes: list[str] = Field(default_factory=lambda: ["read", "pace", "ingest"])
     expires_in_days: int | None = Field(90, ge=1, le=365)
 
+    @field_validator("scopes")
+    @classmethod
+    def validate_scopes(cls, value: list[str]) -> list[str]:
+        allowed = {"read", "ingest", "pace", "voice", "admin"}
+        cleaned = [s.strip() for s in value if s.strip()]
+        if not cleaned:
+            raise ValueError("scopes must include at least one scope.")
+        invalid = sorted({s for s in cleaned if s not in allowed})
+        if invalid:
+            raise ValueError(
+                f"Invalid scope(s): {', '.join(invalid)}. Allowed: {', '.join(sorted(allowed))}."
+            )
+        return list(dict.fromkeys(cleaned))
+
 
 class APITokenResponse(BaseModel):
     id: str
@@ -64,6 +78,40 @@ class CreatedAPITokenResponse(APITokenResponse):
 class RotateRSSTokenResponse(BaseModel):
     rss_token: str
     feed_url: str
+
+
+class PasskeyResponse(BaseModel):
+    id: str
+    credential_id: str
+    label: str
+    transports: list[str] = Field(default_factory=list)
+    last_used_at: datetime | None = None
+    created_at: datetime
+
+
+class PasskeyRegisterOptionsRequest(BaseModel):
+    label: str = Field(default="Passkey", max_length=120)
+
+
+class PasskeyOptionsResponse(BaseModel):
+    challenge_id: str
+    public_key: dict[str, Any]
+
+
+class PasskeyRegisterVerifyRequest(BaseModel):
+    challenge_id: str = Field(..., min_length=1, max_length=64)
+    label: str = Field(default="Passkey", max_length=120)
+    credential: dict[str, Any]
+
+
+class PasskeyLoginOptionsRequest(BaseModel):
+    email: str | None = None
+
+
+class PasskeyLoginVerifyRequest(BaseModel):
+    challenge_id: str = Field(..., min_length=1, max_length=64)
+    credential: dict[str, Any]
+    device_label: str | None = "web-passkey"
 
 
 class ToolProbeStatus(BaseModel):

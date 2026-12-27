@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kural_api.deps import get_current_user, get_db_session
+from kural_api.deps import get_db_session, require_scope
 from kural_api.schemas import CostLedgerEntryResponse, CostSummaryResponse
 from kural_core.budget import BudgetGuard
 from kural_core.models import CostLedger, User
@@ -17,7 +17,7 @@ _budget_guard = BudgetGuard()
 
 @router.get("/summary", response_model=CostSummaryResponse)
 async def get_cost_summary(
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("read")),
     session: AsyncSession = Depends(get_db_session),
 ) -> CostSummaryResponse:
     summary = await _budget_guard.get_spend_summary(session)
@@ -28,7 +28,7 @@ async def get_cost_summary(
 async def list_cost_ledger(
     limit: int = Query(100, ge=1, le=500),
     category: str | None = Query(default=None),
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("read")),
     session: AsyncSession = Depends(get_db_session),
 ) -> list[CostLedgerEntryResponse]:
     stmt = select(CostLedger).order_by(CostLedger.created_at.desc()).limit(limit)

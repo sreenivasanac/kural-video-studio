@@ -22,6 +22,7 @@ dependencies = [
     "pysilero-vad>=3.4.1",
     "websockets>=17.4",
     "python-multipart>=0.0.37",
+    "webauthn>=2.2.0",
 ]
 
 [dependency-groups]
@@ -36,6 +37,7 @@ dev = [
 kural-api = "kural_api.main:run"
 kural-daemon = "kural_daemon.cli:main"
 kural-export-openapi = "kural_api.export_openapi:main"
+kural-hash-password = "kural_api.cli_auth:main"
 
 [tool.hatch.build.targets.wheel]
 packages = [

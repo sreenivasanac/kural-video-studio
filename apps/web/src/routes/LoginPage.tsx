@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Fingerprint, Lock, ArrowLeft } from 'lucide-react';
 import { createKuralApiClient, KuralApiError } from '@kural/shared-types';
 import { KuralMark } from '@kural/ui';
+import { getPasskeyAssertion, isWebAuthnSupported } from '../lib/webauthn';
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -12,8 +13,46 @@ export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [passkeySubmitting, setPasskeySubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [passkeyNotice, setPasskeyNotice] = useState<string | null>(null);
+
+  async function handlePasskeySignIn() {
+    setError(null);
+    setPasskeyNotice(null);
+    if (!isWebAuthnSupported()) {
+      setPasskeyNotice(
+        'This browser does not support WebAuthn Passkeys. Use email and password instead.',
+      );
+      return;
+    }
+    setPasskeySubmitting(true);
+    try {
+      const api = createKuralApiClient('');
+      const opts = await api.beginPasskeyLogin(email.trim() || undefined);
+      const assertion = await getPasskeyAssertion(opts.public_key);
+      await api.finishPasskeyLogin(opts.challenge_id, assertion);
+      navigate(returnTo, { replace: true });
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'NotAllowedError') {
+        setPasskeyNotice('Passkey sign-in was cancelled or timed out.');
+      } else if (err instanceof KuralApiError) {
+        if (err.status === 401) {
+          setPasskeyNotice(
+            'No matching passkey is registered yet. Sign in with password and add one in Settings.',
+          );
+        } else {
+          setPasskeyNotice(err.message);
+        }
+      } else {
+        setPasskeyNotice(
+          'Could not reach the passkey sign-in service. Start kural_api or use offline sample mode.',
+        );
+      }
+    } finally {
+      setPasskeySubmitting(false);
+    }
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -157,15 +196,14 @@ export function LoginPage() {
             <button
               type="button"
               className="kural-btn-outline"
+              disabled={passkeySubmitting}
               style={{ width: '100%', minHeight: '42px' }}
-              onClick={() =>
-                setPasskeyNotice(
-                  'WebAuthn Passkey enrollment unlocks Touch ID & Face ID once paired inside Settings → Security.',
-                )
-              }
+              onClick={() => void handlePasskeySignIn()}
             >
               <Fingerprint size={16} aria-hidden="true" />
-              Sign in with Passkey (Touch ID / Face ID)
+              {passkeySubmitting
+                ? 'Waiting for Passkey…'
+                : 'Sign in with Passkey (Touch ID / Face ID)'}
             </button>
 
             {passkeyNotice && (

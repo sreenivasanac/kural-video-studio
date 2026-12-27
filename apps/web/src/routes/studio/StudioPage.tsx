@@ -50,6 +50,7 @@ import {
   type EffectiveVideoConfig,
   type HealthProbeResult,
   type KeytermPack,
+  type PasskeyCredential,
   type PersonalAccessToken,
   type PromptTemplate,
   type QaAnswer,
@@ -74,6 +75,7 @@ import { PaceView } from './PaceView';
 import { CarListenView } from './CarListenView';
 import { QueueView } from './QueueView';
 import { SettingsView } from './SettingsView';
+import { createPasskeyCredential, isWebAuthnSupported } from '../../lib/webauthn';
 
 export type WorkspaceMode = 'read' | 'pace' | 'voice' | 'car' | 'queue' | 'settings';
 
@@ -121,6 +123,9 @@ export function StudioPage() {
   const [costLedger, setCostLedger] = useState<CostLedgerEntry[]>(SAMPLE_COST_LEDGER);
   const [daemonStatus, setDaemonStatus] = useState<DaemonStatus>(SAMPLE_DAEMON_STATUS);
   const [pats, setPats] = useState<PersonalAccessToken[]>(SAMPLE_PATS);
+  const [passkeys, setPasskeys] = useState<PasskeyCredential[]>([]);
+  const [passkeyBusy, setPasskeyBusy] = useState(false);
+  const [passkeyNotice, setPasskeyNotice] = useState<string | null>(null);
   const [rssFeedUrl, setRssFeedUrl] = useState(
     'https://kural.pragnyalabs.com/rss/kural_sample_private_token/feed.xml',
   );
@@ -295,7 +300,7 @@ export function StudioPage() {
       if (cancelled) return;
       setAuthenticated(true);
 
-      const [vids, pr, kp, tp, dm, qs, rjs, cs, cl, pts, dmSt] =
+      const [vids, pr, kp, tp, dm, qs, rjs, cs, cl, pts, pks, dmSt] =
         await Promise.allSettled([
           api.listVideos(),
           api.listChannelPresets(),
@@ -307,6 +312,7 @@ export function StudioPage() {
           api.getCostSummary(),
           api.listCostLedger(25),
           api.listPats(),
+          api.listPasskeys(),
           api.getDaemonStatus(),
         ]);
       if (cancelled) return;
@@ -330,6 +336,7 @@ export function StudioPage() {
       if (cs.status === 'fulfilled') setCostSummary(cs.value);
       if (cl.status === 'fulfilled') setCostLedger(cl.value);
       if (pts.status === 'fulfilled') setPats(pts.value);
+      if (pks.status === 'fulfilled') setPasskeys(pks.value);
       if (dmSt.status === 'fulfilled') setDaemonStatus(dmSt.value);
     }
     void hydrateFromApi();
@@ -1812,6 +1819,60 @@ export function StudioPage() {
                   if (authenticated) {
                     void api.revokePat(id).catch(() => {});
                   }
+                }}
+                passkeys={passkeys}
+                passkeyBusy={passkeyBusy}
+                passkeyNotice={passkeyNotice}
+                onRegisterPasskey={(label) => {
+                  setPasskeyNotice(null);
+                  if (!authenticated) {
+                    setPasskeyNotice('Sign in to register a WebAuthn passkey on your account.');
+                    return;
+                  }
+                  if (!isWebAuthnSupported()) {
+                    setPasskeyNotice('This browser does not support WebAuthn Passkeys.');
+                    return;
+                  }
+                  setPasskeyBusy(true);
+                  void (async () => {
+                    try {
+                      const opts = await api.beginPasskeyRegister(label);
+                      const cred = await createPasskeyCredential(opts.public_key);
+                      const saved = await api.finishPasskeyRegister(
+                        opts.challenge_id,
+                        cred,
+                        label,
+                      );
+                      setPasskeys((prev) => [saved, ...prev]);
+                      setPasskeyNotice(`Registered passkey "${saved.label}".`);
+                    } catch (err) {
+                      if (err instanceof DOMException && err.name === 'NotAllowedError') {
+                        setPasskeyNotice('Passkey registration was cancelled or timed out.');
+                      } else {
+                        setPasskeyNotice(
+                          err instanceof Error ? err.message : 'Failed to register passkey.',
+                        );
+                      }
+                    } finally {
+                      setPasskeyBusy(false);
+                    }
+                  })();
+                }}
+                onDeletePasskey={(id) => {
+                  if (!authenticated) return;
+                  setPasskeyBusy(true);
+                  void api
+                    .deletePasskey(id)
+                    .then(() => {
+                      setPasskeys((prev) => prev.filter((pk) => pk.id !== id));
+                      setPasskeyNotice('Passkey removed.');
+                    })
+                    .catch((err) =>
+                      setPasskeyNotice(
+                        err instanceof Error ? err.message : 'Failed to remove passkey.',
+                      ),
+                    )
+                    .finally(() => setPasskeyBusy(false));
                 }}
                 onMintPairToken={
                   authenticated

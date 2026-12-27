@@ -10,6 +10,8 @@ import {
   HealthProbeResultSchema,
   KeytermPackSchema,
   PacingEstimateSchema,
+  PasskeyCredentialSchema,
+  PasskeyOptionsSchema,
   PersonalAccessTokenSchema,
   PromptTemplateSchema,
   QaAnswerSchema,
@@ -34,6 +36,8 @@ import {
   type KeytermPack,
   type PacingConfig,
   type PacingEstimate,
+  type PasskeyCredential,
+  type PasskeyOptions,
   type PersonalAccessToken,
   type PromptTemplate,
   type QaAnswer,
@@ -325,6 +329,65 @@ export function createKuralApiClient(
         method: 'DELETE',
       });
       return { ok: true };
+    },
+
+    listPasskeys: (): Promise<PasskeyCredential[]> =>
+      request(
+        '/api/auth/passkeys',
+        { method: 'GET' },
+        z.array(PasskeyCredentialSchema),
+      ),
+
+    deletePasskey: async (passkeyId: string): Promise<{ ok: boolean }> => {
+      await request<void>(`/api/auth/passkeys/${encodeURIComponent(passkeyId)}`, {
+        method: 'DELETE',
+      });
+      return { ok: true };
+    },
+
+    beginPasskeyRegister: (label: string = 'Passkey'): Promise<PasskeyOptions> =>
+      request(
+        '/api/auth/passkeys/register/options',
+        { method: 'POST', body: JSON.stringify({ label }) },
+        PasskeyOptionsSchema,
+      ),
+
+    finishPasskeyRegister: (
+      challengeId: string,
+      credential: Record<string, unknown>,
+      label: string = 'Passkey',
+    ): Promise<PasskeyCredential> =>
+      request(
+        '/api/auth/passkeys/register/verify',
+        {
+          method: 'POST',
+          body: JSON.stringify({ challenge_id: challengeId, label, credential }),
+        },
+        PasskeyCredentialSchema,
+      ),
+
+    beginPasskeyLogin: (email?: string): Promise<PasskeyOptions> =>
+      request(
+        '/api/auth/passkeys/login/options',
+        {
+          method: 'POST',
+          body: JSON.stringify({ email: email || null }),
+        },
+        PasskeyOptionsSchema,
+      ),
+
+    finishPasskeyLogin: async (
+      challengeId: string,
+      credential: Record<string, unknown>,
+    ): Promise<AuthUser> => {
+      const data = await request<{ user: unknown; expires_at: string }>(
+        '/api/auth/passkeys/login/verify',
+        {
+          method: 'POST',
+          body: JSON.stringify({ challenge_id: challengeId, credential }),
+        },
+      );
+      return AuthUserSchema.parse(data.user ?? data);
     },
 
     // Ingestion & Library

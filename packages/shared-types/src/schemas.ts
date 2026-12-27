@@ -569,6 +569,22 @@ export const PersonalAccessTokenSchema = z.object({
 });
 export type PersonalAccessToken = z.infer<typeof PersonalAccessTokenSchema>;
 
+export const PasskeyCredentialSchema = z.object({
+  id: z.string(),
+  credential_id: z.string(),
+  label: z.string(),
+  transports: z.array(z.string()).default([]),
+  last_used_at: z.string().nullable().optional(),
+  created_at: z.string(),
+});
+export type PasskeyCredential = z.infer<typeof PasskeyCredentialSchema>;
+
+export const PasskeyOptionsSchema = z.object({
+  challenge_id: z.string(),
+  public_key: z.record(z.unknown()),
+});
+export type PasskeyOptions = z.infer<typeof PasskeyOptionsSchema>;
+
 export const QaAnswerSchema = z.object({
   id: z.string(),
   question: z.string(),

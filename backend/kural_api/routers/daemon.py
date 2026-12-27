@@ -27,7 +27,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kural_api.deps import get_app_settings, get_current_user, get_db_session, hash_secret_token
+from kural_api.deps import get_app_settings, get_db_session, hash_secret_token, require_scope
 from kural_api.render_worker import _load_chapters
 from kural_core.config import AppSettings
 from kural_core.models import DaemonPairToken, PairedDaemon, RenderJob, User, Video
@@ -168,7 +168,7 @@ async def _verify_daemon_secret(
 @router.post("/api/daemon/pair-token", response_model=DaemonPairTokenResponse)
 async def create_daemon_pair_token(
     request: Request,
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_scope("admin")),
     session: AsyncSession = Depends(get_db_session),
 ) -> DaemonPairTokenResponse:
     token = f"kural_pair_{secrets.token_urlsafe(24)}"
@@ -488,7 +488,7 @@ async def complete_daemon_job(
 @router.get("/api/daemon/status", response_model=DaemonStatusResponse)
 async def get_daemon_status(
     request: Request,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("read")),
     session: AsyncSession = Depends(get_db_session),
 ) -> DaemonStatusResponse:
     daemon = await session.scalar(

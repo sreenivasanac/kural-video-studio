@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from kural_api.deps import get_app_settings, get_current_user, get_db_session
+from kural_api.deps import get_app_settings, get_db_session, require_scope
 from kural_api.schemas import BatchQueueCreateRequest, BatchQueueItemResponse, BatchQueueResponse
 from kural_core.config import AppSettings
 from kural_core.ingestion import YtDlpWrapper, parse_source_url
@@ -65,7 +65,7 @@ async def _load_queue(session: AsyncSession, queue_id: str) -> BatchQueue:
 async def create_batch_queue(
     payload: BatchQueueCreateRequest,
     request: Request,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("ingest")),
     session: AsyncSession = Depends(get_db_session),
     settings: AppSettings = Depends(get_app_settings),
 ) -> BatchQueueResponse:
@@ -135,7 +135,7 @@ async def create_batch_queue(
 
 @router.get("", response_model=list[BatchQueueResponse])
 async def list_batch_queues(
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("read")),
     session: AsyncSession = Depends(get_db_session),
 ) -> list[BatchQueueResponse]:
     rows = list(
@@ -153,7 +153,7 @@ async def list_batch_queues(
 @router.get("/{queue_id}", response_model=BatchQueueResponse)
 async def get_batch_queue(
     queue_id: str,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("read")),
     session: AsyncSession = Depends(get_db_session),
 ) -> BatchQueueResponse:
     row = await _load_queue(session, queue_id)
@@ -163,7 +163,7 @@ async def get_batch_queue(
 @router.post("/{queue_id}/pause", response_model=BatchQueueResponse)
 async def pause_batch_queue(
     queue_id: str,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("ingest")),
     session: AsyncSession = Depends(get_db_session),
 ) -> BatchQueueResponse:
     row = await _load_queue(session, queue_id)
@@ -178,7 +178,7 @@ async def pause_batch_queue(
 async def resume_batch_queue(
     queue_id: str,
     request: Request,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("ingest")),
     session: AsyncSession = Depends(get_db_session),
     settings: AppSettings = Depends(get_app_settings),
 ) -> BatchQueueResponse:
@@ -197,7 +197,7 @@ async def resume_batch_queue(
 async def retry_failed_batch_queue(
     queue_id: str,
     request: Request,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("ingest")),
     session: AsyncSession = Depends(get_db_session),
     settings: AppSettings = Depends(get_app_settings),
 ) -> BatchQueueResponse:
@@ -229,7 +229,7 @@ async def retry_failed_batch_queue(
 async def cancel_batch_queue(
     queue_id: str,
     request: Request,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("ingest")),
     session: AsyncSession = Depends(get_db_session),
 ) -> BatchQueueResponse:
     row = await _load_queue(session, queue_id)
