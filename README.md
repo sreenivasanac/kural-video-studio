@@ -37,7 +37,7 @@ Milestones 1 through 4 (hardening, WebAuthn passkeys, SPA serving, and deploymen
 
 Verified in Milestone 4 (building on Milestones 1 through 3):
 
-- Backend tests and contract: `uv run pytest -v` passed 81/81 tests, adding coverage for production secret-key and user startup guards, `kural-hash-password --stdin`, Alembic `0001 -> 0003` upgrade/downgrade/re-upgrade, WebAuthn passkey register/list/login/delete with replay, expiry, duplicate (`409`), and cross-user challenge rejection, PAT scope enforcement (`read`, `ingest`, `pace`, `voice`, `admin`, with self-revocation allowed), and production SPA serving with `Cache-Control: no-cache, no-transform`, CSP, security headers, and env-gated Umami `/u/p.js` injection. `uv run ruff check .` reported 0 errors; `openapi.json` exports OpenAPI 3.1.0 with 66 paths.
+- Backend tests and contract: `uv run pytest -v` passed 82/82 tests, adding coverage for production secret-key and user startup guards, `kural-hash-password --stdin`, Alembic `0001 -> 0003` upgrade/downgrade/re-upgrade, WebAuthn passkey register/list/login/delete with replay, expiry, duplicate (`409`), cross-user challenge rejection, zero-counter (`0 -> 0`) and monotonic concurrent `sign_count` guards, PAT scope enforcement (`read`, `ingest`, `pace`, `voice`, `admin`, with self-revocation allowed and `car_m4a` queue checks), and production SPA serving with `Cache-Control: no-cache, no-transform`, CSP, security headers, and env-gated Umami `/u/p.js` injection. `uv run ruff check .` reported 0 errors; `openapi.json` exports OpenAPI 3.1.0 with 66 paths.
 - macOS 26 Swift bridge (`native/kural-apple-bridge/`): `swift test` passed 4/4 Swift Testing tests covering constant-time bearer auth, HTTP request parsing, loopback routing, and `FoundationModelsResponder` availability probing.
 - TypeScript and builds: unified `pnpm run typecheck` and `pnpm run build` passed across `packages/shared-types`, `packages/ui`, `apps/web`, and `apps/extension`.
 - Frontend unit tests: `pnpm run test:web` passed 10/10 Vitest tests (including WebAuthn unavailable notice on `/login` and outline Passkeys enrollment controls in Settings); `pnpm run test:ext` passed 18/18 Vitest tests.
@@ -73,7 +73,7 @@ In a second terminal, start the web app (proxies `/api` and `/rss` to `127.0.0.1
 pnpm run dev:web
 ```
 
-Open `http://127.0.0.1:5173/login`, sign in with `admin@kural.local` / `kural-dev-password`, and click **Load synthetic demo discourses** to populate the local SQLite database.
+Open `http://localhost:5173/login`, sign in with `admin@kural.local` / `kural-dev-password`, and click **Load synthetic demo discourses** to populate the local SQLite database. Using `localhost` (instead of `127.0.0.1`) also allows local WebAuthn passkey enrollment.
 
 ### Load the Chrome or Comet side panel extension
 
@@ -118,7 +118,7 @@ backend/
   kural_daemon/       Local Mac M4 Pro daemon CLI, pairing, local health server, WS worker, and launchd plist
   alembic/            Database schema migrations (0001_initial_schema, 0002_daemon_pair_tokens, 0003_webauthn_credentials)
   scripts/            Live Sarvam Indic spike script
-  tests/              Pytest suite (81 tests)
+  tests/              Pytest suite (82 tests)
 deploy/               Hetzner CX33 systemd unit, nginx reference config, and deploy.sh
 Dockerfile            Multi-stage container image (web SPA + FastAPI backend)
 docker-compose.yml    Single-container self-host config bound to 127.0.0.1:8080
@@ -155,7 +155,7 @@ Self-host with Docker Compose:
 
 ```bash
 cp .env.example .env
-# Fill KURAL_SECRET_KEY, KURAL_ADMIN_EMAIL, KURAL_ADMIN_PASSWORD_HASH, and provider keys
+# Fill KURAL_SECRET_KEY, KURAL_ADMIN_EMAIL, KURAL_ADMIN_PASSWORD_HASH (wrapped in single quotes: '$argon2id$...' so Compose keeps '$' signs), and provider keys
 docker compose up -d --build
 curl -fsS http://127.0.0.1:8080/api/health
 ```

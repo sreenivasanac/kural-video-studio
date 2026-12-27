@@ -571,8 +571,29 @@ async def passkey_login_verify(
             detail=f"Passkey verification failed: {exc}",
         ) from exc
 
-    cred.sign_count = int(verified.new_sign_count)
-    cred.last_used_at = now
+    new_count = int(verified.new_sign_count)
+    # Enforce monotonic sign_count atomically so concurrent logins never lower clone-detection state.
+    if new_count == 0 and cred.sign_count == 0:
+        counter_stmt = (
+            update(WebAuthnCredential)
+            .where(WebAuthnCredential.id == cred.id, WebAuthnCredential.sign_count == 0)
+            .values(last_used_at=now)
+            .execution_options(synchronize_session=False)
+        )
+    else:
+        counter_stmt = (
+            update(WebAuthnCredential)
+            .where(WebAuthnCredential.id == cred.id, WebAuthnCredential.sign_count < new_count)
+            .values(sign_count=new_count, last_used_at=now)
+            .execution_options(synchronize_session=False)
+        )
+    counter_res = await session.execute(counter_stmt)
+    if counter_res.rowcount != 1:
+        await session.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Passkey sign counter is stale due to a concurrent sign-in; retry.",
+        )
     await session.commit()
     return await _create_session_and_cookie(
         session, response, settings, user, payload.device_label

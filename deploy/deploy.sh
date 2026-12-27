@@ -45,13 +45,14 @@ ssh "$REMOTE_HOST" "bash -lc 'set -euo pipefail
 echo "4/4 Waiting for local health on Hetzner..."
 ssh "$REMOTE_HOST" "bash -lc 'set -euo pipefail
   for i in \$(seq 1 30); do
-    if curl -fsS --max-time 3 http://127.0.0.1:8080/api/health; then
+    BODY=\$(curl -fsS --max-time 3 http://127.0.0.1:8080/api/health 2>/dev/null || true)
+    if [ -n \"\$BODY\" ] && printf \"%s\" \"\$BODY\" | python3 -c \"import json,sys; d=json.load(sys.stdin); sys.exit(0 if d.get(\\\"status\\\")==\\\"ok\\\" and d.get(\\\"database\\\")==\\\"ok\\\" else 1)\" 2>/dev/null; then
+      printf \"%s\n\" \"\$BODY\"
       exit 0
     fi
     sleep 1
   done
-  echo \"Health check did not succeed within 30s\" >&2
+  echo \"Health check did not report status=ok and database=ok within 30s\" >&2
   exit 1
 '"
-echo ""
 echo "Deploy complete."

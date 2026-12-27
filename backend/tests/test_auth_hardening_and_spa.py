@@ -25,7 +25,7 @@ from kural_api.deps import (
 )
 from kural_api.main import create_app
 from kural_core.config import AppSettings
-from kural_core.models import User, WebAuthnChallenge
+from kural_core.models import User, WebAuthnChallenge, WebAuthnCredential
 
 
 def _b64u(data: bytes) -> str:
@@ -570,3 +570,100 @@ async def test_spa_serving_security_headers_and_umami_injection(
         resp = await client.get("/")
         assert resp.status_code == 200
         assert "/u/p.js" not in resp.text
+
+
+@pytest.mark.asyncio
+async def test_webauthn_sign_count_monotonic_and_zero_counter_passkeys(
+    test_settings: AppSettings,
+) -> None:
+    app = create_app(test_settings.model_copy(update={"kural_web_dist_dir": "disabled"}))
+    cred_b64 = _b64u(b"kural-monotonic-cred-001")
+
+    async with app.router.lifespan_context(app), AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://localhost:8080"
+    ) as client:
+        await client.post(
+            "/api/auth/login",
+            json={"email": "admin@kural.local", "password": DEV_DEFAULT_PASSWORD},
+        )
+        reg_opts = (
+            await client.post(
+                "/api/auth/passkeys/register/options", json={"label": "iCloud Keychain"}
+            )
+        ).json()
+        fake_verified_reg = SimpleNamespace(
+            credential_id=b"kural-monotonic-cred-001",
+            credential_public_key=b"kural-monotonic-pub-key",
+            sign_count=0,
+            aaguid="00000000-0000-0000-0000-000000000000",
+        )
+        with patch(
+            "kural_api.routers.auth.verify_registration_response",
+            return_value=fake_verified_reg,
+        ):
+            reg = await client.post(
+                "/api/auth/passkeys/register/verify",
+                json={
+                    "challenge_id": reg_opts["challenge_id"],
+                    "label": "iCloud Keychain",
+                    "credential": {"id": cred_b64, "rawId": cred_b64, "type": "public-key", "response": {}},
+                },
+            )
+        assert reg.status_code == 201
+        pk_id = reg.json()["id"]
+
+        await client.post("/api/auth/logout")
+
+        # 1. Zero-counter authenticator (0 -> 0) succeeds and records last_used_at
+        opts_zero = (
+            await client.post(
+                "/api/auth/passkeys/login/options", json={"email": "admin@kural.local"}
+            )
+        ).json()
+        with patch(
+            "kural_api.routers.auth.verify_authentication_response",
+            return_value=SimpleNamespace(new_sign_count=0),
+        ):
+            ok_zero = await client.post(
+                "/api/auth/passkeys/login/verify",
+                json={"challenge_id": opts_zero["challenge_id"], "credential": {"id": cred_b64}},
+            )
+        assert ok_zero.status_code == 200
+        async with app.state.session_factory() as session:
+            stored = await session.get(WebAuthnCredential, pk_id)
+            assert stored is not None
+            assert stored.sign_count == 0
+            assert stored.last_used_at is not None
+
+        # 2. Concurrent login race: stored counter jumps to 12 before stale assertion (11) commits
+        opts_race = (
+            await client.post(
+                "/api/auth/passkeys/login/options", json={"email": "admin@kural.local"}
+            )
+        ).json()
+
+        def _simulate_concurrent_advance(*_args: object, **_kwargs: object) -> SimpleNamespace:
+            import sqlite3
+
+            db_path = test_settings.kural_db_url.replace("sqlite+aiosqlite:///", "", 1)
+            with sqlite3.connect(db_path) as conn:
+                conn.execute(
+                    "UPDATE webauthn_credentials SET sign_count = 12 WHERE id = ?",
+                    (pk_id,),
+                )
+                conn.commit()
+            return SimpleNamespace(new_sign_count=11)
+
+        with patch(
+            "kural_api.routers.auth.verify_authentication_response",
+            side_effect=_simulate_concurrent_advance,
+        ):
+            stale = await client.post(
+                "/api/auth/passkeys/login/verify",
+                json={"challenge_id": opts_race["challenge_id"], "credential": {"id": cred_b64}},
+            )
+        assert stale.status_code == 401
+        async with app.state.session_factory() as session:
+            stored_after = await session.get(WebAuthnCredential, pk_id)
+            assert stored_after is not None
+            assert stored_after.sign_count == 12
