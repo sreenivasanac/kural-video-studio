@@ -1,15 +1,28 @@
+# Secrets and local config
 .env
 .env.*
 !.env.example
+
+# Harness run folders (plans, screenshots, findings)
+.t3/
+
 node_modules/
 dist/
 .venv/
 __pycache__/
 *.pyc
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
 *.db
+*.db-shm
+*.db-wal
 *.sqlite*
 backend/data/
-apps/web/test-shots/
+test-results/
+playwright-report/
+proof/
+.playwright-mcp/
 .DS_Store
 .impeccable/reference/
 .impeccable/mocks/
@@ -17,6 +30,3 @@ apps/web/test-shots/
 .impeccable/questions/
 .impeccable/config.local.json
 .impeccable/hook.cache.json
-
-backend/media_cache/
-.build/

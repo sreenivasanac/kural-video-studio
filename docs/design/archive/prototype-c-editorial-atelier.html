@@ -1,0 +1,1059 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lucid: Prototype C, Editorial Atelier</title>
+<meta name="description" content="Interactive design prototype for Lucid: read, search and hear long YouTube talks faster.">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#15171a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23fef0b8'/%3E%3Cpath d='M11 7v18h11' fill='none' stroke='%2315171a' stroke-width='3.5'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500&family=Noto+Sans+Devanagari:wght@400;500;600&family=Noto+Sans+Tamil:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400..700&family=Work+Sans:wght@400;500;600&display=swap">
+<style>
+/* ---------- Tokens ---------- */
+:root{
+  --ground:#f8f7f4; --sheet:#ffffff; --rule:#e4e0d8; --rule-strong:#cfc9bd; --well:#efece5;
+  --ink:#15171a; --ink-2:#575b66;
+  --wash:#fef0b8; --wash-ink:#1f1c14;
+  --cobalt:#1d5fd6; --cobalt-wash:#e9f0fd;
+  --forest:#135d47; --forest-deep:#0e4a38; --on-forest:#ffffff;
+  --alert:#9b2c1f; --alert-wash:#fbeeeb;
+  --serif:"Source Serif 4","Noto Sans Tamil","Noto Sans Devanagari",Georgia,serif;
+  --sans:"Work Sans","Noto Sans Tamil","Noto Sans Devanagari",system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+  --r-s:6px; --r-m:10px; --r-l:14px;
+  --bar:44px; --pad:32px;
+  --ease:cubic-bezier(.16,1,.3,1);
+}
+/* ---------- Base ---------- */
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scrollbar-color:var(--rule-strong) transparent}
+body{margin:0;background:var(--ground);color:var(--ink);font:400 15px/1.55 var(--sans);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+h1,h2,h3,p,ul,ol,figure{margin:0;padding:0}
+ul,ol{list-style:none}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+a{color:var(--cobalt);text-decoration-thickness:1px;text-underline-offset:3px;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+::selection{background:var(--wash);color:var(--wash-ink)}
+:focus-visible{outline:2px solid var(--cobalt);outline-offset:2px;border-radius:var(--r-s)}
+input{caret-color:var(--forest)}
+.i{flex:none;display:block}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.mono,.ts,.num{font-variant-numeric:tabular-nums}
+.mono{font-family:var(--mono);font-weight:500;font-size:.875em}
+.muted{color:var(--ink-2)}
+[lang=ta],[lang=sa]{font-style:normal;line-height:1.75}
+.page{max-width:1440px;margin:0 auto;padding-inline:var(--pad)}
+
+/* ---------- Prototype switcher (not product chrome) ---------- */
+.proto{position:sticky;top:0;z-index:60;height:var(--bar);background:var(--ink);color:#d9dbe0;display:flex;align-items:center;justify-content:center;gap:4px;padding-inline:8px}
+.proto button{height:32px;padding:0 14px;border-radius:var(--r-s);font-size:13px;font-weight:500;white-space:nowrap;color:#d9dbe0;position:relative}
+.proto button::after{content:"";position:absolute;inset:-6px 0}
+.proto button:hover{background:#2a2d33}
+.proto button[aria-current=page]{background:var(--ground);color:var(--ink)}
+.proto button:focus-visible{outline-color:#9cc0ff}
+.proto .rt{opacity:.75}
+
+/* ---------- Wordmark ---------- */
+.word{font:600 25px/1 var(--serif);letter-spacing:-.02em;color:var(--wash-ink);text-decoration:none;background:linear-gradient(var(--wash),var(--wash)) 0 88%/100% 46% no-repeat;padding:4px 5px 5px;white-space:nowrap}
+
+/* ---------- Buttons ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:var(--r-s);border:1px solid var(--rule-strong);background:var(--sheet);font-size:14.5px;font-weight:500;line-height:1.2;text-decoration:none;color:var(--ink);transition:background-color .16s,border-color .16s,color .16s}
+.btn:hover{background:var(--well)}
+.btn:active{border-color:var(--ink-2)}
+.btn.fill{background:var(--forest);border-color:var(--forest);color:var(--on-forest)}
+.btn.fill:hover{background:var(--forest-deep);border-color:var(--forest-deep)}
+.btn:disabled{background:var(--well);border-color:var(--rule);color:var(--ink-2);cursor:not-allowed}
+.btn.sm{min-height:36px;padding:0 12px;font-size:13.5px}
+.quiet{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 10px;border-radius:var(--r-s);font-size:14px;font-weight:500;color:var(--ink-2);text-decoration:none;white-space:nowrap}
+.quiet:hover{color:var(--ink);background:var(--well)}
+.icon{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:var(--r-s);color:var(--ink-2)}
+.icon:hover{color:var(--ink);background:var(--well)}
+.link{display:inline-flex;align-items:center;gap:4px;color:var(--cobalt);font-weight:500;font-size:14px;text-decoration:none;position:relative}
+.link:hover{text-decoration:underline}
+.link::after{content:"";position:absolute;inset:-12px -6px}
+
+/* ---------- Small controls ---------- */
+.sel{position:relative;display:inline-flex}
+.sel select{appearance:none;-webkit-appearance:none;height:36px;padding:0 32px 0 12px;border:1px solid var(--rule-strong);border-radius:var(--r-s);background:var(--sheet);font-size:14px;font-weight:500;cursor:pointer}
+.sel select:hover{background:var(--well)}
+.sel .i{position:absolute;right:10px;top:50%;margin-top:-7px;pointer-events:none;color:var(--ink-2)}
+.seg{display:inline-flex;background:var(--well);border-radius:8px;padding:3px;gap:2px;max-width:100%}
+.seg button{min-height:32px;padding:0 13px;border-radius:var(--r-s);font-size:13.5px;font-weight:500;color:var(--ink-2);border:1px solid transparent;white-space:nowrap}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed=true],.seg button[aria-checked=true]{background:var(--sheet);color:var(--ink);border-color:var(--rule-strong)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:0 12px;border-radius:99px;border:1px solid var(--rule);background:var(--sheet);font-size:13.5px;font-weight:500;color:var(--ink);text-align:left;transition:background-color .16s,border-color .16s}
+.chip:hover{border-color:var(--rule-strong);background:var(--well)}
+.chip[aria-pressed=true],.chip[aria-checked=true]{border-color:var(--ink);background:var(--well)}
+.chip .mono{color:var(--cobalt)}
+.switch{position:relative;flex:none;width:44px;height:26px;border-radius:99px;background:#85878f;transition:background-color .2s}
+.switch::before{content:"";position:absolute;inset:-10px -4px}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .25s var(--ease)}
+.switch[aria-checked=true]{background:var(--ink)}
+.switch[aria-checked=true]::after{transform:translateX(18px)}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;margin:0;background:none;cursor:pointer;--v:50%}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(90deg,var(--ink) var(--v),var(--rule-strong) var(--v))}
+input[type=range]::-moz-range-track{height:4px;border-radius:4px;background:var(--rule-strong)}
+input[type=range]::-moz-range-progress{height:4px;border-radius:4px;background:var(--ink)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-8px;border-radius:50%;background:var(--sheet);border:2px solid var(--ink)}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--sheet);border:2px solid var(--ink)}
+
+/* ---------- Video ---------- */
+.player{position:relative;aspect-ratio:16/9;background:#101113;border-radius:var(--r-m);overflow:hidden}
+.player iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.filenote{padding:10px 12px;margin-top:8px;border:1px solid var(--rule);border-radius:var(--r-s);font-size:13.5px;background:var(--sheet)}
+.vmeta{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-top:14px}
+.vmeta h2{font:600 19px/1.3 var(--serif);letter-spacing:-.01em;text-wrap:balance}
+.vmeta p{font-size:14px;color:var(--ink-2);margin-top:3px}
+.vmeta .link{flex:none;padding-top:3px;white-space:nowrap}
+
+/* ---------- Reading sheet with paper tabs ---------- */
+.sheet{container:sheet/inline-size;min-width:0;display:flex;flex-direction:column}
+.tabs{display:flex;gap:4px;padding-inline:12px;position:relative;z-index:1;margin-bottom:-1px}
+.tabs button{flex:1 1 auto;display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 10px;font-size:14px;font-weight:500;color:var(--ink-2);background:var(--well);border:1px solid var(--rule);border-radius:var(--r-s) var(--r-s) 0 0;white-space:nowrap;transition:color .16s,background-color .16s}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected=true]{background:var(--sheet);color:var(--ink);border-bottom-color:var(--sheet)}
+.tabs button:focus-visible{outline-offset:-3px}
+.paper{background:var(--sheet);border:1px solid var(--rule);border-radius:var(--r-m);min-width:0;flex:1;display:flex;flex-direction:column;min-height:0}
+.tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:16px 24px 0}
+.tools .push{margin-left:auto;display:flex}
+.panel{padding:20px 24px 32px;min-width:0}
+.panel:focus-visible{outline-offset:-3px}
+.read{font:400 17px/1.62 var(--serif);max-width:66ch}
+.read p,.read li,.read dd,.cmt p{text-wrap:pretty}
+.hl{background:linear-gradient(var(--wash),var(--wash)) 0 0/100% 100% no-repeat;color:var(--wash-ink);border-radius:3px;padding:0 4px;margin-inline:-2px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+/* The one authored motion: the highlighter is drawn across each phrase when notes change. */
+.inked .hl{animation:ink .55s var(--ease) both;animation-delay:calc(var(--n,0)*55ms + 80ms)}
+@keyframes ink{from{background-size:0 100%}to{background-size:100% 100%}}
+.grp+.grp{margin-top:28px}
+.grp h3{font:600 20px/1.3 var(--serif);letter-spacing:-.01em;margin-bottom:8px;text-wrap:balance}
+.grp li+li,.grp .qa+.qa{margin-top:12px}
+.bul li{padding-left:20px;position:relative}
+.bul li::before{content:"";position:absolute;left:3px;top:.74em;width:6px;height:6px;border-radius:50%;background:var(--rule-strong)}
+.qa dt{font-weight:600}.qa dd{margin:2px 0 0}.grp dl{margin:0}
+.lead{font:600 21px/1.45 var(--serif);letter-spacing:-.008em;text-wrap:pretty;max-width:48ch}
+.lead .tag{color:var(--ink-2);font-weight:600}
+.rows{margin-top:22px}
+/* Narrow sheets set the time inline; wide sheets hang it in the margin with its chapter. */
+.row{position:relative;padding-block:9px}
+.chap{display:none}
+.row .side,.row .body{display:inline}
+.ts{position:relative;font:500 14px/1.4 var(--mono);color:var(--cobalt);padding:2px 6px;margin-left:-6px;border-radius:4px;white-space:nowrap}
+.ts::after{content:"";position:absolute;inset:-9px -6px}
+.ts:hover{text-decoration:underline;text-underline-offset:3px}
+.now .ts{background:var(--cobalt-wash)}
+@container sheet (min-width:560px){.tail{display:none}}
+@container sheet (min-width:600px){
+  .panel{padding:24px 32px 40px}
+  .tools{padding:18px 32px 0}
+  .row{display:grid;grid-template-columns:64px minmax(0,1fr);column-gap:20px;padding-block:10px}
+  .row .side{display:block;text-align:right}
+  .row .ts{margin:2px -6px 0 0;display:inline-block}
+  .row .body{display:block}
+  .grp{display:grid;grid-template-columns:64px minmax(0,1fr);column-gap:20px}
+  .grp .side{text-align:right;padding-top:2px}
+  .grp .ts{margin:0 -6px 0 0}
+}
+@container sheet (min-width:720px){
+  .row,.grp{grid-template-columns:128px minmax(0,1fr);column-gap:28px}
+  .chap{display:block;font:400 12.5px/1.35 var(--sans);color:var(--ink-2);margin-top:4px}
+  .rows.read,.grps{position:relative}
+  .rows.read::before,.grps::before{content:"";position:absolute;left:142px;top:12px;bottom:12px;width:1px;background:var(--rule)}
+  .hang{padding-left:156px}
+}
+@container sheet (max-width:599px){
+  .grp .side{float:right;margin:3px 0 0 12px}
+  .lead{font-size:19px}
+  .read{font-size:16.5px}
+}
+@container sheet (min-width:560px) and (max-width:719px){.tabs{padding-inline:8px}.tabs .i{display:none}.tabs button{padding:0 6px}}
+@container sheet (max-width:559px){
+  .tabs{padding-inline:0;gap:3px}
+  .tabs button{flex-direction:column;gap:3px;min-height:54px;padding:0 3px;font-size:11.5px;letter-spacing:-.01em}
+  .tabs .long{display:none}
+  .tools .sel{flex:1 1 auto}.tools .sel select{width:100%;padding:0 24px 0 10px}.tools .sel .i{right:8px}
+  .tools .push{display:none}.tail{display:flex}
+  .panel{padding:16px 16px 28px}
+  .tools{padding:14px 16px 0}
+}
+.tail{gap:10px;margin-top:24px;padding-top:18px;border-top:1px solid var(--rule)}
+.tail .btn{flex:1}
+/* comments */
+.cmt{display:grid;grid-template-columns:36px 1fr;gap:12px;padding-block:12px}
+.av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:600}
+.cmt .who{display:flex;align-items:center;gap:12px;font-size:14px;font-weight:600}
+.cmt .likes{display:inline-flex;align-items:center;gap:4px;font-weight:400;color:var(--ink-2)}
+.cmt p{margin-top:2px;font-size:15.5px;line-height:1.55;max-width:60ch}
+.sample{font-size:13.5px;color:var(--ink-2)}
+.find{position:relative;flex:1 1 150px;max-width:240px}
+.find input{width:100%;height:36px;border:1px solid var(--rule-strong);border-radius:var(--r-s);background:var(--sheet);padding:0 10px 0 32px;font-size:14px}
+.find .i{position:absolute;left:10px;top:10px;color:var(--ink-2)}
+.find input::placeholder,.paste input::placeholder{color:var(--ink-2);opacity:1}
+/* pace */
+.sub{font:600 20px/1.3 var(--serif);letter-spacing:-.01em;text-wrap:balance}
+.note{font-size:14px;color:var(--ink-2);max-width:60ch}
+.cmp{margin-top:22px;display:grid;gap:18px}
+.cmp .cap{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:14.5px;font-weight:500;margin-bottom:7px}
+.cmp .cap .mono{font-size:15px}
+.cmp .off{color:var(--ink-2)}
+.track{display:flex;gap:2px;height:30px;transition:opacity .2s}
+.track i{display:block;border-radius:2px;background:var(--ink)}
+.track i.p{background:var(--rule-strong)}
+.off .track i:not(.p){background:#8f9299}
+.key{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:14px;font-size:13.5px;color:var(--ink-2)}
+.key span{display:inline-flex;align-items:center;gap:7px}
+.key i{width:12px;height:12px;border-radius:2px;background:var(--ink)}.key i.p{background:var(--rule-strong)}
+.save .hl{white-space:nowrap}
+.save{font:600 21px/1.35 var(--serif);margin-top:20px;font-variant-numeric:lining-nums tabular-nums}
+.block{padding-block:20px;border-top:1px solid var(--rule)}
+.block:first-child{border-top:0;padding-top:0}
+.line{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.sliders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 32px}
+@container sheet (max-width:479px){.sliders{grid-template-columns:1fr}}
+.sl label{display:flex;justify-content:space-between;gap:10px;font-size:14px;font-weight:500}
+.sl output{font:500 13.5px/1.6 var(--mono);font-variant-numeric:tabular-nums}
+.sl small{display:flex;justify-content:space-between;font-size:12.5px;color:var(--ink-2);margin-top:-2px}
+.acts{display:flex;flex-wrap:wrap;gap:10px}
+/* dub */
+.prov{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@container sheet (max-width:479px){.prov{grid-template-columns:1fr}.acts .btn{width:100%}}
+.prov button{text-align:left;padding:12px 14px;border:1px solid var(--rule);border-radius:var(--r-m);min-height:64px}
+.prov button:hover{background:var(--ground)}
+.prov button[aria-checked=true]{border-color:var(--ink);background:var(--ground)}
+.prov b{display:block;font-weight:600;font-size:14.5px}.prov span{font-size:13.5px;color:var(--ink-2)}
+.lab{font-size:14px;font-weight:600;margin-bottom:9px}
+.price{display:inline-flex;align-items:baseline;gap:8px;padding:6px 11px;border:1px solid var(--rule-strong);border-radius:var(--r-s);font-size:14px}
+.price b{font:500 16px/1.2 var(--mono);font-variant-numeric:tabular-nums}
+.pv{margin-top:14px}
+.hear{margin-top:24px;padding-top:20px;border-top:1px solid var(--rule)}
+.hear p.read{color:var(--ink)}
+.pv .bar{height:6px;border-radius:6px;background:var(--well);overflow:hidden}
+.pv .bar i{display:block;height:100%;width:100%;background:var(--ink);transform:scaleX(0);transform-origin:0 50%}
+.pv .line{margin-top:6px;font-size:13.5px;color:var(--ink-2)}
+/* states */
+.sk{display:grid;gap:14px}
+.sk i{display:block;height:15px;border-radius:4px;background:var(--well);animation:pulse 1.2s ease-in-out infinite alternate}
+@keyframes pulse{to{opacity:.55}}
+.empty{max-width:46ch;padding-block:20px}
+.empty .sub{margin-bottom:6px}
+.empty .acts{margin-top:18px}
+
+/* ---------- Landing ---------- */
+.mast{display:flex;align-items:center;justify-content:space-between;height:68px;border-bottom:1px solid var(--rule)}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px 48px;align-items:end;padding-block:28px 26px}
+.hero h1{font:600 clamp(34px,4vw,54px)/1.08 var(--serif);letter-spacing:-.024em;text-wrap:balance}
+.hero h1 .hl{margin:0;padding:0 .1em;border-radius:4px;background-size:100% 78%;background-position:0 72%}
+.hero p{font-size:17px;line-height:1.55;color:var(--ink-2);max-width:78ch;margin-top:12px;text-wrap:pretty}
+.cta{display:flex;gap:10px;flex-wrap:wrap}
+.cta .btn{min-height:48px}
+.show{display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);gap:32px;align-items:start}
+.talks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px;padding-top:18px;border-top:1px solid var(--rule)}
+.talk{text-align:left;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;border-radius:var(--r-s);padding:6px;margin:-6px}
+.talk:hover{background:var(--well)}
+.talk .th{display:block;position:relative;aspect-ratio:16/9;border-radius:5px;overflow:hidden;background:var(--well);outline:2px solid transparent;outline-offset:2px}
+.talk img{width:100%;height:100%;object-fit:cover;display:block}
+.talk[aria-pressed=true] .th{outline-color:var(--ink)}
+.talk b{display:block;font-size:13.5px;font-weight:600;line-height:1.35;margin-top:9px}
+.talk small{display:block;font-size:13px;color:var(--ink-2);margin-top:2px;line-height:1.35}
+.broad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:72px;border-top:1px solid var(--ink);padding-top:28px}
+.broad>div{padding-inline:32px;border-left:1px solid var(--rule);display:flex;flex-direction:column}
+.broad>div:first-child{padding-left:0;border-left:0}.broad>div:last-child{padding-right:0}
+.broad h2{font:600 25px/1.22 var(--serif);letter-spacing:-.016em;text-wrap:balance}
+.broad p{margin-top:10px;color:var(--ink-2);max-width:44ch;text-wrap:pretty}
+.spec{margin-top:22px}
+.scr li{padding-block:9px;border-top:1px solid var(--rule);font:400 17px/1.55 var(--serif);display:grid;grid-template-columns:76px 1fr;gap:12px;align-items:baseline}
+.scr li span:first-child{font:400 13px/1.4 var(--sans);color:var(--ink-2)}
+.pod li{display:grid;grid-template-columns:64px 1fr auto;gap:12px;align-items:center;padding-block:10px;border-top:1px solid var(--rule);font-size:14px;font-weight:500;line-height:1.35}
+.pod img{width:64px;aspect-ratio:16/9;object-fit:cover;border-radius:4px;display:block;background:var(--well)}
+.foot{margin-top:72px;border-top:1px solid var(--rule);padding-block:26px 40px;display:flex;flex-wrap:wrap;align-items:center;gap:12px 28px;font-size:14px;color:var(--ink-2)}
+.foot p{flex:1 1 320px;max-width:64ch}
+
+/* ---------- Studio ---------- */
+.shead{border-bottom:1px solid var(--rule);background:var(--ground)}
+.shead .page{display:grid;grid-template-columns:auto minmax(260px,1fr) auto auto;gap:14px 20px;align-items:center;padding-block:12px}
+.paste{display:flex;gap:8px;position:relative;max-width:720px}
+.paste .box{position:relative;flex:1;min-width:0}
+.paste input{width:100%;height:44px;border:1px solid var(--rule-strong);border-radius:var(--r-s);background:var(--sheet);padding:0 14px 0 40px;font-size:15px}
+.paste input[aria-invalid=true]{border-color:var(--alert)}
+.paste .box>.i{position:absolute;left:13px;top:13px;color:var(--ink-2)}
+.paste .icon{width:44px;height:44px;border:1px solid var(--rule-strong);background:var(--sheet)}
+.pnote{display:flex;gap:9px;align-items:flex-start;margin-top:14px;padding:11px 14px;border:1px solid var(--rule-strong);border-radius:var(--r-s);background:var(--sheet);font-size:14px}
+.pnote .i{margin-top:2px}
+.pnote.bad{border-color:var(--alert);background:var(--alert-wash);color:var(--alert)}
+.pnote button.t{color:var(--cobalt);font-weight:500;text-decoration:underline;text-underline-offset:3px}
+.util{display:flex}
+.pick{position:relative}
+.pick>.btn{padding-inline:14px 12px;max-width:236px}
+.pick>.btn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pop{position:absolute;right:0;top:calc(100% + 8px);z-index:30;width:372px;max-width:calc(100vw - 32px);background:var(--sheet);border-radius:var(--r-m);box-shadow:0 0 0 1px rgb(21 23 26/.1),0 18px 44px -12px rgb(21 23 26/.28);padding:8px;max-height:min(640px,78vh);overflow:auto}
+.pop h3{font-size:13.5px;font-weight:600;padding:10px 10px 6px;color:var(--ink-2)}
+.pop h3+button{margin-top:0}
+.opt{display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 12px;width:100%;text-align:left;padding:5px 10px;min-height:46px;border-radius:var(--r-s);line-height:1.4}
+.opt:hover{background:var(--ground)}
+.opt[aria-checked=true]{background:var(--well)}
+.opt b{font-weight:500;font-size:14.5px;display:block}.opt small{font-size:13px;color:var(--ink-2);display:block}
+.opt .st{font-size:13px;color:var(--ink-2)}
+.studio{display:grid;grid-template-columns:minmax(0,42fr) minmax(0,58fr);gap:32px;padding-block:22px 64px;align-items:start}
+.media{position:sticky;min-width:0}
+.media>*+section{margin-top:18px}
+.media .chips.ch{margin-top:14px}
+.ch .chip{min-height:32px;padding-inline:10px;font-size:13px;gap:8px}
+.ch .now{border-color:var(--cobalt);background:var(--cobalt-wash)}
+.status{border:1px solid var(--rule);border-radius:var(--r-m);background:var(--sheet)}
+.status>div{padding:12px 16px}
+.status>div+div{border-top:1px solid var(--rule)}
+.status .big{font:500 14.5px/1.5 var(--mono);font-variant-numeric:tabular-nums}
+
+/* ---------- Extension ---------- */
+.yt{background:#fff;display:grid;grid-template-columns:minmax(0,1fr) 380px;min-height:calc(100vh - var(--bar));font-family:Roboto,Arial,sans-serif;color:#0f0f0f}
+.ytmain{min-width:0;padding:0 24px 40px}
+.ythead{height:56px;display:flex;align-items:center;gap:20px;justify-content:space-between}
+.ytlogo{display:flex;align-items:center;gap:6px;font:600 19px/1 "Roboto Condensed",Arial,sans-serif;letter-spacing:-.05em}
+.ytlogo i{width:29px;height:20px;border-radius:6px;background:#f03;display:grid;place-items:center;color:#fff}
+.ytsearch{flex:0 1 480px;height:38px;border:1px solid #ccc;border-radius:99px;display:flex;align-items:center;justify-content:space-between;padding:0 14px 0 18px;color:#606060;font-size:15px;min-width:0;overflow:hidden;white-space:nowrap}
+.yt .player{border-radius:12px;max-height:calc(100vh - 250px);width:100%}
+.yt h2{font:700 20px/1.4 Roboto,Arial,sans-serif;margin-top:12px}
+.ytrow{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:10px;font-size:14px}
+.ytrow .pill{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 15px;border-radius:99px;background:#f2f2f2;font-weight:500}
+.ytrow .r{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.ytdesc{margin-top:14px;padding:12px;border-radius:12px;background:#f2f2f2;font-size:14px;line-height:1.45}
+.ytdesc p+p{margin-top:8px}
+.side380{width:380px;max-width:100%;background:var(--ground);border-left:1px solid var(--rule);font-family:var(--sans);color:var(--ink);position:sticky;top:var(--bar);height:calc(100vh - var(--bar));display:flex;flex-direction:column}
+.xhead{display:flex;align-items:center;justify-content:space-between;padding:10px 8px 10px 14px}
+.xhead .word{font-size:21px}
+.xhead>span:last-child{display:flex}
+.side380 .sheet{flex:1;min-height:0;padding-inline:12px}
+.side380 .tabs{background:var(--well);border-radius:var(--r-m);padding:4px;margin:0 0 10px;gap:2px}
+.side380 .tabs button{min-height:40px;border-radius:7px;background:none;border-color:transparent;flex:1}
+.side380 .tabs button[aria-selected=true]{background:var(--sheet);border-color:var(--rule-strong)}
+.side380 .paper{overflow:hidden}
+.side380 .panel{overflow:auto;flex:1;min-height:0;padding-bottom:36px;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),transparent 100%);mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),transparent 100%)}
+.side380 .sel select{height:34px;padding:0 25px 0 9px;font-size:13px}.side380 .sel .i{right:7px}
+.side380 .tools{gap:6px;padding-inline:12px}
+.side380 .seg{width:100%}.side380 .seg button{flex:1;padding:0 4px;font-size:13px}
+.xfoot{padding:12px;display:grid;gap:10px}
+.xpace{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;font-weight:500}
+.xpace .mono{color:var(--ink-2)}
+
+/* ---------- Mobile & Car ---------- */
+.carstage{display:grid;place-items:center;padding:24px 0 48px}
+.phone{width:390px;height:812px;background:var(--ground);border-radius:44px;overflow:hidden;box-shadow:0 0 0 1px var(--rule-strong),0 0 0 11px var(--ink),0 30px 60px -18px rgb(21 23 26/.4);display:flex;flex-direction:column;position:relative}
+.car{flex:1;display:flex;flex-direction:column;min-height:0}
+.carhead{display:flex;align-items:center;justify-content:space-between;padding:8px 8px 4px 20px;min-height:60px}
+.phone .carhead{padding-top:14px}
+.carhead h2{font:600 20px/1 var(--serif);letter-spacing:-.01em}
+.carhead .btn{min-height:48px;border-color:transparent;background:none}
+.carhead .btn:hover{background:var(--well)}
+.car .player{border-radius:0}
+.carinfo{padding:12px 20px 0}
+.carinfo b{display:block;font-weight:600;font-size:15px;line-height:1.3}
+.carinfo span{font-size:14px;color:var(--ink-2)}
+.lines{flex:1;min-height:150px;padding:14px 20px 0;display:flex;flex-direction:column;justify-content:center;gap:10px;overflow:hidden}
+.lines p{font:600 24px/1.32 var(--serif);letter-spacing:-.012em;color:var(--ink);text-wrap:pretty}
+.lines p.next{font-size:17px;font-weight:400;line-height:1.4;color:var(--ink-2);letter-spacing:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.scrub{padding:6px 20px 0}
+.scrub input{height:48px}
+.scrub div{display:flex;justify-content:space-between;margin-top:-10px;font:500 14px/1.4 var(--mono);font-variant-numeric:tabular-nums}
+.big3{display:flex;align-items:center;justify-content:center;gap:34px;padding:4px 20px 12px}
+.big3 .side{width:60px;height:60px;border-radius:50%;border:1px solid var(--rule-strong);background:var(--sheet);display:grid;place-items:center;position:relative}
+.big3 .side:hover{background:var(--well)}
+.big3 .side span{font:600 15px/1 var(--sans);font-variant-numeric:tabular-nums}
+.big3 .play{width:64px;height:64px;border-radius:50%;background:var(--forest);color:#fff;display:grid;place-items:center}
+.big3 .play:hover{background:var(--forest-deep)}
+.big3 button:focus-visible{border-radius:50%}
+.carrow{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 16px}
+.carrow .btn,.carrow .seg{width:100%;min-height:48px;padding-inline:8px;font-size:14px}
+.carrow .btn{border-radius:99px}
+.carrow .btn[aria-pressed=true]{border-color:var(--ink);background:var(--well)}
+.carrow .seg{padding:3px;grid-column:1/-1}
+.carrow .seg button{flex:1;min-height:48px;padding:0 6px;font-size:14.5px}
+.phone .carrow{padding-bottom:22px}
+.qsheet{position:absolute;inset:auto 0 0;background:var(--sheet);border-radius:18px 18px 0 0;box-shadow:0 -16px 40px -12px rgb(21 23 26/.3);padding:10px 12px 26px;z-index:5}
+.qsheet .line{padding:2px 0 6px 8px}
+.qi{display:grid;grid-template-columns:88px 1fr;gap:12px;align-items:center;text-align:left;width:100%;padding:8px;border-radius:var(--r-s);min-height:64px}
+.qi:hover{background:var(--ground)}.qi[aria-current=true]{background:var(--well)}
+.qi img{width:88px;aspect-ratio:16/9;object-fit:cover;border-radius:5px;display:block;background:var(--well)}
+.qi b{display:block;font-size:14.5px;font-weight:500;line-height:1.3}.qi small{font-size:13px;color:var(--ink-2)}
+
+/* ---------- Drawers ---------- */
+.scrim{position:fixed;inset:0;background:rgb(21 23 26/.34);z-index:70;animation:fade .2s both}
+@keyframes fade{from{opacity:0}}
+.drawer{position:fixed;inset:0 0 0 auto;width:460px;max-width:100%;z-index:71;background:var(--ground);display:flex;flex-direction:column;box-shadow:-20px 0 50px -20px rgb(21 23 26/.35);animation:slide .36s var(--ease) both}
+@keyframes slide{from{transform:translateX(40px);opacity:0}}
+.dhead{display:flex;align-items:center;justify-content:space-between;padding:14px 14px 14px 24px;border-bottom:1px solid var(--rule)}
+.dhead h2{font:600 22px/1.2 var(--serif);letter-spacing:-.015em}
+.dbody{padding:20px 24px 28px;overflow:auto;flex:1}
+.dbody h3{font:600 17px/1.3 var(--serif);margin:28px 0 8px}
+.dbody h3:first-child{margin-top:0}
+.dfoot{padding:14px 24px;border-top:1px solid var(--rule);background:var(--ground)}
+.dfoot .btn{width:100%}
+.li{display:flex;align-items:center;gap:12px;padding-block:12px;border-top:1px solid var(--rule);font-size:14.5px}
+.li:first-child{border-top:0}
+.li>div{flex:1;min-width:0}
+.li b{font-weight:500;display:block;line-height:1.35}
+.li small{font-size:13.5px;color:var(--ink-2)}
+.note+.li,.note+div>.li:first-child{margin-top:8px}
+.li .bad{color:var(--alert)}
+.li img{width:72px;aspect-ratio:16/9;object-fit:cover;border-radius:5px;background:var(--well)}
+.meter{height:4px;border-radius:4px;background:var(--rule);margin-top:7px;overflow:hidden}.meter i{display:block;height:100%;background:var(--ink)}
+.field{display:flex;gap:8px}
+.field input{flex:1;min-width:0;height:44px;border:1px solid var(--rule-strong);border-radius:var(--r-s);background:var(--sheet);padding:0 12px;font-size:15px}
+.field input.mono{font-size:13.5px;color:var(--ink-2)}
+.field label{align-self:center;flex:1;font-weight:500}
+
+/* ---------- Toast ---------- */
+.toast{position:fixed;left:50%;bottom:24px;z-index:90;transform:translateX(-50%);display:flex;align-items:center;gap:12px;background:var(--ink);color:#fff;padding:11px 16px;border-radius:var(--r-s);font-size:14px;font-weight:500;max-width:calc(100vw - 32px);width:max-content;box-shadow:0 14px 34px -10px rgb(21 23 26/.5)}
+.toast:not(:empty){animation:rise .32s var(--ease) both}
+.toast:empty{display:none}
+.toast button{color:#a9c8ff;font-weight:600;text-decoration:underline;text-underline-offset:3px;white-space:nowrap;padding:4px}
+@keyframes rise{from{transform:translate(-50%,10px);opacity:0}}
+
+/* ---------- Responsive ---------- */
+@media (min-width:1024px){
+  /* The sheet takes its height from the video column, so both end on one line. */
+  .show{align-items:stretch}
+  #landing .sheet{height:0;min-height:100%}
+  #landing .paper{overflow:hidden}
+  #landing .panel{overflow:auto;flex:1;min-height:0}
+  .media{top:var(--stick,62px)}
+}
+@media (max-width:1240px){
+  .shead .page{grid-template-columns:auto 1fr auto}
+  .shead .paste{grid-column:1/-1;grid-row:2;max-width:none}
+  .shead .util{justify-self:end}
+}
+@media (max-width:1023px){
+  :root{--pad:24px}
+  /* Keeps focused controls clear of the docked player. */
+  html{scroll-padding-top:calc(var(--bar) + min(56.25vw,46vh) + 16px);scroll-padding-bottom:24px}
+  .hero{grid-template-columns:1fr}
+  .show,.studio{grid-template-columns:minmax(0,1fr);gap:22px}
+  /* The player stays docked while the notes scroll under it. */
+  .media,.lmedia{display:contents}
+  .dock{position:sticky;top:var(--bar);z-index:20;margin-inline:calc(var(--pad)*-1);background:var(--ground)}
+  .dock .player{border-radius:0;max-height:46vh;width:100%}
+  .show>*,.studio>*,.lmedia>*,.media>*{min-width:0}
+  .show,.studio{gap:0}
+  .show .sheet,.studio .sheet{margin-top:22px}
+  .media>*+section{margin-top:18px}
+  .studio>.sheet{order:1}.media>section{order:2}
+  .yt{grid-template-columns:1fr}
+  .side380{position:static;width:100%;height:auto;border-left:0;border-top:1px solid var(--rule)}
+  .side380 .panel{overflow:visible}
+}
+@media (max-width:767px){
+  .broad{grid-template-columns:1fr;gap:36px;margin-top:52px}
+  .broad>div,.broad>div:first-child,.broad>div:last-child{padding:0;border:0}
+  .broad>div+div{border-top:1px solid var(--rule);padding-top:30px}
+}
+@media (max-width:600px){
+  :root{--pad:16px}
+  .proto{gap:2px;padding-inline:4px}.proto button{flex:1;padding:0 4px;font-size:13px}.proto .rt{display:none}
+  .hero{padding-block:20px 20px;gap:16px}
+  .hero p{font-size:16px;margin-top:10px}
+  .cta .btn{flex:1 1 100%}
+  .mast{height:58px}
+  .vmeta{flex-direction:column;gap:8px}
+  .talks{gap:10px}.talk{padding:4px;margin:-4px}.talk small{display:none}
+  .paste .box>.i{display:none}.paste input{padding:0 4px 0 11px!important;letter-spacing:-.015em}.paste .btn{padding-inline:13px}
+  .side380 .tabs button,.ytrow a.pill{min-height:44px}
+  .chip{min-height:44px}.ch .chip{min-height:44px}
+  .sel select,.side380 .sel select,.find input{height:44px}.find .i{top:14px}
+  .seg button{min-height:44px}
+  .btn.sm{min-height:44px}.icon{width:44px;height:44px}
+  .link::after{inset:-14px -8px}
+  .seg.full{display:flex}.seg.full button{flex:1;padding:0 4px}
+  .shead .page{gap:10px;grid-template-columns:auto 1fr}
+  .shead .pick{grid-column:1/-1;grid-row:3}.shead .pick>.btn{width:100%;max-width:none;justify-content:space-between}
+  .pop{left:0;right:0;width:auto}
+  .util .quiet span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .util .quiet{width:44px;justify-content:center;padding:0}
+  .paste input,.field input,.find input{font-size:16px}
+  .ch{flex-wrap:nowrap!important;overflow-x:auto;margin-inline:calc(var(--pad)*-1);padding-inline:var(--pad);scrollbar-width:none;padding-block:2px}
+  .ch .chip{flex:none}
+  .ytmain{padding:0 0 20px}.ythead,.yt h2,.ytrow{padding-inline:14px}.ytdesc{margin-inline:14px}.yt .player{border-radius:0}
+  .ytsearch{flex:1}
+  .ytrow .r{margin:0}
+  .carstage{display:block;padding:0}
+  .phone{width:100%;height:auto;min-height:calc(100dvh - var(--bar));border-radius:0;box-shadow:none}
+  .phone .carhead{padding-top:4px}
+  .foot{padding-bottom:28px}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 7h10v10" /> <path d="M7 17 17 7" /></symbol>
+<symbol id="i-audio-lines" viewBox="0 0 24 24"><path d="M2 10v3" /> <path d="M6 6v11" /> <path d="M10 3v18" /> <path d="M14 8v7" /> <path d="M18 5v13" /> <path d="M22 10v3" /></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M10.268 21a2 2 0 0 0 3.464 0" /> <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" /></symbol>
+<symbol id="i-captions" viewBox="0 0 24 24"><rect width="18" height="14" x="3" y="5" rx="2" ry="2" /> <path d="M7 15h4m4 0h2M7 11h2m4 0h4" /></symbol>
+<symbol id="i-car" viewBox="0 0 24 24"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2" /> <circle cx="7" cy="17" r="2" /> <path d="M9 17h6" /> <circle cx="17" cy="17" r="2" /></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol>
+<symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2" /> <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /></symbol>
+<symbol id="i-gauge" viewBox="0 0 24 24"><path d="m12 14 4-4" /> <path d="M3.34 19a10 10 0 1 1 17.32 0" /></symbol>
+<symbol id="i-gem" viewBox="0 0 24 24"><path d="M10.5 3 8 9l4 13 4-13-2.5-6" /> <path d="M17 3a2 2 0 0 1 1.6.8l3 4a2 2 0 0 1 .013 2.382l-7.99 10.986a2 2 0 0 1-3.247 0l-7.99-10.986A2 2 0 0 1 2.4 7.8l2.998-3.997A2 2 0 0 1 7 3z" /> <path d="M2 9h20" /></symbol>
+<symbol id="i-headphones" viewBox="0 0 24 24"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" /></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="M12 16v-4" /> <path d="M12 8h.01" /></symbol>
+<symbol id="i-key-round" viewBox="0 0 24 24"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" /> <circle cx="16.5" cy="7.5" r=".5" fill="currentColor" /></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="m11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13" /> <path d="m13 18-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11" /> <path d="m9 15 6-6" /></symbol>
+<symbol id="i-list-video" viewBox="0 0 24 24"><path d="M21 5H3" /> <path d="M10 12H3" /> <path d="M10 19H3" /> <path d="M15 12.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997a1 1 0 0 1-1.517-.86z" /></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M3 5h.01" /> <path d="M3 12h.01" /> <path d="M3 19h.01" /> <path d="M8 5h13" /> <path d="M8 12h13" /> <path d="M8 19h13" /></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /> <path d="M7 11V7a5 5 0 0 1 10 0v4" /></symbol>
+<symbol id="i-log-in" viewBox="0 0 24 24"><path d="m10 17 5-5-5-5" /> <path d="M15 12H3" /> <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" /></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 5h16" /> <path d="M4 12h16" /> <path d="M4 19h16" /></symbol>
+<symbol id="i-messages-square" viewBox="0 0 24 24"><path d="M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" /> <path d="M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1" /></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><rect x="14" y="3" width="5" height="18" rx="1" /> <rect x="5" y="3" width="5" height="18" rx="1" /></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" /></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="M12 5v14" /></symbol>
+<symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z" /></symbol>
+<symbol id="i-rotate-ccw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /> <path d="M3 3v5h5" /></symbol>
+<symbol id="i-rotate-cw" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /></symbol>
+<symbol id="i-rss" viewBox="0 0 24 24"><path d="M4 11a9 9 0 0 1 9 9" /> <path d="M4 4a16 16 0 0 1 16 16" /> <circle cx="5" cy="19" r="1" /></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34" /> <circle cx="11" cy="11" r="8" /></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /> <circle cx="12" cy="12" r="3" /></symbol>
+<symbol id="i-share" viewBox="0 0 24 24"><path d="M12 2v13" /> <path d="m16 6-4-4-4 4" /> <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" /></symbol>
+<symbol id="i-sliders-horizontal" viewBox="0 0 24 24"><path d="M10 5H3" /> <path d="M12 19H3" /> <path d="M14 3v4" /> <path d="M16 17v4" /> <path d="M21 12h-9" /> <path d="M21 19h-5" /> <path d="M21 5h-7" /> <path d="M8 10v4" /> <path d="M8 12H3" /></symbol>
+<symbol id="i-square" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" /></symbol>
+<symbol id="i-thumbs-up" viewBox="0 0 24 24"><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88" /> <path d="M7 10v12" /></symbol>
+<symbol id="i-trash-2" viewBox="0 0 24 24"><path d="M10 11v6" /> <path d="M14 11v6" /> <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /> <path d="M3 6h18" /> <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></symbol>
+<symbol id="i-triangle-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /> <path d="M12 9v4" /> <path d="M12 17h.01" /></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 3v12" /> <path d="m17 8-5-5-5 5" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /> <circle cx="12" cy="7" r="4" /></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" /> <path d="m6 6 12 12" /></symbol>
+</defs></svg>
+<div id="app">
+<nav class="proto" aria-label="Prototype views">
+  <button data-act="view" data-v="landing">Landing <span class="rt">(/)</span></button>
+  <button data-act="view" data-v="studio">Studio <span class="rt">(/app)</span></button>
+  <button data-act="view" data-v="extension">Extension <span class="rt">(380px)</span></button>
+  <button data-act="view" data-v="car">Mobile &amp; Car <span class="rt">(390px)</span></button>
+</nav>
+<main id="landing" class="page" hidden></main>
+<main id="studio" hidden></main>
+<main id="extension" hidden></main>
+<main id="car" hidden></main>
+</div>
+<div id="overlay"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+'use strict';
+/* =====================================================================
+   Content. Notes, times and excerpts follow the real public talks.
+   ==marks== become highlighter ink.
+   {codemix|native|translit|english} holds one phrase in the four scripts.
+   ===================================================================== */
+const TALKS = {
+  'R3No-fFeiKs': {
+    title:'Katru Karavai | Tiruppavai Andal Pasuram 11', short:'Katru Karavai, Pasuram 11', by:'Sri Dushyanth Sridhar', channel:'Dushyanth Sridhar', langs:'English with Tamil', lang:'ta', date:'26 Dec 2026', dur:911, preview:31,
+    about:'A discourse in English on the eleventh verse of Andal\u2019s Tiruppavai, with the verse recited and sung in Tamil.',
+    chapters:[[0,'Pasuram 11 explained'],[450,'Sung version'],[676,'On the Ramayanam book']],
+    insights:{
+      Insightful:[
+        {h:'Waking a rich man\u2019s daughter',t:31,i:[
+          ['Andal is waking ==the daughter of a very rich man==, one friend among many from different walks of life who are joining her.','Who is being woken in this verse?'],
+          ['The family owns ==many distinct breeds of cattle==. Sridhar links them to Ramanuja\u2019s phrase for the Lord\u2019s ==qualities, gathered into groups==.','Why does the verse open with cattle?']]},
+        {h:'Kindness and courage in one person',t:91,i:[
+          ['The cowherd lets ==the calves drink first== and only then takes the milk, which Sridhar reads as ==generosity and humane conduct==.','What shows the father\u2019s kindness?'],
+          ['He also marches out to face ==anyone who works against society==. The commentator\u2019s example is ==Rama taking the battle to Lanka== instead of waiting for Ravana.','And his courage?']]},
+        {h:'Why a snake, and why a peacock',t:245,i:[
+          ['The anthill recalls how ==Kurukshetra became Dharmakshetra==: Kashyapa sees that the land itself ==ends whoever breaks dharma== there.','What is the anthill story for?'],
+          ['The peacock points to Vishnu, who ==spreads his plumage before Mahalakshmi==. The friend is placed in that same family.','Why compare her to a peacock?']]}],
+      Actionable:[
+        {h:'Take into your day',t:91,i:[
+          ['==Give before you take.== The calves get their share first, then the household.','What can I practise today?'],
+          ['When you are in the right, ==meet the obstacle on its own ground==, as Rama did.','How should I handle opposition?']]},
+        {h:'Practise with others',t:402,i:[
+          ['==Leave comfort and join in.== Andal asks her wealthy friend why she is ==still asleep when everyone has arrived==.','What is Andal asking of me?'],
+          ['Learn the verse by ear. ==The sung version starts at 08:08==, right after the explanation.','Where do I start learning it?']]}],
+      Study:[
+        {h:'Terms to know',t:61,i:[
+          ['==Asankhyeya kalyana guna ganam==: Ramanuja\u2019s phrase for the countless auspicious qualities of the Lord, thought of in groups.','What does \u201cguna ganam\u201d mean?'],
+          ['==Porkodi==: golden creeper. Sridhar reads it as a likeness to Mahalakshmi, who is gold-hued.','What does \u201cporkodi\u201d mean?']]},
+        {h:'Check yourself',t:182,i:[
+          ['The verse praises the cowherd for two things together: ==magnanimity and valour==.','Which two traits does the verse praise?'],
+          ['The image that ties the friend to Vishnu is ==the peacock displaying its feathers==.','Which image links her to Vishnu?']]}]},
+    tldr:'Andal\u2019s eleventh verse wakes a wealthy cowherd\u2019s daughter by praising her father\u2019s generosity and courage, then asks why she still sleeps when every friend has come to sing.',
+    summary:[[1,'The full verse is recited in Tamil.'],[31,'Meet the friend being woken: the daughter of a very rich man who keeps many breeds of cattle.'],[91,'Her father lets the calves drink before he milks, then goes out to confront those who act against society.'],[151,'Rama crossing to Lanka is given as the model for that kind of courage.'],[182,'She is called a golden creeper, like Mahalakshmi, from a family without a single flaw.'],[245,'Parashurama, Kashyapa and an anthill explain how Kurukshetra became Dharmakshetra.'],[372,'The peacock recalls Vishnu dancing before Mahalakshmi.'],[488,'The verse is sung in full.']],
+    cTldr:'Viewers love hearing the Tamil verse and the English meaning side by side. Several ask for a slower recitation, and many mention the calves being fed first.',
+    comments:[['margazhi_mornings','M',214,'Hearing the verse first and then the meaning in English helped my daughter follow all of it.'],['raghu.iyengar','R',96,'The point about letting the calves drink first stayed with me the whole day.'],['kolam.and.coffee','K',58,'Could you please post a slower recitation for those of us learning it by heart?'],['anitha_in_austin','A',41,'I grew up singing this and never knew why the peacock was there. Thank you.'],['vvsundar','V',17,'கற்றுக் கறவை is my favourite of the thirty.']],
+    script:[
+      [1,'{Katru karavai kanangal pala karandhu, setrar thiralazhiya sendru seru seyyum, kutram ondru illadha kovalar tham porkodiye. Putraravu alkul punamayile podharai. Sutrathu thozhimar ellarum vandhu nin mutram pugundhu mugilvannan per pada, sitradhe pesadhe selva pendatti, nee etrukku urangum porul elor empavai.|கற்றுக் கறவைக் கணங்கள் பல கறந்து, செற்றார் திறலழியச் சென்று செருச் செய்யும், குற்றம் ஒன்று இல்லாத கோவலர்தம் பொற்கொடியே. புற்றரவு அல்குல் புனமயிலே போதராய். சுற்றத்துத் தோழிமார் எல்லாரும் வந்து நின் முற்றம் புகுந்து முகில்வண்ணன் பேர் பாட, சிற்றாதே பேசாதே செல்வப் பெண்டாட்டி, நீ எற்றுக்கு உறங்கும் பொருளேலோர் எம்பாவாய்.|Kaṟṟuk kaṟavaik kaṇaṅkaḷ pala kaṟantu, ceṟṟār tiṟalaḻiyac ceṉṟu ceruc ceyyum, kuṟṟam oṉṟu illāta kōvalar tam poṟkoṭiyē. Puṟṟaravu alkul puṉamayilē pōtarāy. Cuṟṟattut tōḻimār ellārum vantu niṉ muṟṟam pukuntu mukilvaṇṇaṉ pēr pāṭa, ciṟṟātē pēcātē celvap peṇṭāṭṭi, nī eṟṟukku uṟaṅkum poruḷēlōr empāvāy.|Golden creeper of the faultless cowherds, who milk many herds of young cows and march out to break the strength of their foes: come, wild peacock. All your friends have gathered in your courtyard to sing the name of the cloud-hued one. You neither stir nor speak, wealthy girl. Why do you still sleep?}'],
+      [31,'In this verse, or {pasuram|பாசுரம்|pācuram|hymn}, Andal tries to address her friend, whom she\u2019s trying to wake up, as the daughter of a very, very rich man. So here she begins: {katru karavai kanangal pala karandhu|கற்றுக் கறவைக் கணங்கள் பல கறந்து|kaṟṟuk kaṟavaik kaṇaṅkaḷ pala kaṟantu|milking many herds of young cows}. She talks about the variety of breeds of cattle that this person has.'],
+      [61,'This is very akin to the Lord\u2019s qualities, which have been bucketed. {Asankhyeya kalyana guna ganam|அஸங்க்யேய கல்யாண குண கணம்|Asaṅkhyeya kalyāṇa guṇa gaṇam|A host of countless auspicious qualities}, tells Bhagavad Ramanuja. He tells that the qualities of the Lord have been bucketed into various groups.'],
+      [91,'He lets the calves have their share of milk and then takes the milk, {pala karandhu|பல கறந்து|pala kaṟantu|milking them all}. On one side, this shows his magnanimity, his generosity, his humane behaviour. On the other side, {setrar thiralazhiya sendru seru seyyum|செற்றார் திறலழியச் சென்று செருச் செய்யும்|ceṟṟār tiṟalaḻiyac ceṉṟu ceruc ceyyum|he marches out to break the strength of his foes}.'],
+      [151,'To which he says, it is Rama. Rama did not wait for Ravana. He took the battalion of the monkey army to Lanka by building the {Nala Sethu|நள சேது|Naḷa Sētu|bridge of Nala}, and showed that if I have righteousness on my side, I can defeat you even in your very own land.'],
+      [182,'To that man, you are the daughter. {Kutram ondru illadha kovalar tham porkodiye|குற்றம் ஒன்று இல்லாத கோவலர்தம் பொற்கொடியே|Kuṟṟam oṉṟu illāta kōvalar tam poṟkoṭiyē|Golden creeper of the faultless cowherds}. You are like Mahalakshmi, because you are as gold-hued as her.'],
+      [402,'Look, the friends from all the neighbourhood have come. {Mugilvannan per pada|முகில்வண்ணன் பேர் பாட|Mukilvaṇṇaṉ pēr pāṭa|To sing the name of the cloud-hued one}. {Sitradhe pesadhe selva pendatti|சிற்றாதே பேசாதே செல்வப் பெண்டாட்டி|Ciṟṟātē pēcātē celvap peṇṭāṭṭi|You neither stir nor speak, wealthy girl}. You are not showing any sign of movement.'],
+      [432,'Despite me telling you all these reasons, for what reason are you still sleeping? Come over, join us, and let us all sing the praises of the Lord as we go as a {Bhagavata goshti|பாகவத கோஷ்டி|Bhāgavata gōṣṭi|company of devotees}, calls Andal in this eleventh {pasuram|பாசுரம்|pācuram|hymn}.']]
+  },
+  'kRVveygyTfw': {
+    title:'Drig Drishya Viveka, Session 1', short:'Drig Drishya Viveka, Session 1', by:'Swami Sarvapriyananda', channel:'Ramakrishna Mission, Gurugram', langs:'English with Sanskrit', lang:'sa', date:'28 Nov 2026', dur:3883, preview:1777,
+    about:'The first class on a short Advaita Vedanta text about telling the seer apart from the seen.',
+    chapters:[[0,'Opening chant'],[280,'The power of brevity'],[844,'Truth and method'],[1378,'The screen analogy'],[1746,'Seer and seen'],[2383,'Looking at the mind'],[2781,'Consciousness and intellect'],[3236,'The witness']],
+    insights:{
+      Insightful:[
+        {h:'One verse carries the whole text',t:296,i:[
+          ['The opening verse is called ==a doorway to Advaita==. The text starts with it because it ==gets right to the point==.','Why start with this verse?'],
+          ['A teacher\u2019s skill is to ==compress the ocean into a drop==, then expand the drop back into an ocean.','What makes a good Vedanta teacher?']]},
+        {h:'Separate first, then see the oneness',t:1406,i:[
+          ['Set the screen apart from the pictures, and only then can you see that ==every picture is the screen==.','What does the screen analogy show?'],
+          ['You need not ==switch off the pictures== to notice the screen. ==You are seeing it now.==','Do I have to stop my thoughts?']]},
+        {h:'Awareness is not intelligence',t:2819,i:[
+          ['The intellect moves from ==not getting it to getting it==. The one who is aware of both ==stays the same==.','How are the two different?'],
+          ['The witness works ==like light in a room==. It reveals whoever comes and goes, and ==an empty room as well==.','What does \u201cwitness\u201d mean here?']]}],
+      Actionable:[
+        {h:'Try the inquiry yourself',t:2390,i:[
+          ['Look at an object, then ==notice the eyes that see it==, then notice the mind that knows the eyes.','How do I begin?'],
+          ['At each step ask ==what is seen and who is seeing==. The answer keeps moving inward.','What do I ask at each step?']]},
+        {h:'Avoid two common traps',t:844,i:[
+          ['==Do not confuse the method with the truth.== The separation is a teaching device and gets reversed later.','What should I be careful about?'],
+          ['Give the class ==full attention==. Even then, he says, we catch only a fraction of what the books want to convey.','How should I listen?']]}],
+      Study:[
+        {h:'Terms to know',t:844,i:[
+          ['==Siddhanta==: the settled truth. In Advaita, one non-dual reality.','What is siddhanta?'],
+          ['==Prakriya==: the teaching method that leads a student to it.','What is prakriya?']]},
+        {h:'Check yourself',t:1777,i:[
+          ['Form is seen by the eye, the eye by the mind, and ==the mind by the witness==.','What is the order in the first verse?'],
+          ['The witness ==is not perceived by any other==.','Who sees the witness?']]}]},
+    tldr:'What you see is separate from the one who sees it. Follow that step inward, from objects to eyes to mind, and you arrive at a witness that is never itself seen.',
+    summary:[[296,'The first verse is called a doorway to Advaita and one of the key verses of the text.'],[326,'A teacher compresses the ocean into a drop and expands the drop into an ocean.'],[852,'The truth itself is kept apart from the method used to teach it.'],[1406,'First set the screen apart from the pictures, then see every picture as the screen.'],[1777,'The verse in English: form, eye, mind and witness, each seen by the next.'],[2390,'Attention turns to the eyes themselves, and the mind becomes the seer.'],[2819,'Consciousness and intelligence are not the same: one person both fails to understand and then understands.'],[3279,'Witness means light that reveals, and has nothing to do with a bystander in court.']],
+    cTldr:'People say the screen and picture example finally made the idea click. Many are asking when the next session will be posted and which translation to buy.',
+    comments:[['quiet.commute','Q',388,'\u201cYou are seeing the screen now.\u201d I had to pause the video and sit with that.'],['neha_reads_vedanta','N',152,'I have heard this text taught three times. This is the first time siddhanta and prakriya made sense to me.'],['tom.in.leeds','T',87,'New to all of this. The light in the empty room was the example I needed.'],['s_bhattacharya','S',64,'Which translation is used in class? I would like to follow along.'],['patient.student','P',23,'When is session 2 coming?']],
+    script:[
+      [326,'It\u2019s elegant, almost mathematically elegant, in the sense that you can express it in just half a verse. The skill of the teacher lies in compressing the ocean into a drop and expanding the drop into an ocean. From {sindhu|सिन्धु|sindhu|ocean} to {bindu|बिन्दु|bindu|drop}.'],
+      [844,'{Siddhanta|सिद्धान्त|Siddhānta|The settled conclusion} means, what\u2019s the truth? What\u2019s the reality? Tell me, what\u2019s the truth? And there\u2019s a difference between that and teach me the truth. One must not confuse the method with the truth.'],
+      [1744,'You can repeat after me. {Rupam drishyam lochanam drik, tad drishyam drik tu manasam. Drishya dhi-vrittayah sakshi, drig eva na tu drishyate.|रूपं दृश्यं लोचनं दृक् तद्दृश्यं दृक्तु मानसम् । दृश्या धीवृत्तयः साक्षी दृगेव न तु दृश्यते ॥|Rūpaṃ dṛśyaṃ locanaṃ dṛk, tad dṛśyaṃ dṛk tu mānasam. Dṛśyā dhīvṛttayaḥ sākṣī, dṛg eva na tu dṛśyate.|Form is seen and the eye is the seer. The eye is seen and the mind is the seer. The movements of the mind are seen and the witness alone is the seer. It is never seen.}'],
+      [1777,'The form is perceived. The eye is its perceiver. The eye is perceived. The mind is its perceiver. The mind with its modifications is perceived. The witness self is verily the perceiver. And the witness is not perceived by any other.'],
+      [1869,'Do I need to switch off the pictures so that you can see the screen, or are you seeing the screen now? You are seeing the screen now, even when all the pictures are there.'],
+      [2819,'The {buddhi|बुद्धि|buddhi|intellect} shifted from not getting it to getting it, from not comprehending to comprehending. And I am the witness thereof. So consciousness and intelligence are not the same thing.'],
+      [3248,'If I\u2019m not body and mind, then what am I? He gives a name: {sakshi|साक्षी|sākṣī|the one who sees directly}. It\u2019s translated as witness.'],
+      [3279,'Witness here means something like this light. The room was dark, switched on the light, everything is lit up here. People coming, going, or the room is empty: the light is lighting it up. That is the witness.']]
+  },
+  'zjkBMFhNj_g': {
+    title:'Intro to Large Language Models', short:'Intro to Large Language Models', by:'Andrej Karpathy', channel:'Andrej Karpathy', langs:'English', lang:'en', date:'23 Nov 2023', dur:3588, preview:257,
+    about:'A one-hour general introduction to large language models: what they are, where they are headed, and the security questions they raise.',
+    chapters:[[20,'Two files'],[257,'How training works'],[538,'Model dreams'],[854,'Becoming an assistant'],[1543,'Scaling laws'],[2100,'System 1 and 2'],[2535,'A new operating system'],[2743,'Security']],
+    insights:{
+      Insightful:[
+        {h:'A model is two files',t:20,i:[
+          ['Llama 2 70B is ==a 140 GB parameters file== plus ==a small program that runs it==.','What is a language model, physically?'],
+          ['Training works like ==a lossy zip of the internet==: about 10 TB of text squeezed roughly 100 times smaller.','What does training do?']]},
+        {h:'Where the usefulness comes from',t:854,i:[
+          ['The first stage gives you something that only ==dreams internet documents==.','What does a raw model produce?'],
+          ['The second stage swaps in ==questions and answers written by people==, where ==quality matters more than quantity==.','How does it become an assistant?']]},
+        {h:'Where it is heading',t:1543,i:[
+          ['Next-word accuracy is a smooth function of ==only two variables==: the number of parameters and the amount of text.','Why do companies keep scaling?'],
+          ['Karpathy suggests thinking of the model as ==the kernel of a new operating system== that coordinates memory and tools.','What is the right mental picture?']]}],
+      Actionable:[
+        {h:'When you use a model',t:582,i:[
+          ['==Check names, numbers and references.== His example is a book listing whose ISBN almost certainly does not exist.','What should I double-check?'],
+          ['Treat its memory as ==a rough impression of its training text==, never an exact copy.','How far can I trust recall?']]},
+        {h:'When you build with one',t:2535,i:[
+          ['Treat the context window as ==finite working memory== and page in only what the task needs.','How should I use context?'],
+          ['Hand arithmetic, search and code to ==existing tools== the model can call.','What should I leave to tools?']]}],
+      Study:[
+        {h:'Terms to know',t:257,i:[
+          ['==Pre-training==: learning to predict the next word over a very large pile of internet text.','What is pre-training?'],
+          ['==Fine-tuning==: the same task on a much smaller set of careful, human-written conversations.','What is fine-tuning?']]},
+        {h:'Check yourself',t:2100,i:[
+          ['As of this talk, models have ==only a System 1==: quick, instinctive, one word after another.','Which kind of thinking do models have?'],
+          ['Training Llama 2 70B took about ==6,000 GPUs for 12 days== and around $2 million.','What did training cost?']]}]},
+    tldr:'A large language model is two files: a lossy squeeze of the internet and a small program to run it. Training on human-written answers turns it into an assistant, and Karpathy sees it growing into a new kind of operating system.',
+    summary:[[20,'Llama 2 70B is shown as two files: 140 GB of parameters and the code that runs them.'],[307,'Training takes about 10 TB of text, 6,000 GPUs and 12 days, at a cost of around $2 million.'],[552,'Left alone, the network dreams up web pages, including book listings that do not exist.'],[854,'Fine-tuning on human-written questions and answers turns it into an assistant.'],[1543,'Scaling laws: a bigger model with more text predicts better, and shows no sign of topping out.'],[2112,'System 1 is instinct and System 2 is slow reasoning. Models have only the first so far.'],[2537,'The model is compared to the kernel of a new operating system.'],[2743,'Security: jailbreaks, prompt injection and data poisoning.']],
+    cTldr:'Viewers call it the clearest hour on the subject and share it with non-technical family. The two-files explanation and the operating system comparison come up most.',
+    comments:[['weekend_tinkerer','W',1204,'\u201cIt is just two files\u201d is the best opening to any talk on this topic.'],['maya.teaches.cs','M',863,'I assign this to my first-year students every term. It holds up.'],['oldschool_sysadmin','O',417,'The operating system slide is where it clicked for me.'],['dadlearnsai','D',188,'Not a programmer. I followed nearly all of it. Thank you.'],['prompted.again','P',72,'The security section starting at 45:43 deserves its own video.']],
+    script:[
+      [20,'What is a large language model, really? Well, a large language model is just two files, right? There will be two files in this hypothetical directory. For example, working with the specific example of the Llama 2 70B model.'],
+      [92,'The Llama 2 70B model is really just two files on your file system: the parameters file and the run file, some kind of code that runs those parameters. Every one of those parameters is stored as two bytes, and so the parameters file here is 140 gigabytes.'],
+      [276,'You basically take a chunk of the internet that is roughly, you should be thinking, 10 terabytes of text. This typically comes from a crawl of the internet. Then you procure a GPU cluster.'],
+      [338,'But this is not exactly a zip file, because a zip file is lossless compression. What\u2019s happening here is a lossy compression. We\u2019re just kind of getting a gestalt of the text that we trained on.'],
+      [582,'The title, the author, the ISBN number, everything else, this is all just totally made up by the network. The network is dreaming text from the distribution that it was trained on.'],
+      [2142,'When I tell you, what is 17 times 24, well, you don\u2019t have that answer ready. And so you engage a different part of your brain, one that is more rational, slower, performs complex decision-making and feels a lot more conscious.'],
+      [2537,'I don\u2019t think it\u2019s accurate to think of large language models as a chatbot or some kind of word generator. I think it\u2019s a lot more correct to think about it as the kernel process of an emerging operating system.']]
+  }
+};
+const DEFAULT='R3No-fFeiKs';
+const TABS={insights:['Insights','gem'],summary:['Summary','list'],comments:['Comments','messages-square'],transcript:['Transcript','captions'],pace:['Pace','gauge'],dub:['Accent Dub','audio-lines']};
+const SCRIPTS=['Codemix','Native','Translit','English'];
+const MODELS=[
+  ['Your API keys',[
+    ['Gemini 3.5 Flash-Lite','Quick notes from a YouTube link','Key saved'],
+    ['Gemini 3.8 Flash','Longer, closer reading','Key saved'],
+    ['Claude Sonnet','Careful prose and Q&A','Key saved'],
+    ['GPT-6','General purpose','Add key'],
+    ['Sarvam saaras:v4','Tamil, Hindi and Sanskrit speech','Key saved']]],
+  ['Local or subscription',[
+    ['Ollama','Runs on this computer','Connected'],
+    ['LM Studio','Runs on this computer','Not running'],
+    ['Local claude CLI','Uses your own install','Connected'],
+    ['Sign in with ChatGPT','Uses your ChatGPT plan','Sign in']]]];
+const PROV={
+  el:{name:'ElevenLabs Voice Changer v2',who:'George. Keeps the speaker\u2019s timing',label:'Target accent',opts:['American','British','Australian','Canadian','Indian','Scottish','Nigerian','South African']},
+  sa:{name:'Sarvam Dub',who:'Indian languages and accents',label:'Target language',opts:['Indian English','Tamil','Hindi','Telugu','Kannada','Malayalam','Bengali']}};
+const PRESETS=[['Quick Summary','list'],['Vedanta / Tamil Discourse','captions'],['Natural Fast 1.35x','gauge'],['Car Audio','car']];
+const RSS='https://lucid.pragnyalabs.com/rss/sample-private-token.xml';
+/* Unit price implied by the $0.42 sample for the 15:11 talk; the real app quotes before every render. */
+const DUB_PER_SEC=.42/911;
+
+/* ---------- State ---------- */
+const S={view:'landing',vid:DEFAULT,custom:null,tab:{landing:'insights',studio:'insights',extension:'insights'},
+  style:'Insightful',format:'List',depth:'Detailed',script:'Codemix',find:'',ab:'Original',
+  model:'Gemini 3.5 Flash-Lite',live:false,preset:null,loading:false,note:null,
+  pace:{base:1.35,floor:.25,silence:3,breath:80},
+  dub:{prov:'el',opt:'British',accent:70,melody:50,cadence:40},unlocked:null,pv:null,
+  mod:{comments:true,pace:true,dub:true},cap:'5.00',carVoice:'Original',carQueue:false,paused:false,
+  jobs:[{id:1,v:'kRVveygyTfw',kind:'Faster MP4',st:'run',p:62},{id:2,v:'zjkBMFhNj_g',kind:'Car M4A',st:'wait'},{id:3,v:'R3No-fFeiKs',kind:'Transcript',st:'fail'}],
+  saved:{'R3No-fFeiKs':true,'zjkBMFhNj_g':true}};
+const talk=()=>TALKS[S.vid]||S.custom;
+
+/* ---------- Helpers ---------- */
+const $=(q,r=document)=>r.querySelector(q), $$=(q,r=document)=>[...r.querySelectorAll(q)];
+const ic=(n,s=18)=>`<svg class="i" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=s=>{s=Math.max(0,Math.round(s));const h=s/3600|0,m=(s%3600)/60|0,x=String(s%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${x}`:`${String(m).padStart(2,'0')}:${x}`};
+const marks=s=>{let n=0;return esc(s).replace(/==(.+?)==/g,(_,t)=>`<mark class="hl" style="--n:${n++}">${t}</mark>`)};
+const thumb=v=>`https://i.ytimg.com/vi/${v}/mqdefault.jpg`;
+const price=()=>'$'+Math.max(.05,(talk().dur||911)*DUB_PER_SEC).toFixed(2);
+const chapterAt=t=>{let c=null;for(const x of talk().chapters||[])if(x[0]<=t+2)c=x;return c};
+const jargonFree=()=>S.view==='landing';
+/* Length after pacing, assuming 19% of a talk is pauses averaging 0.9 s. An estimate until audio is analysed. */
+function paced(d){const p=S.pace,avg=.9,share=.19,keep=Math.min(avg,p.floor+p.breath/1000);
+  return d*(1-share)/p.base+(d*share/avg)*(keep+(avg-keep)/p.silence)}
+let toastTimer;
+function toast(msg,act){const t=$('#toast');t.textContent='';void t.offsetWidth;t.innerHTML=`<span>${esc(msg)}</span>`+(act?`<button data-act="${act[1]}"${act[2]?` data-v="${act[2]}"`:''}>${act[0]}</button>`:'');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.textContent='',act?5200:3000)}
+async function copy(text,msg){let ok=false;try{await navigator.clipboard.writeText(text);ok=true}catch{const a=document.createElement('textarea');a.value=text;a.style.cssText='position:fixed;opacity:0';document.body.append(a);a.select();try{ok=document.execCommand('copy')}catch{}a.remove()}toast(ok?msg:'Copy was blocked by the browser. Select the text and copy it instead.')}
+
+/* ---------- Real YouTube player, driven through its postMessage API ---------- */
+const YT={frame:null,t:0,playing:false,rate:1,ready:false,
+  mount(slot){ // one live iframe per page; other views drop theirs so nothing plays unseen
+    if(!slot)return;
+    if(slot.dataset.vid===S.vid&&$('iframe',slot)){this.frame=$('iframe',slot);return}
+    $$('.player').forEach(p=>{if(p!==slot){p.textContent='';delete p.dataset.vid}});
+    slot.dataset.vid=S.vid;this.t=0;this.playing=false;this.ready=false;this.rate=1;
+    const f=document.createElement('iframe');
+    f.title=`YouTube player: ${talk().title}`;
+    f.referrerPolicy='strict-origin-when-cross-origin';
+    f.allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+    f.allowFullscreen=true;f.setAttribute('allowfullscreen','');
+    f.src=`https://www.youtube.com/embed/${S.vid}?enablejsapi=1&rel=0`;
+    f.addEventListener('load',()=>{let n=0;const hi=()=>{if(this.ready||n++>20||!f.isConnected)return;this.post({event:'listening',id:'lucid'});setTimeout(hi,300)};hi()});
+    slot.replaceChildren(f);this.frame=f;
+  },
+  post(o){try{this.frame?.contentWindow?.postMessage(JSON.stringify(o),'https://www.youtube.com')}catch{}},
+  cmd(func,...args){this.post({event:'command',func,args})},
+  seek(t,play=true){this.cmd('seekTo',t,true);if(play)this.cmd('playVideo');this.t=t;tick()},
+  play(){this.cmd('playVideo')},pause(){this.cmd('pauseVideo')},
+  setRate(r){this.cmd('setPlaybackRate',r)}
+};
+addEventListener('message',e=>{
+  if(e.origin!=='https://www.youtube.com'||e.source!==YT.frame?.contentWindow)return;
+  let d;try{d=JSON.parse(e.data)}catch{return}
+  if(!YT.ready){YT.ready=true;applyRate()}
+  const i=d.info;if(!i||typeof i!=='object')return;
+  if(typeof i.currentTime==='number')YT.t=i.currentTime;
+  if(typeof i.playbackRate==='number')YT.rate=i.playbackRate;
+  if(typeof i.duration==='number'&&i.duration&&S.custom&&S.vid===S.custom.id)S.custom.dur=i.duration;
+  if(typeof i.playerState==='number'){const p=i.playerState===1||i.playerState===3;if(p!==YT.playing){YT.playing=p;if(p)applyRate();syncPlay()}}
+  tick();
+});
+const applyRate=()=>YT.setRate(S.view==='landing'?(S.ab==='Natural Faster'?1.25:1):(S.live?S.pace.base:1));
+const jump=t=>{YT.seek(t);applyRate();toast(`Jumped to ${fmt(t)}`)};
+
+/* Follow playback: mark the current line, chapter, car transcript and live-rate readout. */
+let lastLine=-1;
+function tick(){
+  const root=$('#'+S.view);if(!root)return;
+  const rows=$$('[data-row]',root);let cur=null;rows.forEach(r=>{if(+r.dataset.row<=YT.t+.6)cur=r});
+  const on=YT.t>0;rows.forEach(r=>r.classList.toggle('now',on&&r===cur));
+  let cc=null;const cs=$$('.ch .chip',root);cs.forEach(c=>{if(+c.dataset.t<=YT.t+.6)cc=c});cs.forEach(c=>c.classList.toggle('now',on&&c===cc));
+  if(S.view==='car'){
+    const i=carLine();if(i!==lastLine){lastLine=i;const l=$('#carlines');if(l)l.innerHTML=carLines()}
+    const r=$('#carseek');if(r&&document.activeElement!==r){r.value=YT.t;fill(r)}
+    const a=$('#carnow');if(a)a.textContent=fmt(YT.t);
+  }
+  $$('[data-rate]',root).forEach(x=>x.textContent=rateText());
+}
+const rateText=()=>S.live?(YT.playing?`Playing at ${+YT.rate.toFixed(2)}x`:'On. Press play to hear it'):'Off';
+function syncPlay(){const b=$('#carplay');if(b){b.innerHTML=ic(YT.playing?'pause':'play',28);b.setAttribute('aria-label',YT.playing?'Pause':'Play')}$$('[data-rate]').forEach(x=>x.textContent=rateText())}
+const fill=r=>r.style.setProperty('--v',((r.value-r.min)/(r.max-r.min)*100||0)+'%');
+
+/* ---------- Sheet: one reader shared by every surface ---------- */
+const tabsFor=sf=>(sf==='extension'?['insights','summary','comments','transcript']:Object.keys(TABS)).filter(t=>sf==='landing'||S.mod[t]!==false);
+function sheet(sf){
+  const ts=tabsFor(sf);if(!ts.includes(S.tab[sf]))S.tab[sf]=ts[0];const cur=S.tab[sf],iconOnly=sf==='extension';
+  return `<section class="sheet" data-sf="${sf}" aria-label="Notes on this video">
+  <div class="tabs" role="tablist" aria-label="Views">${ts.map(t=>`<button role="tab" id="${sf}-t-${t}" data-k="${sf}-t-${t}" data-act="tab" data-v="${t}" aria-selected="${t===cur}" aria-controls="${sf}-p" tabindex="${t===cur?0:-1}"${iconOnly?` aria-label="${TABS[t][0]}" title="${TABS[t][0]}"`:''}>${ic(TABS[t][1],iconOnly?19:17)}${iconOnly?'':`<span>${TABS[t][0].replace('Accent ','<span class="long">Accent </span>')}</span>`}</button>`).join('')}</div>
+  <div class="paper"><div class="tw">${tools(sf,cur)}</div><div class="panel" role="tabpanel" id="${sf}-p" aria-labelledby="${sf}-t-${cur}" tabindex="0">${body(sf,cur)}</div></div></section>`}
+const sel=(k,opts,label)=>`<span class="sel"><select data-act="opt" data-k="${S.view}-${k}" data-v="${k}" aria-label="${label}">${opts.map(o=>`<option${S[k]===o?' selected':''}>${o}</option>`).join('')}</select>${ic('chevron-down',14)}</span>`;
+const seg=(act,opts,cur,label,cls='')=>`<div class="seg ${cls}" role="group" aria-label="${label}">${opts.map(o=>`<button data-act="${act}" data-v="${o}" data-k="${S.view}-${act}-${o}" aria-pressed="${o===cur}">${o}</button>`).join('')}</div>`;
+function tools(sf,tab){
+  if(!talk().insights||S.loading)return'';
+  const push=sf!=='studio'?'':`<span class="push"><button class="icon" data-act="copytab" aria-label="Copy this tab" title="Copy">${ic('copy')}</button><button class="icon" data-act="share" aria-label="Copy a share link" title="Share">${ic('share')}</button></span>`;
+  let l='';
+  if(tab==='insights')l=sel('style',['Insightful','Actionable','Study'],'Style')+sel('format',['List','Prose','Q&A'],'Format').replace(/Q&A/g,'Q&amp;A')+sel('depth',['Detailed','Concise'],'Depth');
+  if(tab==='transcript'){l=seg('script',SCRIPTS,S.script,'Transcript script','full');if(sf==='studio')l+=`<span class="find">${ic('search',16)}<input type="search" data-act="find" data-k="find" placeholder="Find in transcript" aria-label="Find in transcript" value="${esc(S.find)}"></span>`}
+  if(tab==='comments')l=`<span class="sample">Sample preview, written for this prototype</span>`;
+  if(tab==='pace'||tab==='dub')return'';
+  if(!l&&!push)return'';
+  if(tab==='summary'&&sf==='landing')return'';
+  return `<div class="tools">${l}${push}</div>`}
+function body(sf,tab){
+  if(S.loading)return `<div class="sk" aria-label="Loading notes">${[42,96,90,64,0,36,92,97,70].map(w=>`<i style="width:${w}%"></i>`).join('')}</div>`;
+  const v=talk();
+  if(!v.insights&&!['pace','dub'].includes(tab))return `<div class="empty"><h2 class="sub">No notes for this video here</h2><p class="muted">The player on this page is showing your real video. This prototype only carries notes for the three sample talks.</p><div class="acts">${Object.keys(TALKS).map(id=>`<button class="btn sm" data-act="talk" data-v="${id}">${TALKS[id].short}</button>`).join('')}</div></div>`;
+  return ({insights,summary,comments,transcript,pace,dub})[tab](v,sf)+(sf==='studio'&&tab!=='pace'&&tab!=='dub'?`<div class="tail"><button class="btn sm" data-act="copytab">${ic('copy',16)}Copy</button><button class="btn sm" data-act="share">${ic('share',16)}Share link</button></div>`:'')}
+
+function insights(v){
+  let g=v.insights[S.style].map(x=>({...x,i:S.depth==='Concise'?x.i.slice(0,1):x.i}));
+  chSeen=null;return `<h2 class="vh">Insights</h2><div class="grps read inked">${g.map(x=>`<section class="grp" data-row="${x.t}"><div class="side">${stamp(x.t)}${chap(x.t)}</div><div class="body2"><h3>${esc(x.h)}</h3>${
+    S.format==='List'?`<ul class="bul">${x.i.map(a=>`<li>${marks(a[0])}</li>`).join('')}</ul>`:
+    S.format==='Prose'?`<p>${x.i.map(a=>marks(a[0])).join(' ')}</p>`:
+    `<dl>${x.i.map(a=>`<div class="qa"><dt>${esc(a[1])}</dt><dd>${marks(a[0])}</dd></div>`).join('')}</dl>`}</div></section>`).join('')}</div>`}
+const stamp=t=>`<button class="ts" data-act="seek" data-t="${t}" data-k="${S.view}-ts-${t}" aria-label="Jump to ${fmt(t)}">${fmt(t)}</button>`;
+/* A chapter name hangs in the margin only where a new chapter begins. */
+let chSeen;function chap(t,force){const c=chapterAt(t);if(!c||(!force&&chSeen===c[1]))return'';chSeen=c[1];return `<span class="chap">${esc(c[1])}</span>`}
+function summary(v){chSeen=null;return `<h2 class="vh">Timestamped summary</h2><p class="lead hang">${esc(v.tldr)}</p><div class="rows read">${v.summary.map(([t,x])=>`<div class="row" data-row="${t}"><div class="side">${stamp(t)}${chap(t)}</div> <p class="body">${esc(x)}</p></div>`).join('')}</div>`}
+const TINT=[['#e3ebe6','#135d47'],['#e6ecf8','#1a4fae'],['#f3e9d2','#6b4c0c'],['#f3e3e0','#8a2f22'],['#e9e7ef','#4a4270']];
+function comments(v){return `<h2 class="vh">Top comments</h2><p class="lead"><span class="tag">TLDR</span> ${esc(v.cTldr)}</p><ul class="rows">${v.comments.map(([h,a,n,x],i)=>`<li class="cmt"><span class="av" style="background:${TINT[i%5][0]};color:${TINT[i%5][1]}" aria-hidden="true">${a}</span><div><div class="who">@${h}<span class="likes num">${ic('thumbs-up',14)}<span class="vh">Likes: </span>${n.toLocaleString('en')}</span></div><p>${esc(x)}</p></div></li>`).join('')}</ul>`}
+/* Resolve {a|b|c|d} to the chosen script and tag the language so fonts and screen readers follow. */
+function scripted(s,v){const n=SCRIPTS.indexOf(S.script);return s.split(/(\{[^}]*\})/).map(p=>{if(p[0]!=='{')return hit(p);const w=p.slice(1,-1).split('|')[n];return n===1?`<span lang="${v.lang}">${hit(w)}</span>`:n===3?hit(w):`<i style="font-style:normal" lang="${v.lang}-Latn">${hit(w)}</i>`}).join('')}
+/* A match grows to the whole written cluster, so vowel signs and conjuncts are never torn apart. */
+const CLUSTER='(?:\\p{M}|(?<=[\\u094D\\u0BCD])\\p{L})*';
+const hit=s=>{s=esc(s);const q=S.view==='studio'&&S.find.trim();return q?s.replace(new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+CLUSTER,'giu'),m=>`<mark class="hl">${m}</mark>`):s};
+const plain=(s,n)=>s.replace(/\{([^}]*)\}/g,(_,x)=>x.split('|')[n]);
+function transcript(v,sf){chSeen=null;const n=SCRIPTS.indexOf(S.script),q=sf==='studio'?S.find.trim().toLowerCase():'';
+  const rows=v.script.filter(r=>!q||plain(r[1],n).toLowerCase().includes(q));
+  return `<h2 class="vh">Transcript</h2>${v.lang==='en'?`<p class="note hang" style="margin-bottom:10px">This talk is entirely in English, so all four scripts read the same.</p>`:''}${rows.length?`<div class="rows read" style="margin-top:0">${rows.map(([t,x])=>`<div class="row" data-row="${t}"><div class="side">${stamp(t)}${chap(t)}</div> <p class="body">${scripted(x,v)}</p></div>`).join('')}</div>`:`<div class="empty"><h3 class="sub">No lines match \u201c${esc(S.find)}\u201d</h3><p class="muted">Try another spelling, or switch script. Search looks at the script on screen.</p></div>`}`}
+
+/* Speech and pause lengths for the 45-minute example, in seconds: 36:20 + 8:40, then 32:20 + 2:40. */
+const SEGS=[[190,40],[260,65],[150,35],[310,85],[220,50],[280,75],[170,45],[330,70],[270,55]];
+function bar(sk,pk){const T=2700;return `<div class="track" aria-hidden="true" style="width:${((SEGS.reduce((a,s)=>a+s[0]*sk+s[1]*pk,0))/T*100).toFixed(1)}%">${SEGS.map(s=>`<i style="flex:${(s[0]*sk).toFixed(1)}"></i><i class="p" style="flex:${(s[1]*pk).toFixed(1)}"></i>`).join('')}</div>`}
+const compare=()=>{const o=S.ab==='Original';return `<div class="cmp"><div class="${o?'':'off'}"><div class="cap"><span>Original</span><span class="mono">45:00</span></div>${bar(1,1)}</div><div class="${o?'off':''}"><div class="cap"><span>Natural Faster</span><span class="mono">35:00</span></div>${bar(1940/2180,160/520)}</div></div>`};
+function pace(v,sf){
+  if(sf==='landing')return `<h2 class="sub">Shorter talks, same voice</h2><p class="note" style="margin-top:4px">Long silences are trimmed and speech speeds up slightly. Pitch and breaths stay as they were.</p><div style="margin-top:18px">${seg('ab',['Original','Natural Faster'],S.ab,'Compare pace')}</div>${compare()}<div class="key"><span><i></i>Speech</span><span><i class="p"></i>Pauses</span></div><p class="save"><span class="mono" style="font-size:19px">45:00</span> becomes <span class="mono" style="font-size:19px">35:00</span>, <span class="hl">22% shorter</span></p><p class="note" style="margin-top:6px">Example for a 45-minute talk. Press play and switch above to hear this video at each pace.</p>`;
+  const p=S.pace,d=v.dur||911;
+  const sl=(k,l,min,max,st,a,b)=>`<div class="sl"><label for="p-${k}">${l}<output id="o-${k}">${pv(k)}</output></label><input type="range" id="p-${k}" data-act="pace" data-v="${k}" min="${min}" max="${max}" step="${st}" value="${p[k]}"><small><span>${a}</span><span>${b}</span></small></div>`;
+  return `<div class="block"><div class="line"><div><h2 class="sub">Live gap-skipping</h2><p class="note">Changes the video on this page as it plays. Costs <span class="mono">$0</span>.</p></div>${sw('live',S.live,'Live gap-skipping')}</div><p class="note" style="margin-top:8px">Player: <span class="mono" data-rate>${rateText()}</span></p></div>
+  <div class="block"><p class="save" style="margin-top:0" id="est">${est(d)}</p><p class="note">Estimate. The exact length is known once the audio is analysed.</p></div>
+  <div class="block sliders">${sl('base','Base speed',1,2,.05,'1x','2x')}${sl('floor','Pause floor',.15,.5,.01,'0.15 s, tighter','0.50 s, calmer')}${sl('silence','Silence speed',1,6,.5,'1x','6x')}${sl('breath','Breath padding',0,200,10,'0 ms','200 ms')}</div>
+  <div class="block"><div class="acts"><button class="btn fill" data-act="render" data-v="Faster MP4">${ic('download')}Render Faster MP4</button><button class="btn" data-act="render" data-v="Car M4A">${ic('car')}Export Car M4A (-16 LUFS)</button></div><p class="note" style="margin-top:10px">Both keep the speaker\u2019s own voice and run on your server for <span class="mono">$0</span>.</p></div>`}
+const pv=k=>({base:x=>x.toFixed(2)+'x',floor:x=>x.toFixed(2)+' s',silence:x=>x.toFixed(1)+'x',breath:x=>x+' ms'})[k](+S.pace[k]);
+const est=d=>{const n=paced(d);return `<span class="mono" style="font-size:19px">${fmt(d)}</span> becomes <span class="mono" style="font-size:19px">${fmt(n)}</span>, <span class="hl">${Math.round((1-n/d)*100)}% shorter</span>`};
+const sw=(k,on,l)=>`<button class="switch" role="switch" aria-checked="${on}" aria-label="${l}" data-act="switch" data-v="${k}" data-k="${S.view}-sw-${k}"></button>`;
+
+/* A preview unlocks only the exact settings it was made with. */
+const dubKey=()=>[S.vid,...Object.values(S.dub)].join('|');
+function previewUi(){const on=!!S.pv;return `<div class="pv" ${on?'':'hidden'}><div class="bar"><i data-pvbar></i></div><div class="line"><span data-pvtext></span><span class="mono" data-pvleft></span></div></div>`}
+function dub(v,sf){
+  const d=S.dub,P=PROV[d.prov],ok=S.unlocked===dubKey();
+  const chips=o=>`<div class="chips" role="radiogroup" aria-label="${sf==='landing'?'Accent':P.label}">${o.map(x=>`<button class="chip" role="radio" aria-checked="${d.opt===x}" data-act="accent" data-v="${x}" data-k="ac-${x}">${x}</button>`).join('')}</div>`;
+  if(sf==='landing')return `<h2 class="sub">Hear it in an accent you follow easily</h2><p class="note" style="margin-top:4px">Only the audio track changes. You hear 30 seconds first and see the price before anything is made.</p><div style="margin-top:20px">${chips(PROV.el.opts.slice(0,6))}</div><div class="acts" style="margin-top:22px;align-items:center"><button class="btn" data-act="preview" data-k="pvb">${S.pv?ic('square',16)+'Stop preview':ic('play',16)+'Play 30 s preview'}</button><span class="price"><b>${price()}</b> for the full ${fmt(v.dur||911)} talk</span></div>${previewUi()}<div class="hear"><h3 class="lab">What you will hear ${stamp(v.preview||0)}</h3><p class="read">${v.script?scripted((v.script.find(r=>r[0]>=v.preview)||v.script[0])[1],v):''}</p><p class="note" style="margin-top:14px">In this prototype the preview plays the original voice from the video.</p></div>`;
+  const sl=(k,l,a,b)=>`<div class="sl"><label for="d-${k}">${l}<output id="o-${k}">${d[k]}%</output></label><input type="range" id="d-${k}" data-act="dubs" data-v="${k}" min="0" max="100" step="5" value="${d[k]}"><small><span>${a}</span><span>${b}</span></small></div>`;
+  return `<div class="block"><h2 class="lab">Voice provider</h2><div class="prov" role="radiogroup" aria-label="Voice provider">${Object.entries(PROV).map(([k,p])=>`<button role="radio" aria-checked="${d.prov===k}" data-act="prov" data-v="${k}" data-k="pr-${k}"><b>${p.name}</b><span>${p.who}</span></button>`).join('')}</div></div>
+  <div class="block"><h3 class="lab">${P.label}</h3>${chips(P.opts)}</div>
+  <div class="block sliders" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">${sl('accent','Accent','Hint','Strong')}${sl('melody','Melody','Flat','Lively')}${sl('cadence','Cadence','Original','Target')}</div>
+  <div class="block"><div class="acts"><button class="btn ${ok||S.pv?'':'fill'}" data-act="preview" data-k="pvb">${S.pv?ic('square',16)+'Stop Preview':ic('play',16)+(ok?'Play 30 s Preview Again':'Play 30 s Preview')}</button><button class="btn ${ok?'fill':''}" data-act="confirm" data-k="cfm" ${ok?'':'disabled'} aria-describedby="why">${ok?'':ic('lock',16)}Confirm &amp; Render Full Dub (${price()})</button></div>${previewUi()}<p class="note" id="why" style="margin-top:12px">${ok?`Previewed with these settings. Charges ${PROV[d.prov].name.split(' ')[0]} up to ${price()}. Your cap is $${S.cap} a job.`:'Rendering unlocks after you hear at least 5 seconds of the preview. Changing a setting locks it again.'} The preview uses the original voice in this prototype.</p></div>`}
+
+/* ---------- Views ---------- */
+const player=()=>`<div class="dock"><div class="player" data-slot></div></div>${location.protocol==='file:'?`<p class="filenote">YouTube only plays when this page is served over http. Opened as a file, use the Watch on YouTube link.</p>`:''}`;
+const yt=t=>`<a class="link" href="https://www.youtube.com/watch?v=${S.vid}" target="_blank" rel="noopener">${t||'Watch on YouTube'} ${ic('arrow-up-right',16)}</a>`;
+const V={
+landing(){const v=talk();return `
+<header class="mast"><a class="word" href="#view=landing" data-act="view" data-v="landing">Lucid</a><button class="quiet" data-act="signin">${ic('log-in',17)}Sign in</button></header>
+<section class="hero"><div><h1>Understand any long talk <span class="hl">in minutes</span></h1><p>Lucid turns a YouTube or X video into highlighted notes, a clickable summary and a transcript in the script you read. Prefer to listen? Hear it faster in the speaker\u2019s own voice.</p></div>
+<div class="cta"><button class="btn fill" data-act="signin">Sign in to paste any URL</button><button class="btn" data-act="install">${ic('puzzle')}Install Chrome Extension</button></div></section>
+<section class="show" aria-label="Try it on a real talk"><div class="lmedia">${player()}
+<div class="vmeta"><div><h2>${esc(v.title)}</h2><p>${esc(v.by)}</p></div>${yt()}</div>
+<div class="talks" role="group" aria-label="Choose a talk">${Object.entries(TALKS).map(([id,t])=>`<button class="talk" data-act="talk" data-v="${id}" data-k="tk-${id}" aria-pressed="${id===S.vid}"><span class="th"><img src="${thumb(id)}" alt="" width="320" height="180"></span><b>${esc(t.short)}</b><small>${t.langs}</small></button>`).join('')}</div></div>
+${sheet('landing')}</section>
+<section class="broad" aria-label="What Lucid does">
+<div><h2>Read it in the script you know</h2><p>Talks that mix English with Tamil, Hindi or Sanskrit stay readable. Switch script and the times stay put.</p><ul class="spec scr"><li><span>Native</span><span lang="ta">கற்றுக் கறவைக் கணங்கள் பல கறந்து</span></li><li><span>Translit</span><span>kaṟṟuk kaṟavaik kaṇaṅkaḷ pala kaṟantu</span></li><li><span>English</span><span>milking many herds of young cows</span></li></ul></div>
+<div><h2>Hear it faster, in the same voice</h2><p>Lucid trims dead air and gently quickens speech. Nothing sounds clipped, and it is still the person you came to hear.</p><div class="spec">${(()=>{const a=S.ab;S.ab='Natural Faster';const h=compare();S.ab=a;return h})()}</div></div>
+<div><h2>Take it on the drive</h2><p>Save a talk to your phone, or send it to the podcast app you already use. Buttons are large enough to hit without looking.</p><ul class="spec pod">${Object.entries(TALKS).map(([id,t])=>`<li><img src="${thumb(id)}" alt="" width="64" height="36" loading="lazy">${esc(t.short)}<span class="mono">${fmt(t.dur)}</span></li>`).join('')}</ul></div></section>
+<footer class="foot"><span class="word" style="font-size:20px">Lucid</span><p>Videos play through YouTube and belong to their speakers. Lucid is free, open-source software.</p><a class="link" href="https://github.com/sreenivasanac/lucid" target="_blank" rel="noopener">Source on GitHub ${ic('arrow-up-right',16)}</a></footer>`},
+
+studio(){const v=talk(),reading=!['pace','dub'].includes(S.tab.studio);return `
+<header class="shead"><div class="page"><a class="word" href="#view=landing" data-act="view" data-v="landing">Lucid</a>
+<form class="paste" data-form="paste" novalidate><div class="box">${ic('link')}<input id="url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Paste any YouTube or X URL" aria-label="Paste any YouTube or X URL" ${S.note?.bad?'aria-invalid="true"':''} aria-describedby="pnote" value="${esc(S.url||'')}"></div><button type="button" class="icon" data-act="upload" aria-label="Upload a video or audio file" title="Upload a file">${ic('upload')}</button><button class="btn ${reading?'fill':''}" type="submit">Open</button><input type="file" id="file" accept="video/*,audio/*" hidden></form>
+<div class="pick"><button class="btn" data-act="models" data-k="models" aria-expanded="false" aria-haspopup="true" aria-label="Model: ${S.model}"><span>${S.model}</span>${ic('chevron-down',16)}</button><div class="pop" id="models" role="radiogroup" aria-label="Model for this video" hidden>${MODELS.map(([g,l])=>`<h3>${g}</h3>${l.map(([n,s,st])=>`<button class="opt" role="radio" aria-checked="${n===S.model}" data-act="model" data-v="${n}"><span><b>${n}</b><small>${s}</small></span><span class="st">${n===S.model?ic('check'):st==='Key saved'||st==='Connected'?'':st}</span></button>`).join('')}`).join('')}</div></div>
+<nav class="util" aria-label="Studio">${[['car','Car Listen','car'],['batch','Batch Queue','list-video'],['settings','Settings','settings']].map(([k,l,i])=>`<button class="quiet" data-act="drawer" data-v="${k}" data-k="dr-${k}">${ic(i)}<span>${l}</span></button>`).join('')}</nav></div></header>
+<div class="page"><div id="pnote" role="status">${S.note?`<div class="pnote ${S.note.bad?'bad':''}">${ic(S.note.bad?'triangle-alert':'info')}<p>${S.note.html}</p></div>`:''}</div>
+<div class="studio"><div class="media">${player()}
+<div class="vmeta"><div><h1 class="vh">Studio</h1><h2>${esc(v.title)}</h2><p>${esc(v.by)}</p></div>${yt()}</div>
+${v.chapters?`<div class="chips ch" role="group" aria-label="Chapters">${v.chapters.map(([t,n])=>`<button class="chip" data-act="seek" data-t="${t}" data-k="ch-${t}"><span class="mono">${fmt(t)}</span>${esc(n)}</button>`).join('')}</div>`:''}
+<section aria-label="Presets"><h3 class="lab">Presets</h3><div class="chips">${PRESETS.map(([n,i])=>`<button class="chip" data-act="preset" data-v="${n}" data-k="ps-${n}" aria-pressed="${S.preset===n}">${ic(i,16)}${n}</button>`).join('')}</div></section>
+<section class="status" aria-label="Pace and dub status">
+${S.mod.pace?`<div class="line"><div><b style="font-weight:600">Natural Pace</b><p class="big"><span id="mini">${fmt(v.dur||911)} to ${fmt(paced(v.dur||911))}</span></p></div>${sw('live',S.live,'Natural Pace on this video')}</div>`:''}
+${S.mod.dub?`<div class="line"><div><b style="font-weight:600">Accent Dub</b><p class="muted" style="font-size:14px">${S.jobs.some(j=>j.v===S.vid&&j.kind.startsWith('Accent'))?'In the queue':S.unlocked===dubKey()?`Previewed, ${price()} to render`:'Not previewed yet'}</p></div><button class="btn sm" data-act="tab" data-v="dub" data-k="godub">Set up</button></div>`:''}
+</section></div>
+${sheet('studio')}</div></div>`},
+
+extension(){const v=talk();return `<div class="yt"><div class="ytmain"><div class="ythead"><span class="ytlogo"><i>${ic('play',13)}</i>YouTube</span><div class="ytsearch" aria-hidden="true">Search ${ic('search',19)}</div>${ic('bell',21)}</div>
+<div class="player" data-slot></div><h2>${esc(v.title)}</h2>
+<div class="ytrow"><span class="av" style="background:${TINT[1][0]};color:${TINT[1][1]}" aria-hidden="true">${esc(v.channel[0])}</span><b>${esc(v.channel)}</b><span class="pill">${ic('bell',17)}Subscribed</span><span class="r"><span class="pill">${ic('thumbs-up',17)}Like</span><a class="pill" style="color:inherit;text-decoration:none" href="https://www.youtube.com/watch?v=${S.vid}" target="_blank" rel="noopener">Watch on YouTube ${ic('arrow-up-right',16)}</a></span></div>
+<div class="ytdesc"><p><b>${v.date||''}</b></p><p>${esc(v.about||'')}</p>${v.chapters?`<p>${v.chapters.map(([t,n])=>`<button class="ts" style="font-family:inherit;margin:0;padding:2px 0" data-act="seek" data-t="${t}">${fmt(t)}</button> ${esc(n)}`).join('<br>')}</p>`:''}</div></div>
+<aside class="side380" aria-label="Lucid sidebar"><div class="xhead"><span class="word">Lucid</span><span><button class="icon" data-act="copytab" data-k="xcopy" aria-label="Copy this tab" title="Copy">${ic('copy')}</button><button class="icon" data-act="share" data-k="xshare" aria-label="Copy a share link" title="Share">${ic('share')}</button><button class="icon" data-act="drawer" data-v="settings" data-k="dr-x" aria-label="Lucid settings" title="Settings">${ic('settings')}</button></span></div>${sheet('extension')}
+<div class="xfoot"><div class="xpace"><span>Natural Pace <span class="mono">${S.pace.base.toFixed(2)}x</span> <span class="muted" style="font-weight:400">live, $0</span></span>${sw('live',S.live,'Live Natural Pace')}</div><button class="btn fill" data-act="view" data-v="studio" data-k="openlucid">Open in Lucid ${ic('arrow-up-right')}</button></div></aside></div>`},
+
+car(){const v=talk();return `<div class="carstage"><div class="phone"><div class="car"><header class="carhead"><h2>Car Listen</h2><button class="btn" data-act="carq" data-k="carq" aria-expanded="${S.carQueue}">${ic('list-video')}Queue</button></header>
+<div class="player" data-slot></div><div class="carinfo"><b>${esc(v.title)}</b><span>${esc(v.by)}</span></div>
+<div class="lines" id="carlines">${carLines()}</div>
+<div class="scrub"><input type="range" id="carseek" data-act="carseek" min="0" max="${Math.round(v.dur||911)}" step="1" value="${YT.t}" aria-label="Position"><div><span id="carnow">${fmt(YT.t)}</span><span>${fmt(v.dur||911)}</span></div></div>
+<div class="big3"><button class="side" data-act="skip" data-t="-15" aria-label="Back 15 seconds"><span>-15s</span></button><button class="play" id="carplay" data-act="play" data-k="carplay" aria-label="${YT.playing?'Pause':'Play'}">${ic(YT.playing?'pause':'play',28)}</button><button class="side" data-act="skip" data-t="30" aria-label="Forward 30 seconds"><span>+30s</span></button></div>
+<div class="carrow"><div class="seg" role="group" aria-label="Voice">${['Original','Accent Dub'].map(o=>`<button data-act="voice" data-v="${o}" data-k="vo-${o}" aria-pressed="${S.carVoice===o}">${o}</button>`).join('')}</div><button class="btn" data-act="switch" data-v="live" data-k="carpace" aria-pressed="${S.live}">Natural Pace ${S.pace.base.toFixed(2)}x</button><button class="btn" data-act="rss" data-k="carrss">${ic('rss')}Copy private RSS</button></div>
+${S.carQueue?`<div class="qsheet" role="region" aria-label="Queue"><div class="line"><h3 class="sub">Queue</h3><button class="icon" style="width:48px;height:48px" data-act="carq" aria-label="Close queue">${ic('x',20)}</button></div>${Object.entries(TALKS).map(([id,t])=>`<button class="qi" data-act="talk" data-v="${id}" aria-current="${id===S.vid}"><img src="${thumb(id)}" alt="" width="88" height="50"><span><b>${esc(t.short)}</b><small class="num">${fmt(t.dur)}${S.saved[id]?', saved offline':''}</small></span></button>`).join('')}</div>`:''}
+</div></div></div>`}};
+/* Sentence-sized lines for glancing, with times spread across each paragraph. */
+let carCache={};
+function carData(){const v=talk(),k=S.vid+S.script;if(!v.script)return[[0,'Your video is playing. Its transcript would follow along here.']];
+  return carCache[k]??=v.script.flatMap(([t,x],i)=>{const n=SCRIPTS.indexOf(S.script);const ps=plain(x,n).match(/[^.?!]+[.?!]*\s*/g).reduce((a,s)=>{const l=a.at(-1);l!=null&&(l+s).length<92?a[a.length-1]=l+s:a.push(s);return a},[]).flatMap(s=>s.length>120?s.match(/.{1,96}(?:\s|$)/g):[s]);const nx=v.script[i+1]?.[0]??t+30,span=Math.min(30,nx-t);let c=0,tot=ps.join('').length;return ps.map(p=>{const at=t+span*c/tot;c+=p.length;return[at,p.trim()]})})}
+const carLine=()=>{let n=0;carData().forEach((r,i)=>{if(r[0]<=YT.t+.4)n=i});return n};
+function carLines(){const d=carData(),i=carLine(),ta=/[\u0B80-\u0BFF]/.test(d[i][1])?'ta':/[\u0900-\u097F]/.test(d[i][1])?'sa':'en';return `<p lang="${ta}" ${d[i][1].length>70?'style="font-size:21px"':''}>${esc(d[i][1])}</p>${d[i+1]?`<p class="next">${esc(d.slice(i+1,i+3).map(x=>x[1]).join(' '))}</p>`:''}`}
+
+/* ---------- Render ---------- */
+/* Rebuild markup around the live iframe, keep focus and scroll, and never reload a playing video. */
+function render(){
+  const root=$('#'+S.view),keep=$('[data-slot]',root),k=document.activeElement?.dataset?.k,caret=document.activeElement?.selectionStart;
+  $$('main').forEach(m=>{if(m!==root){m.hidden=true;m.textContent=''}});
+  const open=!!$('#models',root)&&!$('#models',root).hidden;
+  const same=keep&&keep.dataset.vid===S.vid;
+  if(same&&root.childElementCount){ // patch everything except the ancestors of the player
+    const tmp=document.createElement('template');tmp.innerHTML=V[S.view]();
+    patch(root,tmp.content,keep);
+  }else{root.innerHTML=V[S.view]();root.hidden=false;YT.mount($('[data-slot]',root))}
+  root.hidden=false;
+  $$('.proto button').forEach(b=>b.dataset.v===S.view?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  $$('input[type=range]').forEach(fill);
+  if(k){const n=$$('[data-k]').find(e=>e.dataset.k===k);if(n&&n!==document.activeElement){n.focus({preventScroll:true});if(caret!=null&&n.setSelectionRange)try{n.setSelectionRange(caret,caret)}catch{}}}
+  stick();lastLine=-1;tick();url();
+}
+/* A video column taller than the window sticks by its bottom edge, so its last control stays reachable. */
+function stick(){const m=$('.media');if(m)m.style.setProperty('--stick',Math.min(62,innerHeight-m.offsetHeight-18)+'px')}
+addEventListener('resize',stick);document.fonts?.ready.then(stick);
+/* Replace siblings of the player's branch and recurse only down that branch. */
+function patch(cur,next,keep){
+  const branch=[...cur.children].find(c=>c.contains(keep)),nb=[...next.children].find(c=>c.querySelector('[data-slot]')||c.matches('[data-slot]'));
+  const kids=[...next.childNodes],at=kids.indexOf(nb);
+  const old=[...cur.childNodes],oat=old.indexOf(branch);
+  const swap=(o,n,before)=>{if(o.length===n.length&&o.every((x,i)=>x.isEqualNode(n[i])))return;o.forEach(x=>x.remove());n.forEach(x=>cur.insertBefore(x,before))};
+  swap(old.slice(0,oat),kids.slice(0,at),branch);
+  swap(old.slice(oat+1),kids.slice(at+1),branch.nextSibling&&!old.slice(oat+1).length?branch.nextSibling:null);
+  if(branch!==keep)patch(branch,nb,keep);
+}
+function url(push){const h=`#view=${S.view}&v=${S.vid}`+(S.tab[S.view]?`&tab=${S.tab[S.view]}`:'');if(location.hash!==h)try{history[push?'pushState':'replaceState'](null,'',h)}catch{}}
+function fromUrl(){const q=new URLSearchParams(location.hash.slice(1)),v=q.get('view'),t=q.get('tab'),id=q.get('v');if(V[v])S.view=v;if(TALKS[id])S.vid=id;else if(/^[\w-]{11}$/.test(id||''))setCustom(id);if(TABS[t]&&S.tab[S.view]&&tabsFor(S.view).includes(t))S.tab[S.view]=t}
+function go(view){if(view===S.view)return;stopPreview();S.view=view;S.carQueue=false;S.ab='Original';url(true);render();scrollTo(0,0)}
+function setCustom(id){S.custom={id,title:'Your video',by:'YouTube',channel:'YouTube'};S.vid=id}
+function load(id){stopPreview();S.note=null;S.find='';if(TALKS[id])S.vid=id;else setCustom(id);S.carQueue=false;S.loading=S.view!=='car';render();if(S.loading)setTimeout(()=>{S.loading=false;render()},450)}
+
+/* ---------- 30 s preview ---------- */
+let pvTimer;
+function startPreview(){const at=talk().preview||0;YT.seek(at);YT.setRate(1);S.pv={at:Date.now()};render();const paint=()=>{if(!S.pv)return;const e=(Date.now()-S.pv.at)/1000;
+    $$('[data-pvbar]').forEach(b=>b.style.transform=`scaleX(${Math.min(1,e/30)})`);$$('[data-pvtext]').forEach(b=>b.textContent=`Playing from ${fmt(at)}`);$$('[data-pvleft]').forEach(b=>b.textContent=`${fmt(Math.max(0,30-e))} left`);
+    if(S.view==='studio'&&e>=5&&S.unlocked!==dubKey()){S.unlocked=dubKey();render();toast('Preview heard. You can now confirm the full dub.')}
+    if(e>=30)stopPreview(true)};paint();pvTimer=setInterval(paint,200)}
+function stopPreview(draw){if(!S.pv)return;clearInterval(pvTimer);S.pv=null;YT.pause();if(draw)render()}
+const relock=()=>{if(S.pv)stopPreview()};
+
+/* ---------- Drawers ---------- */
+let back;
+const D={
+batch:()=>['Batch Queue &amp; Channel Presets',`<h3>Add a playlist or channel</h3><form class="field" data-form="playlist" novalidate><input type="url" id="pl" placeholder="Playlist or channel link" aria-label="Playlist or channel link"></form><p class="note" id="plnote" role="status" style="margin-top:6px"></p>
+<h3 class="line">Queue ${S.jobs.length?`<button class="btn sm" style="font-family:var(--sans)" data-act="pauseq" data-k="pauseq">${ic(S.paused?'play':'pause',16)}${S.paused?'Resume':'Pause'}</button>`:''}</h3><p class="note">One job runs at a time.</p><div>${S.jobs.length?S.jobs.map(j=>{const t=j.name?{short:j.name}:TALKS[j.v]||{short:'Your video'};return `<div class="li"><div><b>${esc(t.short)}</b><small>${j.kind}${j.st==='run'?S.paused?', paused':`, ${j.p}% done`:j.st==='wait'?', waiting':''}</small>${j.st==='fail'?`<small class="bad" style="display:block">Failed: YouTube blocked the audio. Retry, or upload the file.</small>`:''}${j.st==='run'?`<div class="meter"><i style="width:${j.p}%"></i></div>`:''}</div>${j.st==='fail'?`<button class="btn sm" data-act="retry" data-v="${j.id}">Retry</button>`:''}<button class="icon" data-act="rmjob" data-v="${j.id}" aria-label="Remove ${esc(t.short)}, ${j.kind}">${ic('x')}</button></div>`}).join(''):`<p class="muted" style="padding-block:14px">Nothing queued. Render a video or add a playlist to start.</p>`}</div>
+<h3>Channel presets</h3><p class="note">Used whenever a video from that channel opens.</p>${[['Dushyanth Sridhar','Native script, pauses kept at 0.40 s','R3No-fFeiKs'],['Ramakrishna Mission, Gurugram','Study notes, native script','kRVveygyTfw'],['Andrej Karpathy','Insightful notes, 1.35x','zjkBMFhNj_g']].map(([a,b,c])=>`<div class="li"><div><b>${a}</b><small>${b}</small></div><button class="btn sm" data-act="chpreset" data-v="${c}" aria-label="Apply ${a} preset">Apply</button></div>`).join('')}`,`<button class="btn fill" data-act="addpl">${ic('plus')}Add to queue</button>`],
+car:()=>['Car Listen',`<h3>Offline on this phone</h3>${Object.entries(TALKS).map(([id,t])=>`<div class="li"><img src="${thumb(id)}" alt="" width="72" height="40"><div><b>${esc(t.short)}</b><small class="num">${fmt(paced(t.dur))} at Natural Pace</small></div><button class="btn sm" data-act="save" data-v="${id}" data-k="sv-${id}">${S.saved[id]?'Remove':ic('download',16)+'Save'}</button></div>`).join('')}
+<h3>Private podcast feed</h3><p class="note" style="margin-bottom:10px">Add this address to your podcast app. Anyone who has it can listen, so keep it to yourself.</p><div class="field"><input class="mono" readonly value="${RSS}" aria-label="Private podcast RSS address"><button class="btn" data-act="rss">${ic('copy')}Copy</button></div>`,`<button class="btn fill" data-act="opencar">${ic('car')}Open Car Listen</button>`],
+settings:()=>['Settings',`<h3>API keys</h3><p class="note">Stored encrypted on your server. Never shown again after saving.</p>${[['Gemini',1],['Anthropic',1],['OpenAI',0],['Sarvam',1],['ElevenLabs',1]].map(([n,on])=>`<div class="li"><div><b>${n}</b><small>${on?'Key saved':'No key yet'}</small></div><button class="btn sm" data-act="key" data-v="${n}">${on?'Replace':'Add key'}</button></div>`).join('')}
+<h3>Tabs to show</h3>${[['comments','Top Comments'],['pace','Pace'],['dub','Accent Dub']].map(([k,l])=>`<div class="li"><div><b>${l}</b></div>${sw('mod-'+k,S.mod[k],l)}</div>`).join('')}
+<h3>Spending cap</h3><form class="field" data-form="cap" novalidate><label for="cap">Most a single paid job may cost</label><input id="cap" class="mono" inputmode="decimal" value="$${S.cap}" style="flex:0 0 100px;text-align:right;color:var(--ink);font-size:15px" aria-describedby="capnote"></form><p class="note" id="capnote" role="status" style="margin-top:6px">Jobs above this stop and ask you first.</p>`,`<button class="btn fill" data-act="savecap">Save settings</button>`]};
+let drawerOpen=null;
+function drawer(k,keepFocus){const fresh=!drawerOpen;if(fresh)back=document.activeElement?.dataset?.k;const fk=document.activeElement?.dataset?.k,sc=$('.dbody')?.scrollTop;drawerOpen=k;const [t,b,f]=D[k]();
+  $('#overlay').innerHTML=`<div class="scrim" data-act="close" ${fresh?'':'style="animation:none"'}></div><section class="drawer" role="dialog" aria-labelledby="dt" ${fresh?'':'style="animation:none"'}><header class="dhead"><h2 id="dt">${t}</h2><button class="icon" data-act="close" data-k="dclose" aria-label="Close">${ic('x',20)}</button></header><div class="dbody">${b}</div><footer class="dfoot">${f}</footer></section>`;
+  $('#app').inert=true;if(sc)$('.dbody').scrollTop=sc;const n=!fresh&&fk&&$$('#overlay [data-k]').find(e=>e.dataset.k===fk);(n||$('[data-k=dclose]')).focus()}
+function closeDrawer(){if(!drawerOpen)return;drawerOpen=null;$('#overlay').textContent='';$('#app').inert=false;render();const n=back&&$$('[data-k]').find(e=>e.dataset.k===back);n?.focus()}
+
+/* ---------- Actions ---------- */
+const addJob=kind=>{S.jobs.push({id:Date.now(),v:S.vid,kind,st:S.jobs.some(j=>j.st==='run')?'wait':'run',p:0})};
+const PRE={
+  'Quick Summary'(){S.depth='Concise';S.tab.studio='summary'},
+  'Vedanta / Tamil Discourse'(){S.script='Native';S.style='Study';S.pace={base:1.15,floor:.4,silence:2,breath:120};S.tab.studio='transcript'},
+  'Natural Fast 1.35x'(){S.pace={base:1.35,floor:.25,silence:3,breath:80};S.live=true;if(S.mod.pace)S.tab.studio='pace'},
+  'Car Audio'(){S.pace={base:1.25,floor:.3,silence:3,breath:100};if(S.mod.pace)S.tab.studio='pace'}};
+const A={
+  view(b){const v=b.dataset.v;go(v)},
+  tab(b){stopPreview();S.tab[S.view]=b.dataset.v;render();const p=$(`#${S.view}-p`);if(p)p.scrollTop=0},
+  seek(b){jump(+b.dataset.t)},
+  talk(b){load(b.dataset.v)},
+  signin(){go('studio');toast('Signed in as a sample user')},
+  install(){go('extension');toast('This is how the extension looks beside a video')},
+  script(b){S.script=b.dataset.v;render()},
+  ab(b){S.ab=b.dataset.v;applyRate();render();toast(S.ab==='Original'?'Player set to 1x':'Player set to 1.25x')},
+  accent(b){relock();S.dub.opt=b.dataset.v;render()},
+  prov(b){relock();S.dub.prov=b.dataset.v;S.dub.opt=PROV[b.dataset.v].opts[b.dataset.v==='el'?1:0];render()},
+  preview(){S.pv?stopPreview(true):startPreview()},
+  confirm(){stopPreview();addJob('Accent Dub, '+S.dub.opt);S.unlocked=null;render();toast(`Accent dub queued, up to ${price()}`,['View queue','drawer','batch'])},
+  render(b){addJob(b.dataset.v);render();toast(`${b.dataset.v} added to the queue`,['View queue','drawer','batch'])},
+  switch(b){const k=b.dataset.v;if(k==='live'){S.live=!S.live;applyRate();render();toast(S.live?`Natural Pace on at ${S.pace.base.toFixed(2)}x`:'Natural Pace off')}else{const m=k.slice(4);S.mod[m]=!S.mod[m];drawer('settings')}},
+  preset(b){const n=b.dataset.v;stopPreview();S.preset=n;PRE[n]();applyRate();render();toast(`${n} applied`)},
+  copytab(){const p=$(`#${S.view}-p`);copy(p.innerText.replace(/\n?Copy\s*Share link\s*$/,'').trim(),`${TABS[S.tab[S.view]][0]} copied`)},
+  share(){copy(`https://lucid.pragnyalabs.com/app/v/${S.vid}?tab=${S.tab[S.view]}`,'Link copied')},
+  upload(){$('#file').click()},
+  models(b){const p=$('#models');p.hidden=!p.hidden;b.setAttribute('aria-expanded',!p.hidden);if(!p.hidden)$('[aria-checked=true]',p).focus()},
+  model(b){S.model=b.dataset.v;$('#models').hidden=true;render();$('[data-k=models]').focus();toast(`This video now uses ${S.model}`)},
+  drawer(b){$('#toast').textContent='';drawer(b.dataset.v)},
+  close:closeDrawer,
+  pauseq(){S.paused=!S.paused;drawer('batch')},
+  retry(b){const j=S.jobs.find(j=>j.id==b.dataset.v);j.st='wait';drawer('batch');toast('Back in the queue')},
+  rmjob(b){S.jobs=S.jobs.filter(j=>j.id!=b.dataset.v);drawer('batch')},
+  addpl(){const u=$('#pl'),n=$('#plnote');if(!/(youtube\.com|youtu\.be)\//i.test(u.value)){n.textContent='Paste a YouTube playlist or channel link first, like youtube.com/@name.';n.style.color='var(--alert)';u.focus();return}S.jobs.push({id:Date.now(),v:'',name:u.value.replace(/^https?:\/\/(www\.)?/,''),kind:'Playlist notes',st:'wait'});drawer('batch');toast('Playlist added to the queue')},
+  chpreset(b){const id=b.dataset.v;drawerOpen&&closeDrawer();if(id==='zjkBMFhNj_g'){S.style='Insightful';S.pace.base=1.35}else{S.style='Study';S.script='Native';S.pace.floor=.4}load(id);toast('Channel preset applied')},
+  save(b){const id=b.dataset.v;S.saved[id]=!S.saved[id];drawer('car');toast(S.saved[id]?'Saved for offline':'Removed from this phone')},
+  rss(){copy(RSS,'Private RSS address copied')},
+  opencar(){closeDrawer();go('car')},
+  key(b){toast(`${b.dataset.v} key entry opens here in the real app`)},
+  savecap(){const c=$('#cap'),x=parseFloat(c.value.replace(/[^0-9.]/g,''));if(!(x>=0)){const n=$('#capnote');n.textContent='Enter an amount in dollars, like 5.00.';n.style.color='var(--alert)';c.focus();return}S.cap=x.toFixed(2);closeDrawer();toast('Settings saved')},
+  play(){YT.playing?YT.pause():(applyRate(),YT.play())},
+  skip(b){const t=Math.min(Math.max(0,YT.t+ +b.dataset.t),talk().dur||1e9);YT.seek(t,YT.playing);toast(`${+b.dataset.t<0?'Back':'Forward'} to ${fmt(t)}`)},
+  voice(b){S.carVoice=b.dataset.v;render();if(S.carVoice==='Accent Dub')toast('No dub made for this talk yet. The original voice keeps playing.')},
+  carq(){$('#toast').textContent='';S.carQueue=!S.carQueue;render()}
+};
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');
+  const pop=$('#models');if(pop&&!pop.hidden&&!e.target.closest('.pick')){pop.hidden=true;$('[data-k=models]').setAttribute('aria-expanded','false')}
+  if(!b||b.matches('input,select')||b.disabled)return;if(b.tagName==='A')e.preventDefault();A[b.dataset.act]?.(b)});
+document.addEventListener('change',e=>{const b=e.target;
+  if(b.dataset.act==='opt'){S[b.dataset.v]=b.value;render()}
+  if(b.dataset.act==='carseek'){YT.seek(+b.value,YT.playing);b.blur()}
+  if(['pace','dubs'].includes(b.dataset.act)){b.dataset.act==='pace'&&S.live&&applyRate();b.dataset.act==='dubs'&&(relock(),render())}
+  if(b.id==='file'&&b.files[0]){S.note={html:`<b>${esc(b.files[0].name)}</b> is ready. Uploading is not wired up in this prototype, so nothing left your computer.`};render()}});
+document.addEventListener('input',e=>{const b=e.target,k=b.dataset.v;if(b.type==='range')fill(b);
+  if(b.dataset.act==='pace'){S.pace[k]=+b.value;S.preset=null;$('#o-'+k).textContent=pv(k);const d=talk().dur||911;$('#est').innerHTML=est(d);$('#mini').textContent=`${fmt(d)} to ${fmt(paced(d))}`;$$('[data-act=preset]').forEach(x=>x.setAttribute('aria-pressed','false'))}
+  if(b.dataset.act==='dubs'){S.dub[k]=+b.value;$('#o-'+k).textContent=b.value+'%'}
+  if(b.dataset.act==='carseek')$('#carnow').textContent=fmt(b.value);
+  if(b.dataset.act==='find'){S.find=b.value;$('#studio-p').innerHTML=body('studio','transcript')}
+  if(b.id==='url')S.url=b.value});
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target.dataset.form;
+  if(f==='playlist')return A.addpl();if(f==='cap')return A.savecap();
+  const u=$('#url').value.trim();S.url=u;
+  const m=u.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/);
+  if(m){S.url='';load(m[1]);toast(TALKS[m[1]]?'Video opened':'Your video is in the player');return}
+  if(/^(https?:\/\/)?(www\.|mobile\.)?(x|twitter)\.com\/\w+\/status\/\d+/i.test(u))S.note={html:'X links open with the X player. If X blocks the audio, <button class="t" data-act="upload">upload the video file</button> and Lucid reads that instead. X playback is not part of this prototype.'};
+  else S.note={bad:true,html:u?'That is not a YouTube or X video link. Paste one like youtube.com/watch?v=R3No-fFeiKs.':'Paste a link first, like youtube.com/watch?v=R3No-fFeiKs.'};
+  render();$('#url').focus()});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){const p=$('#models');if(p&&!p.hidden){p.hidden=true;$('[data-k=models]').setAttribute('aria-expanded','false');$('[data-k=models]').focus()}else if(drawerOpen)closeDrawer();else if(S.carQueue)A.carq()}
+  const tab=e.target.closest?.('[role=tab],[role=radio]');
+  if(tab&&['ArrowRight','ArrowLeft','ArrowDown','ArrowUp','Home','End'].includes(e.key)){e.preventDefault();const list=$$(tab.getAttribute('role')==='tab'?'[role=tab]':'[role=radio]',tab.closest('[role=tablist],[role=radiogroup]')),i=list.indexOf(tab),d=/Right|Down/.test(e.key)?1:-1,n=e.key==='Home'?0:e.key==='End'?list.length-1:(i+d+list.length)%list.length;list[n].focus();if(tab.getAttribute('role')==='tab')list[n].click()}
+});
+addEventListener('popstate',()=>{fromUrl();render()});
+fromUrl();render();
+</script>
+</body>
+</html>

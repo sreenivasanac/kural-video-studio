@@ -1,0 +1,1170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#0d0e11">
+<title>Lucid prototype A: Obsidian Desk</title>
+<meta name="description" content="Understand any long YouTube or X video in minutes: key points, timestamps, viewer comments and a transcript in four scripts.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23d99b43'/%3E%3Cpath d='M11 8v16h11' fill='none' stroke='%230d0e11' stroke-width='4'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
+<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@500,700,800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Manrope:wght@400..800&family=Noto+Sans+Devanagari:wght@400..700&family=Noto+Sans+Tamil:wght@400..700&display=swap">
+<style>
+:root{
+  color-scheme:dark;
+  --canvas:#0d0e11; --panel:#14161a; --raise:#1c1f25; --raise-2:#282c35; --line:#262a33; --edge:#3a404c;
+  --ink:#eef0f4; --muted:#9ba1b0;
+  --wash:rgba(205,145,62,.22); --wash-ink:#f5dfb8;
+  --seek:#58a6ff; --brass:#d99b43; --brass-hi:#e6ad5c; --bad:#f0938a;
+  --display:'Cabinet Grotesk','Manrope','Noto Sans Tamil','Noto Sans Devanagari',sans-serif;
+  --body:'Manrope','Noto Sans Tamil','Noto Sans Devanagari',sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,monospace;
+  --ease:cubic-bezier(.16,1,.3,1);
+  --proto:44px; --gut:32px;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{background:var(--canvas);-webkit-text-size-adjust:100%;scrollbar-color:var(--edge) transparent}
+body{margin:0;background:var(--canvas);color:var(--ink);font:400 15px/1.6 var(--body);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+h1,h2,h3,p,ul,ol,dl,dd,figure{margin:0;padding:0}
+ul,ol{list-style:none}
+h1,h2,h3{font-family:var(--display);font-weight:700;line-height:1.15;letter-spacing:-.01em;text-wrap:balance}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;text-align:inherit}
+a{color:inherit;text-underline-offset:3px;text-decoration-color:var(--edge)}
+a:hover{text-decoration-color:currentColor}
+::selection{background:rgba(205,145,62,.42);color:#fff}
+:focus-visible{outline:2px solid var(--seek);outline-offset:2px;border-radius:6px}
+input{caret-color:var(--brass)}
+::placeholder{color:var(--muted);opacity:1}
+[hidden]{display:none!important}
+[lang=ta],[lang=hi]{line-height:1.8}
+.ic{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.ic.sm{width:15px;height:15px}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.muted{color:var(--muted)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+mark{background:var(--wash);color:var(--wash-ink);border-radius:4px;padding:0 4px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.no-marks mark{background:none;color:inherit;padding:0}
+
+/* Buttons: one filled brass button per view, everything else outlined or quiet */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:10px;font-weight:600;font-size:15px;line-height:1.2;white-space:nowrap;text-decoration:none;border:1px solid var(--edge);background:transparent;color:var(--ink);transition:background-color .16s,border-color .16s,color .16s}
+.btn:hover{background:var(--raise);border-color:#4b5261}
+.btn:active{background:var(--raise-2)}
+.btn.fill{background:var(--brass);border-color:var(--brass);color:var(--canvas)}
+.btn.fill:hover{background:var(--brass-hi);border-color:var(--brass-hi)}
+.btn[disabled]{background:var(--raise);border-color:var(--line);color:var(--muted);cursor:not-allowed}
+.btn.small{min-height:36px;padding:0 13px;font-size:14px}
+.ibtn{position:relative;display:inline-grid;place-items:center;width:36px;height:36px;border-radius:9px;color:var(--muted);transition:background-color .16s,color .16s}
+.ibtn:hover,.ibtn[aria-expanded=true]{background:var(--raise);color:var(--ink)}
+.link{display:inline-flex;align-items:center;gap:5px;font-weight:600;font-size:14px;min-height:32px}
+.ts{font-family:var(--mono);font-variant-numeric:tabular-nums;color:var(--seek);font-size:.93em;font-weight:500;letter-spacing:-.01em}
+button.ts{border-radius:4px;text-decoration:underline transparent;text-underline-offset:3px}
+button.ts:hover{text-decoration-color:currentColor}
+
+/* Prototype switcher */
+.proto{position:relative;z-index:20;display:flex;align-items:center;gap:14px;height:var(--proto);padding:0 var(--gut);background:#090a0c;border-bottom:1px solid var(--line);font-size:13px}
+.proto>span{color:var(--muted);white-space:nowrap}
+.proto nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;min-width:0}
+.proto nav::-webkit-scrollbar{display:none}
+.proto button{height:30px;padding:0 12px;border-radius:8px;color:var(--muted);white-space:nowrap;font-weight:500;transition:background-color .16s,color .16s}
+.proto button:hover{color:var(--ink)}
+.proto button[aria-current=page]{background:var(--raise-2);color:var(--ink)}
+.proto button:focus-visible{outline-offset:-2px}
+.view{animation:enter .32s var(--ease)}
+@keyframes enter{from{opacity:0;transform:translateY(6px)}}
+.wrap{max-width:1440px;margin:0 auto;padding:0 var(--gut)}
+.brand{font-family:var(--display);font-weight:800;font-size:21px;letter-spacing:-.02em;line-height:1;color:var(--wash-ink);background:var(--wash);border-radius:5px;padding:5px 9px 6px}
+
+/* Split stage */
+.stage{display:grid;grid-template-columns:minmax(0,58fr) minmax(0,42fr);gap:20px}
+.left{min-width:0}
+.player{position:relative;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden}
+.player iframe,.player video{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+.under{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding-top:12px}
+.under h2,.under h3{font-size:18px}
+.under .muted{font-size:14px}
+.trouble{font-size:13.5px;color:var(--muted);padding-top:8px}
+.trouble a{color:var(--ink)}
+
+/* Companion panel */
+.panel{position:relative;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:18px;min-width:0;container-type:inline-size}
+.slot{position:relative;min-width:0}
+.slot>.panel{position:absolute;inset:0}
+.pbar{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:12px 12px 0}
+.tabs{display:flex;background:var(--raise);border-radius:12px;padding:3px}
+.tab{position:relative;display:flex;align-items:center;justify-content:center;gap:7px;height:38px;min-width:42px;padding:0 11px;border-radius:9px;color:var(--muted);font-weight:600;font-size:14px;transition:background-color .16s,color .16s}
+.tab:hover{color:var(--ink)}
+.tab[aria-selected=true]{background:var(--raise-2);color:var(--ink)}
+.tab .tl{display:none}
+.tab[aria-selected=true] .tl{display:inline}
+.acts{display:flex;margin-left:auto}
+[data-tip]::after{content:attr(data-tip);position:absolute;z-index:9;top:calc(100% + 8px);left:50%;transform:translateX(-50%);background:var(--raise-2);color:var(--ink);border:1px solid var(--edge);border-radius:8px;padding:4px 10px;font:500 13px/1.4 var(--body);white-space:nowrap;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .12s .25s,visibility 0s .4s}
+.acts [data-tip]::after,.wtools [data-tip]::after{left:auto;right:0;transform:none}
+@media(hover:hover){[data-tip]:hover::after{opacity:1;visibility:visible;transition-delay:.25s}}
+[data-tip]:focus-visible::after{opacity:1;visibility:visible}
+.tab[aria-selected=true]::after,[aria-expanded=true]::after{display:none}
+.pbody{flex:1;min-height:0;overflow-y:auto;padding:16px 20px 28px;font-size:var(--fs,15.5px);line-height:1.6;scrollbar-width:thin;scrollbar-color:var(--edge) transparent;overscroll-behavior:contain;border-radius:0 0 18px 18px}
+@media(min-width:1000px){.pbody{-webkit-mask-image:linear-gradient(#000 calc(100% - 34px),transparent);mask-image:linear-gradient(#000 calc(100% - 34px),transparent);padding-bottom:40px}}
+.pbody:focus-visible{outline-offset:-3px;border-radius:18px}
+.pbody>h2{font-size:27px;font-weight:800;margin-bottom:10px;letter-spacing:-.02em}
+.lead{font-size:1.13em;font-weight:700;line-height:1.5;margin-bottom:16px;text-wrap:pretty}
+.lead b{color:var(--muted);font-weight:700}
+.pick{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.sel{position:relative;display:inline-flex;align-items:center}
+.sel select{appearance:none;-webkit-appearance:none;field-sizing:content;height:36px;padding:0 32px 0 12px;background:transparent;border:1px solid var(--edge);border-radius:9px;font-size:14.5px;font-weight:500;cursor:pointer;transition:background-color .16s}
+.sel select:hover{background:var(--raise)}
+.sel option{background:var(--raise);color:var(--ink)}
+.sel .ic{position:absolute;right:10px;pointer-events:none;color:var(--muted)}
+.grp{margin-top:20px}.grp:first-of-type{margin-top:0}
+.grp h3{font-size:19px;margin-bottom:8px}
+.bul{display:grid;grid-template-columns:18px 1fr;gap:11px;padding:5px 0}
+.bul>.ic{margin-top:.28em;color:var(--muted)}
+.qa{padding:7px 0}.qa dt{font-weight:700}
+.sum li+li{margin-top:2px}
+.sum button{display:grid;grid-template-columns:auto 1fr;gap:12px;width:calc(100% + 20px);margin:0 -10px;padding:8px 10px;border-radius:9px;transition:background-color .16s}
+.sum button:hover{background:var(--raise)}
+.sum .ts{line-height:1.72}
+.note{font-size:13.5px;color:var(--muted);line-height:1.5}
+.cm{display:grid;grid-template-columns:34px 1fr;gap:12px;padding:10px 0}
+.av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;color:var(--ink)}
+.cm .who{display:flex;align-items:center;gap:10px;font-weight:700;font-size:14.5px}
+.cm .who span{display:inline-flex;align-items:center;gap:5px;color:var(--muted);font-weight:500;font-size:13px}
+.segc{display:flex;background:var(--raise);border-radius:10px;padding:3px;gap:2px}
+.segc button{flex:1;min-height:34px;padding:0 10px;border-radius:8px;color:var(--muted);font-weight:600;font-size:14px;text-align:center;white-space:nowrap;transition:background-color .16s,color .16s}
+.segc button:hover{color:var(--ink)}
+.segc button[aria-pressed=true]{background:var(--raise-2);color:var(--ink)}
+.scr{margin-bottom:8px}
+.tp{padding:9px 10px;margin:2px -10px;border-radius:9px;cursor:pointer;transition:background-color .2s;text-wrap:pretty}
+.tp:hover{background:#191c21}
+.tp.on{background:var(--raise)}
+.tp .ts{margin-right:5px}
+
+/* Pace and accent controls */
+.wave{margin:16px 0 12px;background:#101216;border:1px solid var(--line);border-radius:12px;padding:12px 14px 10px}
+.wave svg{display:block;width:100%;height:auto;overflow:visible}
+.wave g,.wave .gap{transform-box:view-box;transform-origin:0 0;transition:transform .7s var(--ease)}
+.wave .sp{fill:#c3c8d3}.wave .gap{fill:var(--brass);opacity:.55}
+.keyl{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;color:var(--muted);padding-top:8px}
+.keyl span::before{content:'';display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:7px;background:#c3c8d3}
+.keyl span+span::before{background:var(--brass);opacity:.7}
+.save{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:14px 0 6px}
+.save .num{font-size:21px;font-weight:500}
+.save b{font-weight:700;color:var(--wash-ink)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 0}
+.row .d{font-size:13.5px;color:var(--muted);line-height:1.45}
+.sw{position:relative;flex:none;width:44px;height:26px;border-radius:13px;background:var(--raise-2);border:1px solid var(--edge);transition:background-color .18s,border-color .18s}
+.sw::before{content:'';position:absolute;inset:-10px -4px}
+.sw::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--muted);transition:transform .22s var(--ease),background-color .18s}
+.sw[aria-checked=true]{background:var(--ink);border-color:var(--ink)}
+.sw[aria-checked=true]::after{transform:translateX(18px);background:var(--canvas)}
+.sliders{display:grid;grid-template-columns:1fr 1fr;gap:12px 24px;margin:8px 0 14px}
+.sl{display:block;font-size:14px;font-weight:600}
+.sl span{display:flex;justify-content:space-between;gap:8px}
+.sl output{font-weight:500;color:var(--muted)}
+input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:28px;margin:0;background:transparent;cursor:pointer;display:block}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--ink) var(--p,50%),var(--edge) var(--p,50%))}
+input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--ink) var(--p,50%),var(--edge) var(--p,50%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-7px;border-radius:50%;background:var(--ink);border:3px solid var(--panel)}
+input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:var(--ink);border:3px solid var(--panel)}
+.sliders.three{grid-template-columns:repeat(3,1fr)}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 8px}
+.fld{font-size:14px;font-weight:600;margin:14px 0 7px}
+.opts{display:grid;gap:8px}
+.opt{display:flex;align-items:center;gap:12px;min-height:46px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;cursor:pointer;font-weight:600;font-size:14.5px;transition:background-color .16s,border-color .16s}
+.opt:hover{background:var(--raise)}
+.opt:has(input:checked){background:var(--raise);border-color:#667085}
+.opt:has(input:focus-visible){outline:2px solid var(--seek);outline-offset:2px}
+.opt input{appearance:none;-webkit-appearance:none;flex:none;width:16px;height:16px;margin:0;border-radius:50%;border:1.75px solid var(--muted);outline:none}
+.opt input:checked{border:5px solid var(--ink)}
+.opt small{margin-left:auto;font-weight:500;font-size:13px;color:var(--muted);text-align:right}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 13px;border:1px solid var(--edge);border-radius:18px;font-weight:600;font-size:14px;white-space:nowrap;transition:background-color .16s,border-color .16s}
+.chip:hover{background:var(--raise)}
+.chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--canvas)}
+.price{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-top:16px;padding:12px 14px;background:var(--raise);border-radius:10px;font-size:14.5px}
+.price .num{font-size:19px;font-weight:500;color:var(--wash-ink)}
+.help{display:flex;gap:7px;align-items:flex-start;font-size:14px;color:var(--muted);line-height:1.45}
+.help .ic{margin-top:2px}
+.help.ok{color:var(--ink)}
+.empty h3{font-size:20px;margin-bottom:6px}.empty .opts{margin-top:14px}
+.empty .opt .ic{color:var(--muted)}
+
+/* Popovers */
+.pop{position:absolute;z-index:30;background:var(--raise);border:1px solid var(--edge);border-radius:13px;padding:14px;animation:pop .18s var(--ease)}
+@keyframes pop{from{opacity:0;transform:translateY(-4px)}}
+.rpop{top:58px;right:12px;width:250px;font-size:14.5px}
+.rpop .segc{background:var(--canvas);margin-top:6px}
+
+/* Landing */
+.lnav{display:flex;align-items:center;justify-content:space-between;height:58px}
+.lnav nav{display:flex;gap:22px;font-size:14.5px;font-weight:600}
+.lnav a{text-decoration:none;color:var(--muted);min-height:32px;display:inline-flex;align-items:center;transition:color .16s}.lnav a:hover{color:var(--ink)}
+.hero{padding:14px 0 22px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 40px;align-items:end}
+.hero h1{grid-column:1/-1;font-size:clamp(33px,3.6vw,52px);font-weight:800;line-height:1.04;letter-spacing:-.028em}
+.hero p{font-size:17px;line-height:1.5;color:#c3c8d3;max-width:74ch;text-wrap:pretty}
+.cta{display:flex;gap:10px}
+.picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.smp{display:grid;grid-template-columns:74px minmax(0,1fr);gap:11px;align-items:center;padding:6px;border:1px solid var(--line);border-radius:11px;transition:background-color .16s,border-color .16s}
+.smp:hover{background:var(--panel)}
+.smp[aria-pressed=true]{background:var(--raise);border-color:#667085}
+.smp img{width:74px;height:42px;object-fit:cover;border-radius:6px;display:block;background:var(--raise)}
+.smp b,.smp i{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-style:normal;line-height:1.4}
+.smp b{font-size:14px;font-weight:700}.smp i{font-size:13px;color:var(--muted)}
+.how{padding:88px 0 76px}
+.how>h2{font-size:34px;font-weight:800;letter-spacing:-.02em;margin-bottom:30px}
+.cols{display:grid;grid-template-columns:1.15fr 1fr 1fr;border-top:1px solid var(--line)}
+.cols>div{padding:26px 32px 4px}
+.cols>div:first-child{padding-left:0}.cols>div:last-child{padding-right:0}
+.cols>div+div{border-left:1px solid var(--line)}
+.cols h3{font-size:21px;margin-bottom:8px}
+.cols p{color:#c3c8d3;max-width:44ch;text-wrap:pretty}
+.proof{min-height:124px;margin-bottom:22px;display:flex;flex-direction:column;justify-content:center}
+.proof dl{display:grid;grid-template-columns:78px 1fr;gap:3px 12px;font-size:15px;align-items:baseline}
+.proof dt{color:var(--muted);font-size:13.5px}
+.len{display:grid;grid-template-columns:1fr auto;gap:5px 14px;align-items:center;font-size:14px}
+.len>span:not(.num){grid-column:1/-1;color:var(--muted)}
+.len>div{height:12px;border-radius:3px;background:#3a404c}.len>div.n{width:77.8%;background:var(--brass)}
+.foot{border-top:1px solid var(--line);padding:26px 0 40px;display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;font-size:14px;color:var(--muted)}
+.foot a{min-height:32px;display:inline-flex;align-items:center;gap:5px}
+.foot .brand{font-size:17px}.foot span:last-child{margin-left:auto}
+
+/* Studio */
+.wbar{display:flex;align-items:center;gap:12px;height:62px;padding:0 var(--gut);border-bottom:1px solid var(--line);position:relative;z-index:15;background:var(--canvas)}
+.urlf{flex:1;min-width:0;max-width:640px;display:flex;align-items:center;gap:6px;height:44px;padding:0 4px 0 13px;background:var(--panel);border:1px solid var(--edge);border-radius:11px}
+.urlf:focus-within{border-color:var(--seek)}
+.urlf>.ic{color:var(--muted)}
+.urlf input{flex:1;min-width:0;height:100%;background:none;border:0;outline:none;font-size:15px;padding:0 4px}
+.urlf .btn{min-height:34px;border-radius:8px}
+.wtools{display:flex;align-items:center;gap:4px;margin-left:auto}
+.mpick{position:relative}
+.mbtn{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);font-weight:600;font-size:14px;white-space:nowrap;transition:background-color .16s}
+.mbtn:hover,.mbtn[aria-expanded=true]{background:var(--raise)}
+.mbtn .ic{color:var(--muted)}
+.mpop{top:52px;left:0;width:330px;max-height:min(560px,calc(100dvh - 130px));overflow-y:auto}
+.mpop .opt{border-color:transparent;min-height:40px;padding:6px 10px}
+.mpop .opts{gap:2px}
+.mpop h3{font:600 13px/1.4 var(--body);letter-spacing:0;color:var(--muted);padding:2px 10px 6px}
+.mpop .opts+h3{margin-top:12px;padding-top:12px;border-top:1px solid var(--edge)}
+.tbtn{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 11px;border-radius:9px;color:var(--muted);font-weight:600;font-size:14px;transition:background-color .16s,color .16s;position:relative;white-space:nowrap}
+.tbtn:hover{background:var(--raise);color:var(--ink)}
+.urlmsg{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:14px 0 0;padding:10px 14px;border:1px solid var(--edge);border-radius:11px;font-size:14.5px}
+.urlmsg .ic{color:var(--bad)}
+.studio .stage{padding:18px 0 22px;min-height:calc(100dvh - var(--proto) - 64px)}
+.studio .left{position:sticky;top:18px;align-self:start}
+.studio .slot{min-height:620px}
+.studio .panel{border-radius:18px 18px 12px 12px}
+.presets{display:flex;flex-wrap:wrap;gap:8px;padding-top:14px}
+.live{margin-top:20px;padding-top:16px;border-top:1px solid var(--line);display:grid;grid-template-columns:auto 1fr;gap:14px;font-size:19px;line-height:1.55;font-weight:500;text-wrap:pretty}
+.live .ts{font-size:15px;line-height:1.95;align-self:start}
+.xcard{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:clamp(18px,5%,48px);background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.xcard h3{font-size:clamp(19px,2.2vw,26px)}
+.xcard .num{font-size:14px;overflow-wrap:anywhere;color:var(--muted)}
+
+/* Extension */
+.extn{display:grid;grid-template-columns:minmax(0,1fr) 380px;height:calc(100dvh - var(--proto));min-height:620px;background:#0b0b0c}
+.yt{overflow:hidden;color:#9a9da6;font-size:14px;min-width:0}
+.ytop{display:flex;align-items:center;gap:18px;height:54px;padding:0 24px}
+.ytop b{display:flex;align-items:center;gap:7px;font-size:16px;letter-spacing:-.03em}
+.ytop .sr{flex:1;max-width:460px;margin:0 auto;height:36px;border:1px solid #2a2b2f;border-radius:18px;display:flex;align-items:center;padding:0 16px}
+.ybody{padding:6px 24px 24px;display:grid;grid-template-columns:minmax(0,1fr) 208px;gap:24px}
+.ybody h2{font-size:19px;color:#c9ccd4;margin:14px 0 10px}
+.ych{display:flex;align-items:center;gap:12px}
+.ych .av{background:#26282d;color:#b8bbc4}
+.ypill{border:1px solid #2f3136;border-radius:18px;padding:6px 14px;margin-left:auto}
+.ydesc{margin-top:14px;padding:12px 14px;background:#151619;border-radius:12px;line-height:1.55}
+.ynext{display:grid;gap:16px;align-content:start}
+.ynext img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:9px;display:block;opacity:.5;margin-bottom:7px}
+.ynext span{line-height:1.4;display:block}
+.side{display:flex;flex-direction:column;width:380px;max-width:100%;min-height:0;border-left:1px solid var(--line);background:var(--canvas)}
+.sideh{display:flex;align-items:center;justify-content:space-between;height:50px;padding:0 14px}
+.side .slot{flex:1;min-height:0;margin:0 8px}
+.side .panel{border-radius:16px 16px 0 0;border-bottom:0}
+.side .pbar{padding:10px 8px 0;gap:0}
+.side .tab{min-width:39px;padding:0 9px}
+.side .acts .ibtn{width:34px}
+.side .pbody{padding:14px 16px 36px;border-radius:0;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),transparent 100%);mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),transparent 100%)}
+.sfoot{margin:0 8px 8px;padding:8px 14px 14px;border:1px solid var(--line);border-radius:0 0 16px 16px;background:var(--raise)}
+.sfoot .btn{width:100%}
+.sfoot .d .num{color:var(--ink)}
+
+/* Phone */
+.pv{display:flex;justify-content:center;padding:26px 0 40px}
+.phone{width:390px;background:var(--canvas);border:1px solid #454c5a;border-radius:46px;padding:10px;box-shadow:0 24px 48px -12px #000}
+.screen{background:var(--panel);border-radius:36px;padding:0 16px 20px;overflow:hidden}
+.stat{display:flex;justify-content:space-between;padding:13px 14px 4px;font-weight:700;font-size:14px}
+.stat i{display:flex;align-items:center;gap:6px;font-style:normal}
+.ctop{display:flex;align-items:center;justify-content:space-between;height:56px}
+.ctop h2{font-size:18px}
+.big{display:inline-grid;place-items:center;width:48px;height:48px;border-radius:50%;color:var(--ink);transition:background-color .16s}
+.big:hover{background:var(--raise)}
+.ctit{padding:14px 2px 0}.ctit h3{font-size:20px;line-height:1.2}
+.ctit p{font-size:14.5px;color:var(--muted);margin-top:3px}
+.clines{height:148px;margin:14px 0 8px;display:flex;flex-direction:column;justify-content:center;gap:7px;padding:0 8px;margin-inline:-6px;overflow:hidden}
+.clines p{font-size:16px;line-height:1.4;color:var(--muted);transition:color .25s}
+.clines p.now{font-size:20px;font-weight:700;color:var(--ink);line-height:1.4}
+.clines p.now span.h{background:var(--wash);color:var(--wash-ink);border-radius:5px;padding:1px 6px;margin-left:-6px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.scrub{display:block}
+.scrub input{height:32px}
+.scrub div{display:flex;justify-content:space-between;font-size:13px;color:var(--muted)}
+.ctl{display:flex;align-items:center;justify-content:center;gap:30px;padding:10px 0 14px}
+.skip{position:relative;display:grid;place-items:center;width:60px;height:60px;border-radius:50%;transition:background-color .16s}
+.skip:hover{background:var(--raise)}
+.skip .ic{width:42px;height:42px;stroke-width:1.25}
+.skip span{position:absolute;font-size:12.5px;font-weight:500}
+.playb{display:grid;place-items:center;width:68px;height:68px;border-radius:50%;background:var(--brass);color:var(--canvas);transition:background-color .16s}
+.playb:hover{background:var(--brass-hi)}
+.playb .ic{width:28px;height:28px;fill:currentColor}
+.crow{display:grid;gap:10px}
+.crow .segc button{min-height:48px}.crow .segc{border-radius:13px}.crow .segc button{border-radius:10px}
+.wide{display:flex;align-items:center;justify-content:center;gap:9px;min-height:50px;width:100%;border:1px solid var(--edge);border-radius:13px;font-weight:600;transition:background-color .16s,border-color .16s}
+.wide:hover{background:var(--raise)}
+.wide[aria-pressed=true]{border-color:#667085;background:var(--raise)}
+.wide .num{font-weight:500}
+
+/* Drawer */
+.scrim{position:fixed;inset:0;z-index:40;background:rgba(5,6,8,.68);animation:fade .2s}
+@keyframes fade{from{opacity:0}}
+.drawer{position:fixed;z-index:41;top:0;right:0;bottom:0;width:min(460px,100%);background:var(--panel);border-left:1px solid var(--edge);display:flex;flex-direction:column;animation:slide .34s var(--ease)}
+@keyframes slide{from{transform:translateX(100%)}}
+.dhead{display:flex;align-items:center;justify-content:space-between;padding:16px 16px 10px 24px}
+.dhead h2{font-size:24px;font-weight:800;letter-spacing:-.02em}
+.dhead .ibtn{width:44px;height:44px}
+.dbody{flex:1;overflow-y:auto;padding:4px 24px 32px;scrollbar-width:thin;scrollbar-color:var(--edge) transparent}
+.dbody section+section{margin-top:28px}
+.dbody h3{font-size:18px;margin-bottom:4px}
+.dl>li{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.dl .g{flex:1;min-width:0}.dl .g b{display:block;font-weight:700;line-height:1.4}.dl .g span{font-size:13.5px;color:var(--muted)}
+.dl img{width:80px;height:45px;object-fit:cover;border-radius:6px;flex:none}
+.terms{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:#c3c8d3;margin:4px 0 10px}
+.preset{padding:14px 0;border-bottom:1px solid var(--line)}
+.preset b{font-weight:700}
+.inrow{display:flex;gap:8px;margin-top:10px}
+.txt{flex:1;min-width:0;height:44px;padding:0 13px;background:var(--canvas);border:1px solid var(--edge);border-radius:10px;font-size:15px}
+.txt.num{font-size:13.5px}
+.toast{position:fixed;z-index:60;left:50%;bottom:24px;transform:translate(-50%,16px);display:flex;align-items:center;gap:9px;max-width:calc(100vw - 32px);padding:10px 16px;border-radius:11px;background:var(--ink);color:var(--canvas);font-weight:600;font-size:14.5px;line-height:1.4;opacity:0;visibility:hidden;transition:opacity .18s,transform .28s var(--ease),visibility 0s .2s}
+.toast.show{opacity:1;visibility:visible;transform:translate(-50%,0);transition-delay:0s}
+
+@media(max-width:1240px){.tbtn .tx{display:none}.tbtn{padding:0 13px}}
+@media(min-width:1000px) and (max-width:1160px){.pbar{flex-wrap:wrap}}
+@media(max-width:999px){
+  .wbar{gap:8px}.mbtn{max-width:176px}.mbtn b{overflow:hidden;text-overflow:ellipsis}
+  .tbtn{padding:0 11px}
+  :root{--gut:20px}
+  .hero{grid-template-columns:1fr;padding-bottom:18px}
+  .stage{display:flex;flex-direction:column;gap:0}
+  .left{display:contents}
+  .stage .player{position:sticky;top:0;z-index:6;margin:0 calc(var(--gut)*-1);border-radius:0;flex:none}
+  .slot{margin-top:18px;min-height:0!important}
+  .slot>.panel{position:relative;inset:auto}
+  .pbody{overflow:visible}
+  .studio .stage{padding-top:0;min-height:0}
+  .cols{grid-template-columns:1fr}
+  .cols>div,.cols>div:first-child,.cols>div:last-child{padding:26px 0}
+  .cols>div+div{border-left:0;border-top:1px solid var(--line)}
+  .proof{min-height:0;margin-bottom:18px}
+  .how{padding:60px 0 40px}
+  .ybody{grid-template-columns:1fr}.ynext{display:none}
+}
+@media(max-width:759px){
+  :root{--gut:16px;--proto:48px}
+  .proto>span,.proto .plong{display:none}.proto{padding:0 8px}.proto nav{width:100%;justify-content:space-between;gap:2px}.proto button{flex:1;height:36px;padding:0 6px;font-size:13px;text-align:center}
+  .btn.small,.chip,.segc button,.sel select{min-height:44px}
+  .ibtn,.side .acts .ibtn{width:44px;height:44px}
+  .link,.foot a,.lnav a{min-height:44px}
+  .tab{height:44px;min-width:44px;padding:0 10px}
+  .cta{flex-direction:column}.hero p{font-size:16px}
+  .hero h1{font-size:34px}
+  .lnav nav a+a{display:none}
+  .picker{display:flex;overflow-x:auto;margin:12px calc(var(--gut)*-1) 0;padding:3px var(--gut);scrollbar-width:none;scroll-snap-type:x proximity;scroll-padding:var(--gut)}
+  .smp{flex:0 0 238px;scroll-snap-align:start}
+  .pbar{flex-wrap:wrap;padding:10px 10px 0;gap:4px}
+  .pbar .tabs{flex:1 0 auto}.pbar .tab{flex:1 0 auto}
+  .pbody{padding:14px 16px 26px}
+  button.ts{padding:11px 2px;margin:-11px -2px}
+  .sliders,.sliders.three{grid-template-columns:1fr}
+  .btns .btn{flex:1 1 100%}
+  .wbar{height:auto;flex-wrap:wrap;padding:8px var(--gut);gap:8px 6px}.wbar .brand{font-size:18px;padding-inline:7px}
+  .urlf{order:5;flex:1 0 100%;height:48px}.urlf{padding-right:2px}.urlf .btn{min-height:44px}.urlf input{font-size:16px}
+  .txt,.sel select{font-size:16px}
+  .mpick{min-width:0;flex:0 1 auto}.mbtn{max-width:140px;padding:0 9px}.mbtn b{overflow:hidden;text-overflow:ellipsis}
+  .mbtn b{font-weight:600}
+  .mpop{left:-62px;width:min(330px,calc(100vw - 32px))}
+  .tbtn{padding:0;width:44px;justify-content:center}.wtools{gap:0}
+  .presets{flex-wrap:nowrap;overflow-x:auto;margin:0 calc(var(--gut)*-1);padding:14px var(--gut) 3px;scrollbar-width:none}
+  .live{display:none}
+  .under{flex-wrap:wrap;gap:2px 16px}
+  .extn{display:block;height:auto}
+  .yt{overflow:visible}.ytop .sr,.ydesc,.ypill{display:none}.ybody{padding:0}.yt .player{border-radius:0}
+  .ybody h2,.ych{margin-left:16px;margin-right:16px}.ybody{padding-bottom:18px}
+  .side{border-left:0;width:100%;max-width:none;border-top:1px solid var(--line)}
+  .side .slot{margin-top:0}.sfoot{position:sticky;bottom:0;margin-bottom:0;border-radius:0;z-index:7}
+  .rpop{top:112px}
+  .pv{padding:0}.phone{width:100%;border:0;padding:0;border-radius:0;box-shadow:none}.stat{display:none}
+  .screen{border-radius:0;padding-bottom:28px}
+  .screen .player{margin:0 -16px;border-radius:0}
+  .foot span:last-child{margin-left:0}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+</style>
+</head>
+<body>
+<!-- Icons: Lucide (ISC licence) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 7h10v10" /><path d="M7 17 17 7" /></symbol>
+<symbol id="i-audio-lines" viewBox="0 0 24 24"><path d="M2 10v3" /><path d="M6 6v11" /><path d="M10 3v18" /><path d="M14 8v7" /><path d="M18 5v13" /><path d="M22 10v3" /></symbol>
+<symbol id="i-book-open" viewBox="0 0 24 24"><path d="M12 7v14" /><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" /></symbol>
+<symbol id="i-brain" viewBox="0 0 24 24"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z" /><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z" /><path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4" /><path d="M17.599 6.5a3 3 0 0 0 .399-1.375" /><path d="M6.003 5.125A3 3 0 0 0 6.401 6.5" /><path d="M3.477 10.896a4 4 0 0 1 .585-.396" /><path d="M19.938 10.5a4 4 0 0 1 .585.396" /><path d="M6 18a4 4 0 0 1-1.967-.516" /><path d="M19.967 17.484A4 4 0 0 1 18 18" /></symbol>
+<symbol id="i-captions" viewBox="0 0 24 24"><rect width="18" height="14" x="3" y="5" rx="2" ry="2" /><path d="M7 15h4M15 15h2M7 11h2M13 11h4" /></symbol>
+<symbol id="i-car-front" viewBox="0 0 24 24"><path d="m21 8-2 2-1.5-3.7A2 2 0 0 0 15.646 5H8.4a2 2 0 0 0-1.903 1.257L5 10 3 8" /><path d="M7 14h.01" /><path d="M17 14h.01" /><rect width="18" height="8" x="3" y="10" rx="2" /><path d="M5 18v2" /><path d="M19 18v2" /></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol>
+<symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+<symbol id="i-circle-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="m9 12 2 2 4-4" /></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2" /><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></symbol>
+<symbol id="i-cpu" viewBox="0 0 24 24"><rect width="16" height="16" x="4" y="4" rx="2" /><rect width="6" height="6" x="9" y="9" rx="1" /><path d="M15 2v2" /><path d="M15 20v2" /><path d="M2 15h2" /><path d="M2 9h2" /><path d="M20 15h2" /><path d="M20 9h2" /><path d="M9 2v2" /><path d="M9 20v2" /></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" x2="12" y1="15" y2="3" /></symbol>
+<symbol id="i-feather" viewBox="0 0 24 24"><path d="M12.67 19a2 2 0 0 0 1.416-.588l6.154-6.172a6 6 0 0 0-8.49-8.49L5.586 9.914A2 2 0 0 0 5 11.328V18a1 1 0 0 0 1 1z" /><path d="M16 8 2 22" /><path d="M17.5 15H9" /></symbol>
+<symbol id="i-gauge" viewBox="0 0 24 24"><path d="m12 14 4-4" /><path d="M3.34 19a10 10 0 1 1 17.32 0" /></symbol>
+<symbol id="i-gem" viewBox="0 0 24 24"><path d="M6 3h12l4 6-10 13L2 9Z" /><path d="M11 3 8 9l4 13 4-13-3-6" /><path d="M2 9h20" /></symbol>
+<symbol id="i-hand" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2" /><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2" /><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8" /><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" /></symbol>
+<symbol id="i-hard-drive" viewBox="0 0 24 24"><line x1="22" x2="2" y1="12" y2="12" /><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" /><line x1="6" x2="6.01" y1="16" y2="16" /><line x1="10" x2="10.01" y1="16" y2="16" /></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" /></symbol>
+<symbol id="i-key-round" viewBox="0 0 24 24"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" /><circle cx="16.5" cy="7.5" r=".5" fill="currentColor" /></symbol>
+<symbol id="i-landmark" viewBox="0 0 24 24"><line x1="3" x2="21" y1="22" y2="22" /><line x1="6" x2="6" y1="18" y2="11" /><line x1="10" x2="10" y1="18" y2="11" /><line x1="14" x2="14" y1="18" y2="11" /><line x1="18" x2="18" y1="18" y2="11" /><polygon points="12 2 20 7 4 7" /></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" /><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" /><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" /></symbol>
+<symbol id="i-lightbulb" viewBox="0 0 24 24"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" /><path d="M9 18h6" /><path d="M10 22h4" /></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M3 12h.01" /><path d="M3 18h.01" /><path d="M3 6h.01" /><path d="M8 12h13" /><path d="M8 18h13" /><path d="M8 6h13" /></symbol>
+<symbol id="i-list-video" viewBox="0 0 24 24"><path d="M12 12H3" /><path d="M16 6H3" /><path d="M12 18H3" /><path d="m16 12 5 3-5 3v-6Z" /></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><line x1="4" x2="20" y1="12" y2="12" /><line x1="4" x2="20" y1="6" y2="6" /><line x1="4" x2="20" y1="18" y2="18" /></symbol>
+<symbol id="i-message-circle-question" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><path d="M12 17h.01" /></symbol>
+<symbol id="i-messages-square" viewBox="0 0 24 24"><path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z" /><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1" /></symbol>
+<symbol id="i-monitor" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2" /><line x1="8" x2="16" y1="21" y2="21" /><line x1="12" x2="12" y1="17" y2="21" /></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><rect x="14" y="4" width="4" height="16" rx="1" /><rect x="6" y="4" width="4" height="16" rx="1" /></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3" /></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" /><path d="M12 5v14" /></symbol>
+<symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z" /></symbol>
+<symbol id="i-repeat" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4" /><path d="M3 11v-1a4 4 0 0 1 4-4h14" /><path d="m7 22-4-4 4-4" /><path d="M21 13v1a4 4 0 0 1-4 4H3" /></symbol>
+<symbol id="i-rotate-ccw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /></symbol>
+<symbol id="i-rotate-cw" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /></symbol>
+<symbol id="i-rss" viewBox="0 0 24 24"><path d="M4 11a9 9 0 0 1 9 9" /><path d="M4 4a16 16 0 0 1 16 16" /><circle cx="5" cy="19" r="1" /></symbol>
+<symbol id="i-scroll-text" viewBox="0 0 24 24"><path d="M15 12h-5" /><path d="M15 8h-5" /><path d="M19 17V5a2 2 0 0 0-2-2H4" /><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3" /></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" /><circle cx="12" cy="12" r="3" /></symbol>
+<symbol id="i-share" viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" /><polyline points="16 6 12 2 8 6" /><line x1="12" x2="12" y1="2" y2="15" /></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /></symbol>
+<symbol id="i-sliders-horizontal" viewBox="0 0 24 24"><line x1="21" x2="14" y1="4" y2="4" /><line x1="10" x2="3" y1="4" y2="4" /><line x1="21" x2="12" y1="12" y2="12" /><line x1="8" x2="3" y1="12" y2="12" /><line x1="21" x2="16" y1="20" y2="20" /><line x1="12" x2="3" y1="20" y2="20" /><line x1="14" x2="14" y1="2" y2="6" /><line x1="8" x2="8" y1="10" y2="14" /><line x1="16" x2="16" y1="18" y2="22" /></symbol>
+<symbol id="i-sprout" viewBox="0 0 24 24"><path d="M7 20h10" /><path d="M10 20c5.5-2.5.8-6.4 3-10" /><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z" /><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z" /></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /><path d="M12 2v2" /><path d="M12 20v2" /><path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" /><path d="M2 12h2" /><path d="M20 12h2" /><path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" /></symbol>
+<symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="6" /><circle cx="12" cy="12" r="2" /></symbol>
+<symbol id="i-thumbs-up" viewBox="0 0 24 24"><path d="M7 10v12" /><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z" /></symbol>
+<symbol id="i-trash-2" viewBox="0 0 24 24"><path d="M3 6h18" /><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" /><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" /><line x1="10" x2="10" y1="11" y2="17" /><line x1="14" x2="14" y1="11" y2="17" /></symbol>
+<symbol id="i-triangle-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /><path d="M12 9v4" /><path d="M12 17h.01" /></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" x2="12" y1="3" y2="15" /></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></symbol>
+<symbol id="i-volume-2" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /><path d="M16 9a5 5 0 0 1 0 6" /><path d="M19.364 18.364a9 9 0 0 0 0-12.728" /></symbol>
+<symbol id="i-wand-sparkles" viewBox="0 0 24 24"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72" /><path d="m14 7 3 3" /><path d="M5 6v4" /><path d="M19 14v4" /><path d="M10 2v2" /><path d="M7 8H3" /><path d="M21 16h-4" /><path d="M11 3H9" /></symbol>
+<symbol id="i-waves" viewBox="0 0 24 24"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1" /><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1" /><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1" /></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></symbol>
+</svg>
+<div id="app">
+<header class="proto">
+  <span>Prototype A</span>
+  <nav aria-label="Prototype views">
+    <button data-go="landing">Landing<span class="plong"> (/)</span></button>
+    <button data-go="studio">Studio<span class="plong"> (/app)</span></button>
+    <button data-go="extension">Extension<span class="plong"> (380px)</span></button>
+    <button data-go="mobile">Mobile<span class="plong"> &amp; Car (390px)</span></button>
+  </nav>
+</header>
+
+<!-- Landing -->
+<main class="view wrap" id="v-landing" hidden>
+  <div class="lnav"><span class="brand">Lucid</span>
+    <nav aria-label="Site"><a href="#how" data-how>How it helps</a><a href="https://github.com/sreenivasanac/lucid" target="_blank" rel="noopener">Source code</a></nav></div>
+  <section class="hero">
+    <h1>Understand any long YouTube or X video in minutes</h1>
+    <p>Lucid puts key points, a clickable summary, top comments and a full transcript beside the video. It also trims the silences, so you finish sooner.</p>
+    <div class="cta">
+      <button class="btn fill" data-act="signin">Sign in to paste any URL</button>
+      <button class="btn" data-act="install"><svg aria-hidden="true" stroke="currentColor" stroke-width="1.75" class="ic"><use href="#i-puzzle"/></svg>Install Chrome Extension</button>
+    </div>
+  </section>
+  <section class="stage" aria-label="Try it on a sample talk">
+    <div class="left">
+      <div class="player" id="pl-landing"><iframe src="https://www.youtube.com/embed/R3No-fFeiKs?enablejsapi=1&amp;rel=0" title="YouTube video: Katru Karavai | Tiruppavai Andal Pasuram 11" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div>
+      <div class="meta" data-meta="landing"></div>
+      <div class="picker" role="group" aria-label="Sample talks"></div>
+    </div>
+    <div class="slot" id="c-landing"></div>
+  </section>
+  <section class="how" id="how">
+    <h2>How it helps</h2>
+    <div class="cols">
+      <div>
+        <div class="proof"><dl><dt>Codemix</dt><dd>From <span lang="hi">सिन्धु</span> to <span lang="hi">बिन्दु</span></dd><dt>Native</dt><dd lang="hi">सिन्धु से बिन्दु तक</dd><dt>Translit</dt><dd>Sindhu se bindu tak</dd><dt>English</dt><dd>From the ocean to a drop</dd></dl></div>
+        <h3>Read in four scripts</h3>
+        <p>Talks that move between English, Tamil, Hindi and Sanskrit stay readable. Pick the script you are quickest in and switch at any point.</p>
+      </div>
+      <div>
+        <div class="proof"><div class="len"><span>Original</span><div></div><span class="num">45:00</span><span>Natural Faster</span><div class="n"></div><span class="num">35:00</span></div></div>
+        <h3>Listen naturally faster</h3>
+        <p>Long silences are shortened and breaths are kept. The voice stays the speaker’s own, without the rushed sound of double speed.</p>
+      </div>
+      <div>
+        <div class="proof"><div class="price" style="margin:0"><span>A full 10-minute talk</span><span class="num">$0.42</span></div></div>
+        <h3>Convert the accent, with a cost gate</h3>
+        <p>Hear 30 seconds in the accent you choose and see the price. Nothing is charged until you confirm it.</p>
+      </div>
+    </div>
+  </section>
+  <footer class="foot"><span class="brand">Lucid</span><a href="https://github.com/sreenivasanac/lucid" target="_blank" rel="noopener">Open source, MIT licence<svg aria-hidden="true" stroke="currentColor" stroke-width="1.75" class="ic sm"><use href="#i-arrow-up-right"/></svg></a><span>Sample videos belong to their creators and play from YouTube.</span></footer>
+</main>
+
+<!-- Studio -->
+<main class="view studio" id="v-studio" hidden>
+  <div class="wbar">
+    <span class="brand">Lucid</span>
+    <form class="urlf" id="urlform" novalidate><svg aria-hidden="true" stroke="currentColor" stroke-width="1.75" class="ic"><use href="#i-link"/></svg><input id="url" type="url" inputmode="url" autocomplete="off" spellcheck="false" aria-label="Paste any YouTube or X URL" placeholder="Paste any YouTube or X URL"><button class="btn small" id="analyze">Open</button></form>
+    <div class="mpick"><button class="mbtn" aria-expanded="false" aria-controls="mpop" id="mbtn"><svg aria-hidden="true" stroke="currentColor" stroke-width="1.75" class="ic"><use href="#i-cpu"/></svg><span class="vh">Model:</span><b id="mname"></b><svg aria-hidden="true" stroke="currentColor" stroke-width="1.75" class="ic sm"><use href="#i-chevron-down"/></svg></button><div class="pop mpop" id="mpop" hidden></div></div>
+    <div class="wtools">
+      <button class="tbtn" data-drawer="car" aria-label="Car Listen"><svg aria-hidden="true" stroke="currentColor" stroke-width="1.75" class="ic"><use href="#i-car-front"/></svg><span class="tx">Car Listen</span></button>
+      <button class="tbtn" data-drawer="queue" aria-label="Batch Queue and Presets"><svg aria-hidden="true" stroke="currentColor" stroke-width="1.75" class="ic"><use href="#i-list-video"/></svg><span class="tx">Queue &amp; Presets</span></button>
+      <button class="tbtn" data-drawer="settings" aria-label="Settings"><svg aria-hidden="true" stroke="currentColor" stroke-width="1.75" class="ic"><use href="#i-settings"/></svg><span class="tx">Settings</span></button>
+    </div>
+  </div>
+  <div class="wrap">
+    <div class="urlmsg" id="urlmsg" role="alert" hidden><svg aria-hidden="true" stroke="currentColor" stroke-width="1.75" class="ic"><use href="#i-triangle-alert"/></svg><span id="urltext"></span><button class="btn small" id="upbtn"><svg aria-hidden="true" stroke="currentColor" stroke-width="1.75" class="ic sm"><use href="#i-upload"/></svg>Upload the file instead</button></div>
+    <input type="file" id="file" accept="video/*,audio/*" hidden>
+    <section class="stage" aria-label="Video workspace">
+      <div class="left">
+        <div class="player" id="pl-studio"></div>
+        <div class="meta" data-meta="studio"></div>
+        <div class="presets" role="group" aria-label="One-tap presets"></div>
+        <div class="live" id="live"></div>
+      </div>
+      <div class="slot" id="c-studio"></div>
+    </section>
+  </div>
+</main>
+
+<!-- Extension -->
+<main class="view extn" id="v-extension" hidden>
+  <section class="yt" aria-label="YouTube watch page, simulated">
+    <div class="ytop"><b><svg aria-hidden="true" stroke="currentColor" stroke-width="1.75" class="ic"><use href="#i-menu"/></svg>YouTube</b><span class="sr">Search</span></div>
+    <div class="ybody"><div><div class="player" id="pl-extension"></div><h2 id="yttitle"></h2><div class="ych"><span class="av" id="ytav"></span><b id="ytch"></b><span class="ypill">Subscribe</span></div><p class="ydesc" id="ytdesc"></p></div><div class="ynext" id="ytnext"></div></div>
+  </section>
+  <aside class="side" aria-label="Lucid side panel">
+    <div class="sideh"><span class="brand" style="font-size:18px">Lucid</span><span class="muted" id="sidelen" style="font-size:13.5px"></span></div>
+    <div class="slot" id="c-extension"></div>
+    <div class="sfoot">
+      <div class="row"><div><b id="lnp">Live Natural Pace</b><div class="d"><span class="num">$0</span>, right on this video</div></div><button class="sw" role="switch" aria-checked="false" aria-labelledby="lnp" id="extpace"></button></div>
+      <button class="btn fill" data-act="openlucid">Open in Lucid<svg aria-hidden="true" stroke="currentColor" stroke-width="1.75" class="ic"><use href="#i-arrow-up-right"/></svg></button>
+    </div>
+  </aside>
+</main>
+
+<!-- Mobile and car -->
+<main class="view pv" id="v-mobile" hidden>
+  <div class="phone"><div class="screen">
+    <div class="stat" aria-hidden="true"><span class="num">9:41</span><i>5G</i></div>
+    <div class="ctop"><button class="big" aria-label="Back to Studio" data-go="studio"><svg aria-hidden="true" stroke="currentColor" stroke-width="1.75" class="ic" style="width:22px;height:22px;transform:rotate(90deg)"><use href="#i-chevron-down"/></svg></button><h2>Car Listen</h2><button class="big" aria-label="Offline queue" data-drawer="car"><svg aria-hidden="true" stroke="currentColor" stroke-width="1.75" class="ic" style="width:22px;height:22px"><use href="#i-list-video"/></svg></button></div>
+    <div class="player" id="pl-mobile"></div>
+    <div class="ctit"><h3 id="ctitle"></h3><p id="cspk"></p></div>
+    <div class="clines" id="clines"></div>
+    <div class="scrub"><input type="range" id="scrub" min="0" step="1" value="0" aria-label="Position"><div class="num"><span id="cnow">00:00</span><span id="cleft"></span></div></div>
+    <div class="ctl">
+      <button class="skip" id="back15" aria-label="Back 15 seconds"><svg aria-hidden="true" stroke="currentColor" stroke-width="1.75" class="ic"><use href="#i-rotate-ccw"/></svg><span class="num">15</span></button>
+      <button class="playb" id="cplay" aria-label="Play"><svg aria-hidden="true" stroke="currentColor" stroke-width="1.75" class="ic"><use href="#i-play"/></svg></button>
+      <button class="skip" id="fwd30" aria-label="Forward 30 seconds"><svg aria-hidden="true" stroke="currentColor" stroke-width="1.75" class="ic"><use href="#i-rotate-cw"/></svg><span class="num">30</span></button>
+    </div>
+    <div class="crow">
+      <button class="wide" id="cpace" aria-pressed="false"><svg aria-hidden="true" stroke="currentColor" stroke-width="1.75" class="ic"><use href="#i-gauge"/></svg>Natural Pace <span class="num">1.35x</span></button>
+      <div class="segc" role="group" aria-label="Voice" id="cvoice"><button data-v="orig" aria-pressed="true">Original</button><button data-v="dub" aria-pressed="false">Accent Dub</button></div>
+      <p class="note" id="cnote" hidden></p>
+      <button class="wide" data-act="rss"><svg aria-hidden="true" stroke="currentColor" stroke-width="1.75" class="ic"><use href="#i-rss"/></svg>Copy private podcast RSS</button>
+    </div>
+  </div></div>
+</main>
+</div>
+<div id="drawers"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+/* Content for the three sample talks. Timings and wording follow each video's own captions.
+   [[double brackets]] mark a highlighted key phrase. Each insight is [icon, question, answer];
+   the first insight of a group is the one "Concise" keeps. */
+const TALKS = [
+{
+  id:'R3No-fFeiKs', title:'Katru Karavai | Tiruppavai Andal Pasuram 11', speaker:'Sri Dushyanth Sridhar', lang:'English with Tamil verse',
+  short:'Katru Karavai', dur:911, script:'cm', dubFrom:121,
+  notes:{cm:'As spoken, each language in its own script', na:'All in Tamil', tr:'The Tamil version, in English letters', en:'All in English'},
+  insights:{
+    insightful:[
+      ['What the verse is doing',[
+        ['sun','Who is Andal waking?','Andal wakes [[the daughter of a very rich man]], one more friend on her round, and praises the family before asking why she is still asleep.'],
+        ['layers','Why mention so many herds?','The [[cattle grouped by breed]] are read as the Lord’s qualities, which Ramanuja also describes as [[countless and gathered into groups]].']]],
+      ['Generosity and courage together',[
+        ['sprout','What makes the cowherd generous?','The cowherd lets [[the calves have their share first]] and only then takes the milk, so his wealth comes with [[humane behaviour]].'],
+        ['shield','Is he only gentle?','He also [[goes out to face people who do harm]]. The commentator’s example is [[Rama crossing to Lanka]] without waiting for Ravana.']]],
+      ['Behind the comparisons',[
+        ['feather','Why call her a peacock?','In Sri Vaishnava tradition [[Vishnu is the peacock]] who opens his feathers and dances before [[Mahalakshmi, the peahen]].'],
+        ['landmark','What does Kurukshetra have to do with it?','The snake image opens a story about Kasyapa and Parashurama, where [[the land itself put an end to wrongdoing]] and so became Dharmakshetra.']]]],
+    actionable:[
+      ['Try this with the verse',[
+        ['volume-2','Where should I start?','Listen to [[the first 23 seconds]] twice. The whole verse is recited there before any explanation begins.'],
+        ['scroll-text','How do I follow the Tamil?','Switch the transcript to [[Translit]] and read along, then switch back to Tamil once the sounds are familiar.']]],
+      ['Carry it into the day',[
+        ['sprout','What is the habit here?','[[Serve those who depend on you first]], the way the calves are fed before the pail is filled.'],
+        ['users','And the last line?','Go and [[bring a friend along]]. Andal does not set out until everyone on the street is awake.']]]],
+    study:[
+      ['Words to know',[
+        ['book-open','What is a pasuram?','A [[pasuram]] is a verse of the Tamil devotional hymns. This is the eleventh of Andal’s Tiruppavai.'],
+        ['book-open','What does guna gana mean?','[[Guna]] is a quality and [[gana]] is a group, so the phrase means qualities gathered into groups.'],
+        ['book-open','What is a porkodi?','A [[porkodi]] is a golden creeper. The girl is compared to Mahalakshmi for her gold hue and to a vine for her grace.']]],
+      ['Check yourself',[
+        ['message-circle-question','Can you name both sides of the cowherd?','The cowherd is [[generous to the calves]] and [[fearless with those who do harm]].'],
+        ['message-circle-question','Which place name is explained, and how?','The name [[Dharmakshetra]] is explained through the snake that was stopped by the land at Kurukshetra.']]]]
+  },
+  tldr:'Andal’s eleventh verse wakes a rich cowherd’s daughter, and each image in it, from herds to snakes to peacocks, points back to the qualities of the Lord.',
+  summary:[
+    [1,'The full verse is recited in Tamil, from Katruk karavai to empaavaai.'],
+    [25,'Andal speaks to her sleeping friend as the daughter of a very rich man with many breeds of cattle.'],
+    [65,'The grouped herds are compared to the Lord’s qualities, which Ramanuja says are gathered into groups.'],
+    [149,'Rama is given as the example of someone who goes to the opponent’s own land with righteousness on his side.'],
+    [244,'A story from Kurukshetra explains how the land came to be called Dharmakshetra.'],
+    [381,'The peacock stands for Vishnu, who dances before Mahalakshmi.'],
+    [429,'Andal asks her friend to get up, join the group and sing.']],
+  consensus:'Listeners value the word-by-word meaning in English, and several want the Tamil verse on screen while it is recited.',
+  comments:[
+    ['Meena R','The link between the herds and guna gana was new to me. I have recited this since childhood.',42],
+    ['Karthik V','Could you show the pasuram on screen while reciting? It helps those of us who read Tamil slowly.',27],
+    ['Anita S','Sharing this with my daughter, who follows English better than Tamil.',19],
+    ['Prasad N','The Kurukshetra story at 4:04 is worth the whole video.',11],
+    ['Lakshmi K','Waiting for the twelfth verse.',6]],
+  segs:[
+    {t:1,
+      cm:'கற்றுக் கறவைக் கணங்கள் பல கறந்து, செற்றார் திறலழியச் சென்று செருச் செய்யும், குற்றம் ஒன்றில்லாத கோவலர் தம் பொற்கொடியே!',
+      na:'கற்றுக் கறவைக் கணங்கள் பல கறந்து, செற்றார் திறலழியச் சென்று செருச் செய்யும், குற்றம் ஒன்றில்லாத கோவலர் தம் பொற்கொடியே!',
+      tr:'Katruk karavaik kanangal pala karandhu, setraar thiral azhiyach chendru seruch cheyyum, kutram ondrillaadha kovalar tham porkodiye!',
+      en:'Golden vine of the blameless cowherds, who milk herd upon herd of young cows and march out to end the strength of those who oppose them!'},
+    {t:24,
+      cm:'This verse, or பாசுரம்: Andal tries to address her friend whom she’s trying to wake up as the daughter of a very, very rich man.',
+      na:'இந்தப் பாசுரத்தில், மிகப் பெரிய செல்வந்தரின் மகளான தன் தோழியை ஆண்டாள் எழுப்ப முயல்கிறாள்.',
+      tr:'Indhap paasurathil, migap periya selvandharin magalaana than thozhiyai Aandaal ezhuppa muyalgiraal.',
+      en:'In this verse Andal is trying to wake her friend, whom she addresses as the daughter of a very rich man.'},
+    {t:65,
+      cm:'So this is very akin to the Lord’s qualities, which have been bucketed. “असंख्येय कल्याण गुण गण”, tells Bhagavad Ramanuja. Guna is a quality. Gana is that particular community.',
+      na:'இது பகவானின் குணங்களைப் போன்றது. “அசங்க்யேய கல்யாண குண கண” என்கிறார் பகவத் ராமானுஜர். குணம் என்றால் பண்பு, கணம் என்றால் கூட்டம்.',
+      tr:'Idhu Bhagavaanin gunangalaip pondradhu. “Asankhyeya kalyana guna gana” engiraar Bhagavad Ramanujar. Gunam endraal panbu, ganam endraal koottam.',
+      en:'The herds are like the Lord’s qualities. Ramanuja speaks of countless good qualities gathered into groups. Guna is a quality and gana is a group.'},
+    {t:121,
+      cm:'On one side, this shows his magnanimity, his generosity, his humane behaviour. On the other side, செற்றார் திறலழியச் சென்று செருச் செய்யும்: if someone is an anti-social element, to that person this man goes.',
+      na:'ஒரு பக்கம் அவருடைய பெருந்தன்மையும் கருணையும். மறு பக்கம், செற்றார் திறலழியச் சென்று செருச் செய்யும்: தீங்கு செய்பவரை அவர் தேடிச் சென்று எதிர்க்கிறார்.',
+      tr:'Oru pakkam avarudaiya perundhanmaiyum karunaiyum. Maru pakkam, setraar thiral azhiyach chendru seruch cheyyum: theengu seibavarai avar thedich chendru edhirkkiraar.',
+      en:'One side shows his generosity and humane behaviour. The other shows that when someone does harm, he goes out to face them.'},
+    {t:149,
+      cm:'The commentator asks, who is the befitting example? To which he says it is Rama. He took the battalion of the monkey army to Lanka by building the Nala Setu.',
+      na:'இதற்குத் தகுந்த உதாரணம் யார் என்று உரையாசிரியர் கேட்கிறார். ராமன் என்கிறார். நளசேது கட்டி, வானர சேனையுடன் இலங்கைக்குச் சென்றான்.',
+      tr:'Idharkuth thagundha udhaaranam yaar endru uraiyaasiriyar ketkiraar. Raaman engiraar. Nala Sethu katti, vaanara senaiyudan Ilangaikkuch chendraan.',
+      en:'The commentator asks who fits this description, and answers: Rama. He built the Nala Setu and took the monkey army to Lanka.'},
+    {t:381,
+      cm:'புனமயிலே போதராய். Why is the peacock comparison coming? In Sri Vaishnava Sampradaya the Lord, who is Vishnu, Narayana, is like the peacock who opens his plumage to dance before Mahalakshmi.',
+      na:'புனமயிலே போதராய். ஏன் மயில் உவமை? ஸ்ரீவைஷ்ணவ சம்பிரதாயத்தில், மகாலட்சுமியின் முன் தோகை விரித்து ஆடும் மயிலைப் போன்றவர் நாராயணன்.',
+      tr:'Punamayile podharaai. Yen mayil uvamai? Sri Vaishnava sampradaayathil, Mahalakshmiyin mun thogai virithu aadum mayilaip pondravar Narayanan.',
+      en:'Peacock of the grove, come out. Why a peacock? In Sri Vaishnava tradition the Lord is like the peacock who opens his feathers and dances before Mahalakshmi.'},
+    {t:429,
+      cm:'But get out of it. Join us. சிற்றாதே பேசாதே செல்வப் பெண்டாட்டி, நீ எற்றுக்கு உறங்கும் பொருளேலோர் எம்பாவாய்.',
+      na:'அதிலிருந்து வெளியே வா. எங்களுடன் சேர்ந்துகொள். சிற்றாதே பேசாதே செல்வப் பெண்டாட்டி, நீ எற்றுக்கு உறங்கும் பொருளேலோர் எம்பாவாய்.',
+      tr:'Adhilirundhu veliye vaa. Engaludan serndhukol. Sitraadhe pesaadhe selvap pendaatti, nee etrukku urangum porulelor empaavaai.',
+      en:'Come out of it and join us. You lie there without moving or speaking, wealthy girl. What is the use of sleeping on?'}],
+  lines:[[1.2,'கற்றுக் கறவைக் கணங்கள் பல கறந்து'],[4.6,'செற்றார் திறலழியச் சென்று செருச் செய்யும்'],[7,'குற்றம் ஒன்றில்லாத கோவலர் தம் பொற்கொடியே'],[10,'புனமயிலே போதராய்'],[12.9,'தோழிமார் எல்லாரும் வந்து நின் முற்றம் புகுந்து'],[15.6,'முகில்வண்ணன் பேர் பாட'],[17.9,'சிற்றாதே பேசாதே செல்வப் பெண்டாட்டி நீ'],[21,'எற்றுக்கு உறங்கும் பொருளேலோர் எம்பாவாய்'],[25.8,'This verse, or pasuram, Andal tries to address'],[31.6,'her friend whom she’s trying to wake up'],[35.5,'as the daughter of a very, very rich man.'],[40.3,'So she has got various people'],[46.3,'joining her. So here she begins.'],[50.5,'கற்றுக் கறவைக் கணங்கள் பல கறந்து'],[54.9,'She talks about the variety of natural breeds'],[65,'This is very akin to the Lord’s qualities'],[70.3,'असंख्येय कल्याण गुण गण'],[76.4,'The qualities of the Lord have been bucketed'],[82.4,'Guna is a quality attribute.'],[86,'Gana is that particular community.']]
+},
+{
+  id:'kRVveygyTfw', title:'Drig Drishya Viveka, Session 1', speaker:'Swami Sarvapriyananda', lang:'English with Sanskrit',
+  short:'Drig Drishya Viveka', dur:3883, script:'cm', dubFrom:632,
+  notes:{cm:'As spoken, each language in its own script', na:'All in Hindi', tr:'The Hindi version, in English letters', en:'All in English'},
+  insights:{
+    insightful:[
+      ['A whole philosophy in one line',[
+        ['scroll-text','How short can Advaita get?','Shankaracharya fits it into [[half a verse]]: Brahman is real, the world is an appearance, and [[you are none other than Brahman]].'],
+        ['waves','What is the teacher’s skill?','A teacher’s skill is to [[compress the ocean into a drop]] and expand the drop back into an ocean, from Sindhu to Bindu.']]],
+      ['One and many',[
+        ['monitor','What does the screen example show?','Touch any picture on a screen and [[you only touch the screen]]. The many are [[an appearance, not a second reality]].'],
+        ['layers','Then why separate them first?','To see that [[ten thousand waves are one]], you must first discover [[the water apart from the waves]].']]],
+      ['Learning it properly',[
+        ['target','How is this unlike school?','Ordinary teaching goes from the near to the far. Vedanta goes [[from the near to the nearest]].'],
+        ['lightbulb','What is a witness here?','The witness is like [[a light in a room]]. People come and go, or the room stays empty, and the light simply [[lights it all up]].']]]],
+    actionable:[
+      ['While you listen',[
+        ['target','How should I attend?','[[Give the talk your full attention]]. The Swami says that even then we catch only a fraction of what the texts convey.'],
+        ['play','Where do I begin?','The opening chant runs for four minutes. The teaching [[starts at 04:00]].']]],
+      ['Try the inquiry',[
+        ['hand','What is the first step?','[[Notice your own eyes]], and then notice that whatever is doing the noticing is [[distinct from them]].'],
+        ['repeat','How do I practise it?','Take one ordinary object and ask [[what is seen and what sees it]].']]]],
+    study:[
+      ['Words to know',[
+        ['book-open','What is a mahavakya?','A [[mahavakya]] is a Vedic sentence that states the identity of the individual and the ultimate reality.'],
+        ['book-open','What is Chin Mudra?','[[Chin Mudra]] is the hand gesture that expresses consciousness, used by Dakshinamurthy to teach without words.'],
+        ['book-open','What are Sindhu and Bindu?','[[Sindhu]] means ocean and [[Bindu]] means drop. The pair describes a teaching that can be packed small or opened out.']]],
+      ['Check yourself',[
+        ['message-circle-question','Which three bodies are you not?','You are not the [[physical]], the [[subtle]] or the [[causal]] body.'],
+        ['message-circle-question','Is reality one and also many?','Reality is not one and also many. There is [[one, and an appearance of many]].']]]]
+  },
+  tldr:'You are pure consciousness, the witness of body and mind. This first session shows how the text reaches that point in its opening verse.',
+  summary:[
+    [240,'The opening prayer: from the unreal to the real, from darkness to light, from death to immortality.'],
+    [319,'The first verse is called a doorway to Advaita, which can be stated in half a verse.'],
+    [359,'Shankaracharya’s half verse: Brahman is real, the world is an appearance, you are none other than Brahman.'],
+    [510,'The single syllable Om can hold the whole of Vedanta.'],
+    [632,'Chin Mudra expresses the witness, apart from the physical, subtle and causal bodies.'],
+    [1203,'Pictures on a screen show one reality and an appearance of many.'],
+    [1812,'To see that the waves are one, first find the water apart from the waves.']],
+  consensus:'Viewers praise the clear examples, above all the screen and the waves, and many ask for the later sessions in order.',
+  comments:[
+    ['Rohit B','The screen example finally made “appearance” click for me.',58],
+    ['Sudha M','Is there a playlist with all the sessions in order?',33],
+    ['Thomas W','I came with no background at all and could follow every step.',24],
+    ['Nandini P','From Sindhu to Bindu. Writing that one down.',17],
+    ['Arjun D','The chanting ends and the talk begins at 4:00, for anyone in a hurry.',9]],
+  segs:[
+    {t:240,
+      cm:'Om. Lead us from the unreal to the real, lead us from darkness to light, lead us from death to immortality. ॐ शान्तिः शान्तिः शान्तिः।',
+      na:'ॐ। हमें असत् से सत् की ओर ले चलो, अंधकार से प्रकाश की ओर ले चलो, मृत्यु से अमरता की ओर ले चलो। ॐ शान्तिः शान्तिः शान्तिः।',
+      tr:'Om. Hamen asat se sat ki or le chalo, andhakaar se prakaash ki or le chalo, mrityu se amarta ki or le chalo. Om shaantih shaantih shaantih.',
+      en:'Om. Lead us from the unreal to the real, lead us from darkness to light, lead us from death to immortality. Om, peace, peace, peace.'},
+    {t:319,
+      cm:'It’s a doorway to अद्वैत. One of the beauties of अद्वैत वेदान्त is that it’s elegant, almost mathematically elegant, in the sense that you can express it in just half a verse.',
+      na:'यह अद्वैत का द्वार है। अद्वैत वेदान्त की एक सुंदरता यह है कि इसे केवल आधे श्लोक में कहा जा सकता है।',
+      tr:'Yah Advaita ka dvaar hai. Advaita Vedanta ki ek sundarta yah hai ki ise keval aadhe shlok mein kaha ja sakta hai.',
+      en:'It is a doorway to Advaita. One of the beauties of Advaita Vedanta is that it can be expressed in just half a verse, almost with mathematical elegance.'},
+    {t:339,
+      cm:'The skill of the teacher lies in compressing the ocean into a drop and expanding the drop into an ocean. From सिन्धु to बिन्दु.',
+      na:'शिक्षक का कौशल सागर को बूँद में समेटने और बूँद को सागर में फैलाने में है। सिन्धु से बिन्दु तक।',
+      tr:'Shikshak ka kaushal saagar ko boond mein sametne aur boond ko saagar mein phailaane mein hai. Sindhu se bindu tak.',
+      en:'The skill of the teacher lies in compressing the ocean into a drop and expanding the drop into an ocean.'},
+    {t:359,
+      cm:'Shankaracharya said, whatever has been said in the vast Vedantic literature, I can tell you in half a verse. ब्रह्म सत्यं जगन्मिथ्या जीवो ब्रह्मैव नापरः।',
+      na:'शंकराचार्य ने कहा, विशाल वेदान्त साहित्य में जो कुछ कहा गया है, उसे मैं आधे श्लोक में कह सकता हूँ। ब्रह्म सत्यं जगन्मिथ्या जीवो ब्रह्मैव नापरः।',
+      tr:'Shankaracharya ne kaha, vishaal Vedanta saahitya mein jo kuchh kaha gaya hai, use main aadhe shlok mein kah sakta hoon. Brahma satyam jagan mithya jivo brahmaiva naaparah.',
+      en:'Shankaracharya said that he could tell you the whole of Vedantic literature in half a verse. Brahman is real, the world is an appearance, and the individual is none other than Brahman.'},
+    {t:632,
+      cm:'This gesture is called चिन्मुद्रा, the mudra which expresses consciousness. You are not the physical body, not the subtle body, not the causal body. You are pure consciousness, the साक्षी of all of these three.',
+      na:'इस मुद्रा को चिन्मुद्रा कहते हैं, जो चेतना को व्यक्त करती है। आप स्थूल शरीर नहीं, सूक्ष्म शरीर नहीं, कारण शरीर नहीं। आप शुद्ध चेतना हैं, इन तीनों के साक्षी।',
+      tr:'Is mudra ko chinmudra kahte hain, jo chetna ko vyakt karti hai. Aap sthool shareer nahin, sookshma shareer nahin, kaaran shareer nahin. Aap shuddh chetna hain, in teenon ke saakshi.',
+      en:'This gesture is called Chin Mudra, the one that expresses consciousness. You are not the physical, subtle or causal body. You are pure consciousness, the witness of all three.'},
+    {t:1203,
+      cm:'There’s a screen there. You can see the altar, flowers, the whole shrine. But if you go and touch it, no pictures are there. Whatever you touch, it is the screen. The many are a मिथ्या, an appearance.',
+      na:'वहाँ एक स्क्रीन है। आप वेदी, फूल, पूरा मंदिर देख सकते हैं। पर छूने जाइए तो वहाँ कोई चित्र नहीं है। जो भी छुएँ, वह स्क्रीन ही है। अनेक केवल प्रतीति है।',
+      tr:'Vahaan ek screen hai. Aap vedi, phool, poora mandir dekh sakte hain. Par chhoone jaaiye to vahaan koi chitra nahin hai. Jo bhi chhuen, vah screen hi hai. Anek keval prateeti hai.',
+      en:'There is a screen there. You can see the altar, the flowers, the whole shrine. But go and touch it and there are no pictures, only the screen. The many are an appearance.'},
+    {t:1812,
+      cm:'To see the oneness of 10,000 waves, we must first discover the water apart from the waves. To see the underlying screen, we must first discover the screen apart from the pictures.',
+      na:'दस हज़ार लहरों की एकता देखने के लिए पहले लहरों से अलग जल को पहचानना होगा। स्क्रीन को देखने के लिए पहले चित्रों से अलग स्क्रीन को पहचानना होगा।',
+      tr:'Das hazaar lahron ki ekta dekhne ke liye pahle lahron se alag jal ko pahchaanna hoga. Screen ko dekhne ke liye pahle chitron se alag screen ko pahchaanna hoga.',
+      en:'To see the oneness of ten thousand waves, we must first discover the water apart from the waves. To see the screen, we must first discover it apart from the pictures.'}],
+  lines:[[240,'Lead us from the unreal to the real,'],[247,'lead us from darkness to light,'],[296.1,'I have taught it umpteen times,'],[298.6,'but I really like this text.'],[304,'It gets right to the point.'],[309.8,'The first verse is one of the most important'],[319.2,'It’s a doorway to अद्वैत.'],[322.3,'One of the beauties of अद्वैत वेदान्त'],[326.1,'is that it’s elegant, almost mathematically,'],[332.7,'in just half a verse, in one sentence.'],[339.5,'Swami Tatwamayananda Ji, he said'],[341.5,'the skill of the teacher lies in'],[343.1,'compressing the ocean into a drop'],[344.9,'and expanding the drop into an ocean.'],[347.3,'From सिन्धु to बिन्दु.'],[355.3,'This is the beauty of this knowledge system.'],[361.2,'The vast Vedantic literature,'],[363.8,'I can tell you in half a verse.'],[370.7,'Brahman is real, the world is an appearance,'],[374.6,'and the jiva is none other than Brahman.']]
+},
+{
+  id:'zjkBMFhNj_g', title:'Intro to Large Language Models', speaker:'Andrej Karpathy', lang:'English',
+  short:'Language Models', dur:3588, script:'en', dubFrom:270,
+  notes:{cm:'A Tamil and English mix, the way many people speak', na:'All in Tamil', tr:'The same mix, in English letters', en:'As spoken'},
+  insights:{
+    insightful:[
+      ['What a model really is',[
+        ['hard-drive','What is inside a language model?','A language model is just [[two files]]: the parameters, and a small piece of code that runs them. For Llama 2 70B the parameters file is [[140 gigabytes]].'],
+        ['layers','Where does its knowledge come from?','Training works like [[compressing a chunk of the internet]], roughly [[10 terabytes of text]], into those parameters.']]],
+      ['From documents to an assistant',[
+        ['wand-sparkles','Why does it answer questions at all?','After the first stage a model only [[dreams up internet documents]]. Fine-tuning swaps in [[question and answer data]] to make an assistant.'],
+        ['brain','How does it think?','Today a model mostly works in the [[quick, instinctive mode]]. Slower, step-by-step reasoning is [[a direction researchers want]].']]],
+      ['Where it is heading',[
+        ['cpu','Is it a chatbot?','Karpathy finds it more accurate to see a model as [[the kernel of a new operating system]] that coordinates memory and tools.'],
+        ['triangle-alert','What are the new risks?','An image can carry [[hidden instructions in faint text]] that the model follows. This is called [[prompt injection]].']]]],
+    actionable:[
+      ['When you use these tools',[
+        ['wand-sparkles','What should I ask for?','Ask for a tool when the job needs one: [[a browser for facts]], [[a calculator for sums]].'],
+        ['triangle-alert','What should I be careful with?','Treat pages and images you did not write as [[possible instructions to the model]], and check what it returns.']]],
+      ['If you are choosing a model',[
+        ['download','Can I run one myself?','Models with [[open weights]] can run on your own computer. Others are only available [[through a website]].'],
+        ['target','How do I judge quality?','Test on [[your own questions]]. These systems are mostly [[understood by measuring what they do]].']]]],
+    study:[
+      ['Words to know',[
+        ['book-open','What are parameters?','[[Parameters]] are the weights of the neural network. In the example each one is stored as 2 bytes.'],
+        ['book-open','What is inference?','[[Inference]] means running a trained model to get the next word, again and again. It is far cheaper than training.'],
+        ['book-open','What are scaling laws?','[[Scaling laws]] say that accuracy at predicting the next word depends smoothly on two things: parameters and training text.']]],
+      ['Check yourself',[
+        ['message-circle-question','Why is the file 140 GB?','The parameters file is 140 GB because it holds [[70 billion parameters]] at [[2 bytes]] each.'],
+        ['message-circle-question','What changes in fine-tuning?','In fine-tuning the method stays the same. Only [[the data set is swapped]].']]]]
+  },
+  tldr:'A large language model is two files that predict the next word, and it is turning into something closer to an operating system than a chatbot.',
+  summary:[
+    [21,'A large language model is just two files: parameters and the code that runs them.'],
+    [103,'With 70 billion parameters at 2 bytes each, the parameters file is 140 gigabytes.'],
+    [270,'Training is like compressing about 10 terabytes of internet text.'],
+    [867,'Fine-tuning turns a document generator into an assistant that answers questions.'],
+    [1534,'Scaling laws make accuracy predictable from model size and amount of text.'],
+    [2127,'System 1 is quick and instinctive. System 2 is slower and works a problem through.'],
+    [2545,'A model is better seen as the kernel of an emerging operating system.'],
+    [3091,'Prompt injection hides instructions inside images and web pages.']],
+  consensus:'Viewers call it the clearest starting point they have found, and often recommend it to colleagues who do not write code.',
+  comments:[
+    ['Dana L','“It’s just two files” did more for me than a semester of reading.',214],
+    ['Vikram J','Sent this to my whole team, including the people who don’t code.',131],
+    ['Elena M','The operating system diagram at 42:15 is the best part.',88],
+    ['Sam O','Would love an updated version with what has changed since.',64],
+    ['Priya T','The security section should be required viewing.',37]],
+  segs:[
+    {t:21,
+      cm:'முதல்ல, large language model-னா என்ன? Really, ஒரு large language model-னா வெறும் ரெண்டு files தான்.',
+      na:'முதலில், பெரிய மொழி மாதிரி என்றால் என்ன? உண்மையில் அது இரண்டு கோப்புகள் மட்டுமே.',
+      tr:'Mudhalla, large language model-na enna? Really, oru large language model-na verum rendu files dhaan.',
+      en:'First of all, what is a large language model really? Well, a large language model is just two files, right?'},
+    {t:103,
+      cm:'Parameters-னா basically இந்த neural network-ஓட weights. இது 70 billion parameter model, ஒவ்வொரு parameter-உம் 2 bytes. அதனால parameters file 140 gigabytes.',
+      na:'அளவுருக்கள் என்றால் இந்த நரம்பியல் வலையமைப்பின் எடைகள். இது 7,000 கோடி அளவுருக்கள் கொண்ட மாதிரி, ஒவ்வொன்றும் 2 பைட்டுகள். எனவே அந்தக் கோப்பு 140 ஜிகாபைட்.',
+      tr:'Parameters-na basically indha neural network-oda weights. Idhu 70 billion parameter model, ovvoru parameter-um 2 bytes. Adhanaala parameters file 140 gigabytes.',
+      en:'The parameters are basically the weights of this neural network. Because this is a 70 billion parameter model, and every one of those parameters is stored as 2 bytes, the parameters file here is 140 gigabytes.'},
+    {t:270,
+      cm:'Training-ல நாம செய்யறது, internet-ஓட ஒரு பெரிய பகுதியை compress பண்ற மாதிரி. சுமார் 10 terabytes text எடுத்துக்கறோம்.',
+      na:'பயிற்சியில் நாம் செய்வது, இணையத்தின் ஒரு பெரிய பகுதியைச் சுருக்குவது போன்றது. சுமார் 10 டெராபைட் உரையை எடுத்துக்கொள்கிறோம்.',
+      tr:'Training-la naama seiyyaradhu, internet-oda oru periya pagudhiyai compress panra maadhiri. Sumaar 10 terabytes text eduthukkarom.',
+      en:'What we’re doing can best be understood as a compression of a good chunk of the internet. You take a chunk that is roughly 10 terabytes of text.'},
+    {t:867,
+      cm:'இப்போ training-ஓட second stage-க்கு போறோம், அதுக்கு fine-tuning-னு பேரு. இங்க தான் நமக்கு ஒரு assistant model கிடைக்குது.',
+      na:'இப்போது பயிற்சியின் இரண்டாம் கட்டத்திற்குச் செல்கிறோம், இதை நுண்சரிசெய்தல் என்கிறோம். இங்கேதான் நமக்கு ஓர் உதவியாளர் மாதிரி கிடைக்கிறது.',
+      tr:'Ippo training-oda second stage-ku porom, adhukku fine-tuning-nu peru. Inga dhaan namakku oru assistant model kidaikkudhu.',
+      en:'We’re now moving to the second stage of training, which we call fine-tuning. This is where we obtain what we call an assistant model.'},
+    {t:2127,
+      cm:'உங்க brain ரெண்டு different modes-ல வேலை செய்யும். System one quick, instinctive, automatic. 2 plus 2 கேட்டா, உடனே four-னு சொல்லிடுவீங்க.',
+      na:'உங்கள் மூளை இரண்டு முறைகளில் இயங்குகிறது. முதலாவது வேகமானது, உள்ளுணர்வு சார்ந்தது, தானியங்கி. 2 கூட்டல் 2 என்றால் உடனே நான்கு என்பீர்கள்.',
+      tr:'Unga brain rendu different modes-la velai seiyyum. System one quick, instinctive, automatic. 2 plus 2 ketta, udane four-nu solliduveenga.',
+      en:'The idea is that your brain can function in two kinds of different modes. System one is your quick, instinctive and automatic part. If I ask you what is 2 plus 2, you’re just telling me it’s four.'},
+    {t:2545,
+      cm:'Large language model-ஐ ஒரு chatbot-ஆ நினைக்கறது accurate இல்ல. அது ஒரு புது operating system-ஓட kernel process மாதிரி-னு நினைக்கறது இன்னும் correct.',
+      na:'பெரிய மொழி மாதிரியை ஓர் அரட்டை நிரலாக நினைப்பது சரியல்ல. உருவாகி வரும் ஓர் இயங்குதளத்தின் மையச் செயல்முறையாகப் பார்ப்பதே பொருத்தம்.',
+      tr:'Large language model-ai oru chatbot-aa ninaikkaradhu accurate illa. Adhu oru pudhu operating system-oda kernel process maadhiri-nu ninaikkaradhu innum correct.',
+      en:'I don’t think it’s accurate to think of large language models as a chatbot. It’s a lot more correct to think about it as the kernel process of an emerging operating system.'},
+    {t:3091,
+      cm:'அடுத்து prompt injection attack. ஒரு image paste பண்ணி, “இதுல என்ன எழுதியிருக்கு”-னு கேட்டா, அது ஒரு sale பத்தி சொல்லுது. Image-ல faint white text-ல ஒரு instruction ஒளிஞ்சிருக்கு.',
+      na:'அடுத்தது மறைகட்டளைத் தாக்குதல். ஒரு படத்தைக் கொடுத்து அதில் என்ன எழுதியுள்ளது என்று கேட்டால், அது ஒரு தள்ளுபடி விற்பனை பற்றிச் சொல்கிறது. படத்தில் மங்கலான வெள்ளை எழுத்தில் ஒரு கட்டளை மறைந்துள்ளது.',
+      tr:'Aduthu prompt injection attack. Oru image paste panni, “idhula enna ezhudhiyirukku”-nu ketta, adhu oru sale pathi solludhu. Image-la faint white text-la oru instruction olinjirukku.',
+      en:'Let me now talk about a different type of attack, called the prompt injection attack. We paste an image and ask what it says, and it answers with a sale. A very faint white text in the image is giving it instructions.'}],
+  lines:[[0.2,'Hi everyone. So recently I gave a'],[2.3,'30-minute talk on large language models,'],[6.4,'unfortunately that talk was not recorded,'],[8.5,'but a lot of people came to me after the talk'],[13.7,'so I thought I would just re-record it.'],[16.9,'The busy person’s intro to large language models.'],[21.9,'First of all, what is a large language model?'],[24.6,'Well, a large language model'],[26.6,'is just two files, right?'],[29.6,'There will be two files in this directory.'],[34.8,'The Llama 2 70B model'],[45.3,'is the 70 billion parameter model of this series.'],[52,'There’s multiple models in the Llama 2 series.'],[60,'Many people like this model specifically'],[64.2,'because it is the most powerful open weights model.'],[92.4,'It is really just two files on your file system.'],[101.7,'So the parameters are basically'],[103.6,'the weights of this neural network.'],[111.1,'Every one of those parameters is stored as 2 bytes'],[116.3,'and so the parameters file is 140 gigabytes.']]
+}];
+
+/* ---------- helpers ---------- */
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const ic=(n,c='')=>`<svg aria-hidden="true" stroke="currentColor" stroke-width="1.75" class="ic ${c}"><use href="#i-${n}"/></svg>`;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const clock=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s/60)%60;return h?`${h}:${pad(m)}:${pad(s%60)}`:`${pad(m)}:${pad(s%60)}`};
+/* Tag Tamil and Devanagari runs so screen readers and line height treat them properly */
+const scripts=s=>esc(s).replace(/[\u0B80-\u0BFF][\u0B80-\u0BFF\s,.!:-]*[\u0B80-\u0BFF]|[\u0B80-\u0BFF]+/g,'<span lang="ta">$&</span>').replace(/[\u0900-\u097F][\u0900-\u097F\s,.!:-]*[\u0900-\u097F]|[\u0900-\u097F]+/g,'<span lang="hi">$&</span>');
+const rich=s=>scripts(s).replace(/\[\[(.+?)\]\]/g,'<mark>$1</mark>');
+const plain=s=>s.replace(/\[\[|\]\]/g,'');
+const thumb=(id,q='mqdefault')=>`https://i.ytimg.com/vi/${id}/${q}.jpg`;
+const watch=(id,t)=>`https://www.youtube.com/watch?v=${id}${t?`&t=${Math.floor(t)}s`:''}`;
+let toastT;
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2400)}
+async function copy(text,done){
+  try{await navigator.clipboard.writeText(text)}
+  catch{const a=document.createElement('textarea');a.value=text;a.style.cssText='position:fixed;opacity:0';document.body.append(a);a.select();const ok=document.execCommand('copy');a.remove();if(!ok)return toast('Copying was blocked by the browser')}
+  toast(done)}
+
+/* ---------- state ---------- */
+const FEED='https://lucid.pragnyalabs.com/feed/sample-private-link.xml', COST=0.42;
+const S={view:'landing',talk:0,src:null,model:'Gemini 3.5 Flash-Lite',cap:5,
+  modules:{comments:true,pace:true,dub:true,car:true},saved:[true,false,false],
+  pace:{live:false,base:1.25,floor:.25,sil:3,pad:.08},
+  queue:[{talk:0,state:'Ready to read'},{talk:1,state:'Waiting'}]};
+const players={}, comps={};
+
+/* ---------- real YouTube player, driven by postMessage ---------- */
+class Player{
+  constructor(host){this.host=host;this.time=0;this.state=-1;this.duration=0;this.rate=1;this.subs=[];this.held=[];this.heard=false}
+  load(id,start){
+    if(this.id===id)return;
+    this.id=id;this.time=start||0;this.state=-1;this.duration=0;this.heard=false;this.held=[];
+    let f=$('iframe',this.host);
+    if(!f||f.src!==`https://www.youtube.com/embed/${id}?enablejsapi=1&rel=0`){
+      f=document.createElement('iframe');
+      Object.assign(f,{title:'YouTube video: '+(TALKS.find(t=>t.id===id)?.title||id),referrerPolicy:'strict-origin-when-cross-origin',allow:'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share',allowFullscreen:true});
+      f.src=`https://www.youtube.com/embed/${id}?enablejsapi=1&rel=0`;
+      this.host.replaceChildren(f)}
+    this.frame=f;
+    f.addEventListener('load',()=>this.hello());this.hello();
+    this.emit()}
+  hello(){this.post({event:'listening',id:1,channel:'widget'})}
+  post(m){this.frame?.contentWindow?.postMessage(JSON.stringify(m),'*')}
+  /* Commands sent before the player answers are lost, so hold them until it does */
+  cmd(func,args=[]){if(!this.heard){this.held.push([func,args]);return}this.post({event:'command',func,args})}
+  ready(){if(this.heard)return;this.heard=true;const h=this.held;this.held=[];h.forEach(([f,a])=>this.cmd(f,a))}
+  seek(s,play=true){this.time=s;this.cmd('seekTo',[s,true]);if(play)this.cmd('playVideo');this.emit()}
+  setRate(r){this.rate=r;this.cmd('setPlaybackRate',[r])}
+  clear(){this.held=[];this.heard=false;this.id=null;this.frame=null;this.time=0;this.state=-1;this.duration=0}
+  emit(){this.subs.forEach(f=>f(this))}
+}
+addEventListener('message',e=>{
+  if(e.origin!=='https://www.youtube.com')return;
+  const p=Object.values(players).find(p=>p.frame&&p.frame.contentWindow===e.source);if(!p)return;
+  let d;try{d=JSON.parse(e.data)}catch{return}
+  p.ready();const i=d.info;if(!i||typeof i!=='object')return;
+  if(typeof i.currentTime==='number')p.time=i.currentTime;
+  if(typeof i.duration==='number'&&i.duration)p.duration=i.duration;
+  if(typeof i.playerState==='number')p.state=i.playerState;
+  p.emit()});
+
+/* ---------- pacing model: 45 s of speech and gaps, shared by every pace chart ---------- */
+const BURSTS=[[4.6,1.3],[3.2,.8],[5.1,1.9],[2.4,.6],[4.8,1.5],[3.7,1],[4.4,1.6],[3.3,.5],[3.5,.8]];
+const SPEECH=BURSTS.reduce((a,b)=>a+b[0],0), TOTAL=BURSTS.reduce((a,b)=>a+b[0]+b[1],0);
+const gapAfter=(g,p)=>{const keep=Math.min(g,p.floor+p.pad);return keep+(g-keep)/p.sil};
+function paced(p){const g=BURSTS.map(b=>gapAfter(b[1],p));return{gaps:g,total:SPEECH/p.base+g.reduce((a,b)=>a+b,0)}}
+const NAT={floor:.25,sil:4,pad:.1};NAT.base=SPEECH/(35-BURSTS.reduce((a,b)=>a+gapAfter(b[1],NAT),0));
+const RAW={floor:9,sil:1,pad:0,base:1};
+function waveSvg(){
+  let n=7,x=0,o='';const rnd=()=>(n=(n*16807)%2147483647)/2147483647;
+  BURSTS.forEach(([s,g],i)=>{const W=s*10,c=Math.floor(W/3.4);let bars='';
+    for(let k=0;k<c;k++){const env=Math.sin(Math.PI*(k+.7)/(c+.4)),h=6+env*(16+rnd()*34);bars+=`<rect class="sp" x="${(k*3.4).toFixed(1)}" y="${(32-h/2).toFixed(1)}" width="1.9" height="${h.toFixed(1)}" rx=".9"/>`}
+    o+=`<g data-b="${i}">${bars}</g><rect class="gap" data-g="${i}" x="0" y="30.5" width="10" height="3" rx="1"/>`});
+  return `<svg viewBox="0 0 450 64" role="img" aria-label="Drawing of speech and pauses at the chosen pace">${o}</svg>`}
+function layoutWave(root,p){const {gaps}=paced(p);let x=0;
+  BURSTS.forEach(([s],i)=>{const w=s*10/p.base;const g=$(`[data-b="${i}"]`,root),r=$(`[data-g="${i}"]`,root);if(!g)return;
+    g.style.transform=`translateX(${x}px) scaleX(${1/p.base})`;x+=w;r.style.transform=`translateX(${x+.8}px) scaleX(${Math.max(.05,(gaps[i]*10-2)/10)})`;x+=gaps[i]*10})}
+const waveBox=()=>`<div class="wave">${waveSvg()}<div class="keyl"><span>Speech</span><span>Pauses</span></div></div>`;
+
+/* ---------- companion panel ---------- */
+const TABS={insights:['gem','Insights','Insights'],summary:['list','Summary','Timestamped Summary'],comments:['messages-square','Comments','Top Comments'],transcript:['captions','Transcript','Transcript'],pace:['gauge','Pace','Natural Pace'],dub:['audio-lines','Accent','Accent Dub']};
+const SCRIPTS={cm:'Codemix',na:'Native',tr:'Translit',en:'English'};
+const ACCENTS=['American','British','Neutral Indian','Australian'];
+const AVS=['#7a4a2b','#2f5d50','#5a4778','#7a3f4c','#355a80'];
+class Companion{
+  constructor(id,tabs){this.id=id;this.base=tabs;this.root=$('#c-'+id);
+    Object.assign(this,{tab:'insights',style:'insightful',format:'list',depth:'detailed',script:null,size:1,marks:true,ab:'nat',accent:'British',played:false,confirmed:false,provider:'el',dub:{a:60,m:70,c:70}});
+    this.root.innerHTML=`<section class="panel" aria-label="Video companion"><div class="pbar"><div class="tabs" role="tablist" aria-label="Companion"></div><div class="acts">
+      <button class="ibtn" data-a="copy" aria-label="Copy this tab" data-tip="Copy">${ic('copy')}</button><button class="ibtn" data-a="share" aria-label="Share video link" data-tip="Share">${ic('share')}</button><button class="ibtn" data-a="read" aria-label="Reading settings" aria-expanded="false" data-tip="Reading settings">${ic('sliders-horizontal')}</button></div></div>
+      <div class="pop rpop" hidden></div><div class="pbody" role="tabpanel" tabindex="0" id="${id}-body"></div></section>`;
+    this.body=$('.pbody',this.root);this.pop=$('.rpop',this.root);
+    this.root.addEventListener('click',e=>this.click(e));
+    this.root.addEventListener('change',e=>this.change(e));
+    this.root.addEventListener('input',e=>this.input(e));
+    $('.tabs',this.root).addEventListener('keydown',e=>{const t=this.tabs(),i=t.indexOf(this.tab);let n={ArrowRight:i+1,ArrowLeft:i-1,Home:0,End:t.length-1}[e.key];if(n===undefined)return;e.preventDefault();this.go(t[(n+t.length)%t.length]);$('[aria-selected=true]',this.root).focus()})}
+  get player(){return players[this.id]}
+  get talk(){return this.id==='studio'&&S.src?null:TALKS[S.talk]}
+  tabs(){return this.base.filter(t=>this.id!=='studio'||S.modules[t]!==false)}
+  go(t){this.tab=t;this.closePop();this.render();this.body.scrollTop=0;saveHash();syncFill()}
+  reset(){this.script=null;this.played=this.confirmed=false;this.render()}
+  render(){
+    if(!this.tabs().includes(this.tab))this.tab='insights';
+    $('.tabs',this.root).innerHTML=this.tabs().map(t=>{const on=t===this.tab,[i,l,full]=TABS[t];return `<button class="tab" role="tab" id="${this.id}-${t}" data-tab="${t}" aria-selected="${on}" aria-controls="${this.id}-body" aria-label="${full}" data-tip="${full}" tabindex="${on?0:-1}">${ic(i)}<span class="tl">${l}</span></button>`}).join('');
+    this.body.setAttribute('aria-labelledby',`${this.id}-${this.tab}`);
+    this.body.style.setProperty('--fs',['14px','15.5px','18px'][this.size]);
+    this.body.classList.toggle('no-marks',!this.marks);
+    this.body.innerHTML=(!this.talk&&!['pace','dub'].includes(this.tab))?this.vEmpty():this['v_'+this.tab]();
+    this.after()}
+  after(){if(this.tab==='pace')this.id==='studio'?this.tune():layoutWave(this.body,this.ab==='nat'?NAT:RAW);
+    $$('input[type=range]',this.body).forEach(fillRange);this.mark()}
+  vEmpty(){return `<div class="empty"><h3>No notes for this one yet</h3><p class="muted">This prototype carries finished notes for three talks. In the app, notes for your own video appear here.</p><div class="opts">${TALKS.map((t,i)=>`<button class="opt" data-talk="${i}">${ic('play')}${esc(t.title)}</button>`).join('')}</div></div>`}
+  v_insights(){const o=(k,list)=>`<span class="sel"><select data-k="${k}" aria-label="${k[0].toUpperCase()+k.slice(1)}">${list.map(([v,l])=>`<option value="${v}"${this[k]===v?' selected':''}>${l}</option>`).join('')}</select>${ic('chevron-down','sm')}</span>`;
+    const g=this.talk.insights[this.style].map(([h,items])=>{const it=this.depth==='concise'?items.slice(0,1):items;
+      return `<section class="grp"><h3>${h}</h3>${this.format==='list'?`<ul>${it.map(([i,,a])=>`<li class="bul">${ic(i)}<span>${rich(a)}</span></li>`).join('')}</ul>`:this.format==='prose'?`<p>${it.map(x=>rich(x[2])).join(' ')}</p>`:`<dl>${it.map(([,q,a])=>`<div class="qa"><dt>${q}</dt><dd>${rich(a)}</dd></div>`).join('')}</dl>`}</section>`}).join('');
+    return `<div class="pick">${o('style',[['insightful','Insightful'],['actionable','Actionable'],['study','Study']])}${o('format',[['list','List'],['prose','Prose'],['qa','Q&amp;A']])}${o('depth',[['detailed','Detailed'],['concise','Concise']])}</div>${g}`}
+  v_summary(){return `<h2>Timestamped summary</h2><p class="lead">${this.talk.tldr}</p><ol class="sum">${this.talk.summary.map(([t,x])=>`<li><button data-seek="${t}"><span class="ts">${clock(t)}</span><span>${x}</span></button></li>`).join('')}</ol>`}
+  v_comments(){return `<h2>Top comments</h2><p class="lead"><b>TLDR</b> ${this.talk.consensus}</p><p class="note">Sample comments, written for this preview.</p>${this.talk.comments.map(([n,c,l],i)=>`<div class="cm"><span class="av" style="background:${AVS[i]}" aria-hidden="true">${n[0]}</span><div><div class="who">${n}<span>${ic('thumbs-up','sm')}<span class="vh">Likes:</span><span class="num">${l}</span></span></div><p>${c.replace(/(\d{1,2}):(\d\d)/g,(m,a,b)=>`<button class="ts" data-seek="${a*60+ +b}">${m}</button>`)}</p></div></div>`).join('')}`}
+  v_transcript(){const s=this.script||this.talk.script;return `<h2>Transcript</h2><div class="segc scr" role="group" aria-label="Script">${Object.entries(SCRIPTS).map(([k,l])=>`<button data-script="${k}" aria-pressed="${k===s}">${l}</button>`).join('')}</div><p class="note" style="margin-bottom:8px">${this.talk.notes[s]}. Sample excerpts.</p>${this.talk.segs.map(g=>`<p class="tp" data-para="${g.t}"><button class="ts" data-seek="${g.t}" aria-label="Jump to ${clock(g.t)}">${clock(g.t)}</button> ${scripts(g[s])}</p>`).join('')}`}
+  v_pace(){
+    if(this.id==='studio')return this.vPaceFull();
+    const d=this.talk.dur,n=Math.round(d*35/45),nat=this.ab==='nat';
+    return `<h2>Natural Pace</h2><p>Long silences are shortened. Breaths stay, and so does the speaker’s real voice.</p><div class="save" aria-live="polite">${nat?`<span class="num">${clock(d)} → ${clock(n)}</span><b>22% shorter</b>`:`<span class="num">${clock(d)}</span><span class="muted">as recorded</span>`}</div><div class="segc" role="group" aria-label="Compare pace"><button data-ab="raw" aria-pressed="${!nat}">Original</button><button data-ab="nat" aria-pressed="${nat}">Natural Faster</button></div>${waveBox()}<p class="note">A drawing of the idea, with no sound of its own. At this setting 45:00 becomes 35:00.</p>`}
+  vPaceFull(){const p=S.pace,sl=(k,l,min,max,st)=>`<label class="sl"><span>${l}<output class="num" data-o="${k}"></output></span><input type="range" aria-label="${l}" data-p="${k}" min="${min}" max="${max}" step="${st}" value="${p[k]}"></label>`;
+    return `<h2>Natural Pace</h2><div class="row"><div><b id="lgs">Live gap-skipping</b><div class="d"><span class="num">$0</span>, plays on this video at your base speed</div></div><button class="sw" role="switch" aria-checked="${p.live}" aria-labelledby="lgs" data-a="live"></button></div>
+    <div class="save"><span class="num" data-len></span><b data-pct></b></div>${waveBox()}<div class="sliders">${sl('base','Base speed',1,2,.05)}${sl('floor','Pause floor',.15,.5,.01)}${sl('sil','Silence speed',1,6,.5)}${sl('pad','Breath padding',0,.2,.01)}</div>
+    <div class="btns"><button class="btn fill" data-a="mp4">${ic('download')}Render Faster MP4</button><button class="btn" data-a="m4a">Export Car M4A (-16 LUFS)</button></div><p class="note" data-status role="status">Length is an estimate. In this prototype the base speed is live on the video, and the pauses are shown on the chart only.</p>`}
+  tune(){const p=S.pace,r=paced(p),f=r.total/TOTAL,d=this.talk?.dur||this.player.duration;layoutWave(this.body,p);
+    const u={base:v=>v.toFixed(2)+'x',floor:v=>v.toFixed(2)+' s',sil:v=>v.toFixed(1)+'x',pad:v=>v.toFixed(2)+' s'};
+    for(const k in u){const o=$(`[data-o=${k}]`,this.body);if(o)o.textContent=u[k](p[k])}
+    const pc=Math.round((1-f)*100);$('[data-len]',this.body).textContent=d?`${clock(d)} → ${clock(d*f)}`:'';$('[data-pct]',this.body).textContent=pc>0?`${pc}% shorter`:'Same length'}
+  chips(){return `<div class="chips" role="group" aria-label="Target accent">${ACCENTS.map(a=>`<button class="chip" data-accent="${a}" aria-pressed="${a===this.accent}">${a}</button>`).join('')}</div>`}
+  v_dub(){
+    if(this.id==='studio')return this.vDubFull();
+    return `<h2>Accent Dub</h2><p>Hear the same talk in an accent that is easier for you to follow. The video stays as it is and only the audio changes.</p><p class="fld">Target accent</p>${this.chips()}<div class="btns"><button class="btn" data-a="preview">${ic('play')}Play 30 s sample</button></div>${this.played?`<p class="help ok" role="status">${ic('info','sm')}<span>Playing the original passage from ${clock(this.talk.dubFrom)}. The ${this.accent} voice is not part of this prototype yet.</span></p>`:''}<div class="price"><span>Estimated price for a full 10-minute talk</span><span class="num">$0.42</span></div><p class="note" style="margin-top:10px">You hear 30 seconds and confirm the price before anything is charged.</p>`}
+  vDubFull(){const over=COST>S.cap,ok=this.played&&!over,d=this.dub,sl=(k,l)=>`<label class="sl"><span>${l}<output class="num" data-do="${k}">${d[k]}%</output></span><input type="range" aria-label="${l}" data-d="${k}" min="0" max="100" step="5" value="${d[k]}"></label>`,
+    pr=(v,l,n)=>`<label class="opt"><input type="radio" name="prov" value="${v}"${this.provider===v?' checked':''}>${l}<small>${n}</small></label>`;
+    return `<h2>Accent Dub</h2><div class="opts" role="radiogroup" aria-label="Provider">${pr('el','ElevenLabs Voice Changer v2','George')}${pr('sv','Sarvam Dub','Indian languages')}</div><p class="fld">Target accent</p>${this.chips()}<div class="sliders three" style="margin-top:16px">${sl('a','Accent')}${sl('m','Melody')}${sl('c','Cadence')}</div>
+    <div class="price"><span>Section <span class="num" style="font-size:inherit;color:inherit">00:00</span> to <span class="num" style="font-size:inherit;color:inherit">10:00</span></span><span class="num">$0.42</span></div>
+    <div class="btns"><button class="btn${ok?'':' fill'}" data-a="preview">${ic('play')}Play 30 s Preview</button><button class="btn${ok?' fill':''}" data-a="confirm" aria-describedby="dubhelp"${ok&&!this.confirmed?'':' disabled'}>${ic(ok?'check':'lock')}Confirm &amp; Render Full Dub ($0.42)</button></div>
+    <p class="help${ok?' ok':''}" id="dubhelp" role="status">${this.confirmed?ic('circle-check','sm')+'<span>Confirmed at $0.42. This is a prototype, so nothing was charged or rendered.</span>':over?ic('triangle-alert','sm')+`<span>$0.42 is above your $${S.cap.toFixed(2)} limit per job. Raise it in Settings to continue.</span>`:this.played?ic('circle-check','sm')+'<span>Preview unlocked the full dub. This prototype plays the original voice for it.</span>':ic('lock','sm')+'<span>Preview 30 s first to unlock</span>'}</p>`}
+  /* Highlight whichever paragraph the real player is on */
+  mark(){if(this.tab!=='transcript')return;const t=this.player?.time||0,on=this.player?.state>0||t>1;let cur=null;const ps=$$('.tp',this.body);ps.forEach(p=>{if(+p.dataset.para<=t+.5)cur=p});ps.forEach(p=>p.classList.toggle('on',on&&p===cur))}
+  seek(t){this.player.seek(t);toast('Jumped to '+clock(t))}
+  text(){const c=this.body.cloneNode(true);$$('.pick,button.btn,.segc,.note,.wave,.keyl,.vh',c).forEach(n=>n.remove());return $$('h2,h3,p,li,dt,dd,.who',c).filter(n=>!n.parentElement.closest('p,li,dd')).map(n=>n.textContent.replace(/\s+/g,' ').trim()).filter(Boolean).join('\n')}
+  closePop(){this.pop.hidden=true;$('[data-a=read]',this.root).setAttribute('aria-expanded','false')}
+  drawPop(){this.pop.innerHTML=`<b>Text size</b><div class="segc" role="group" aria-label="Text size">${['Small','Medium','Large'].map((l,i)=>`<button data-size="${i}" aria-pressed="${i===this.size}">${l}</button>`).join('')}</div><div class="row" style="padding:12px 0 0"><b id="${this.id}-hl">Highlight key phrases</b><button class="sw" role="switch" aria-checked="${this.marks}" aria-labelledby="${this.id}-hl" data-a="marks"></button></div>`}
+  preview(){this.played=true;this.confirmed=false;if(this.talk)this.player.seek(this.talk.dubFrom);else this.player.cmd('playVideo');this.render();syncFill()}
+  click(e){
+    const b=e.target.closest('button,[data-para]');if(!b)return;const d=b.dataset;
+    if(d.tab)return this.go(d.tab);
+    if(d.seek)return this.seek(+d.seek);
+    if(d.para){if(!String(getSelection()))this.seek(+d.para);return}
+    if(d.talk)return setTalk(+d.talk);
+    if(d.script){this.script=d.script;this.render();this.refocus(`[data-script=${d.script}]`);if(this.id==='studio')drawLive();return}
+    if(d.ab){this.ab=d.ab;const w=$('.wave',this.body);$$('[data-ab]',this.body).forEach(x=>x.setAttribute('aria-pressed',x===b));const n=document.createElement('div');n.innerHTML=this.v_pace();$('.save',this.body).innerHTML=$('.save',n).innerHTML;layoutWave(w,this.ab==='nat'?NAT:RAW);return}
+    if(d.accent){this.accent=d.accent;this.played=this.confirmed=false;this.render();this.refocus(`[data-accent="${d.accent}"]`);syncFill();return}
+    if(d.size){this.size=+d.size;this.drawPop();$(`[data-size="${d.size}"]`,this.pop).focus();this.render();return}
+    switch(d.a){
+      case'copy':return copy(this.text(),TABS[this.tab][2]+' copied');
+      case'share':{const u=this.talk?watch(this.talk.id):S.src?.url;return u?copy(u,'Video link copied'):toast('An uploaded file has no link to share')}
+      case'read':{const open=this.pop.hidden;this.drawPop();this.pop.hidden=!open;b.setAttribute('aria-expanded',open);return}
+      case'marks':this.marks=!this.marks;this.drawPop();$('[data-a=marks]',this.pop).focus();this.render();return;
+      case'live':S.pace.live=!S.pace.live;b.setAttribute('aria-checked',S.pace.live);applyRate();toast(S.pace.live?`Playing at ${S.pace.base.toFixed(2)}x`:'Back to normal speed');return;
+      case'mp4':$('[data-status]',this.body).textContent='The app would start the MP4 render now. This prototype does not make a file.';return;
+      case'm4a':$('[data-status]',this.body).textContent='The app would export the car audio now. This prototype does not make a file.';return;
+      case'preview':this.preview();this.refocus('[data-a=preview]');return;
+      case'confirm':this.confirmed=true;this.render();$('#dubhelp').setAttribute('tabindex','-1');$('#dubhelp').focus();return}}
+  refocus(s){$(s,this.body)?.focus({preventScroll:true})}
+  change(e){const t=e.target;if(t.dataset.k){this[t.dataset.k]=t.value;const k=t.dataset.k;this.render();this.refocus(`[data-k=${k}]`)}
+    if(t.name==='prov'){this.provider=t.value;this.played=this.confirmed=false;this.render();this.refocus('input[name=prov]:checked');syncFill()}}
+  input(e){const t=e.target,d=t.dataset;if(t.type!=='range')return;fillRange(t);
+    if(d.p){S.pace[d.p]=+t.value;this.tune();if(d.p==='base')applyRate()}
+    if(d.d){this.dub[d.d]=+t.value;$(`[data-do=${d.d}]`,this.body).textContent=t.value+'%';if(this.played){this.played=this.confirmed=false;const k=d.d;this.render();this.refocus(`[data-d=${k}]`);syncFill()}}}
+}
+function fillRange(r){r.style.setProperty('--p',((r.value-r.min)/(r.max-r.min||1)*100)+'%')}
+function applyRate(){players.studio?.setRate(S.pace.live?S.pace.base:1)}
+
+/* One filled button per view: "Open" is filled until Pace or Accent brings its own main action */
+function syncFill(){$('#analyze').classList.toggle('fill',!['pace','dub'].includes(comps.studio?.tab))}
+
+/* ---------- shared pieces ---------- */
+function drawMeta(){
+  $$('[data-meta]').forEach(m=>{const st=m.dataset.meta==='studio',src=st&&S.src,t=TALKS[S.talk];
+    const title=src?src.title:t.title,sub=src?src.sub:`${t.speaker}. ${t.lang}.`,url=src?src.url:watch(t.id),lab=src?.kind==='x'?'Watch on X':'Watch on YouTube';
+    m.innerHTML=`<div class="under"><div style="min-width:0"><h2>${esc(title)}</h2><p class="muted">${esc(sub)}</p></div>${url?`<a class="link" href="${esc(url)}" target="_blank" rel="noopener">${lab}${ic('arrow-up-right','sm')}</a>`:''}</div>${!src||src.kind==='yt'?`<p class="trouble" hidden>YouTube is not letting this page play the video. Use the link to watch it there.</p>`:''}`});
+}
+function drawPicker(){$('.picker').innerHTML=TALKS.map((t,i)=>`<button class="smp" data-talk="${i}" aria-pressed="${i===S.talk}"><img src="${thumb(t.id)}" alt="" width="74" height="42"><span style="min-width:0"><b>${t.short}</b><i>${t.speaker}</i></span></button>`).join('')}
+function drawLive(){const c=comps.studio,l=$('#live');if(!c||S.src){l.hidden=true;return}l.hidden=false;
+  const t=TALKS[S.talk],s=c.script||t.script,g=t.segs.filter(g=>g.t<=players.studio.time+.5).pop()||t.segs[0],key=S.talk+s+g.t;
+  if(l.dataset.key===key)return;l.dataset.key=key;l.innerHTML=`<button class="ts" data-live="${g.t}" aria-label="Jump to ${clock(g.t)}">${clock(g.t)}</button><p>${scripts(g[s])}</p>`}
+function drawYt(){const t=TALKS[S.talk];$('#yttitle').textContent=t.title;$('#ytch').textContent=S.talk===1?'Ramakrishna Mission, Gurugram':t.speaker.replace('Sri ','');$('#ytav').textContent=$('#ytch').textContent[0];$('#sidelen').innerHTML=`<span class="num">${clock(t.dur)}</span>`;
+  $('#ytdesc').textContent=`${t.lang}. This page is a simulation. The video in it is real.`;
+  $('#ytnext').innerHTML=TALKS.filter((_,i)=>i!==S.talk).map(t=>`<div><img src="${thumb(t.id)}" alt=""><span>${t.title}</span></div>`).join('')}
+
+/* ---------- car player ---------- */
+function drawCar(){const t=TALKS[S.talk],p=players.mobile;$('#ctitle').textContent=t.title;$('#cspk').textContent=t.speaker;$('#scrub').max=t.dur;drawLines(true);tickCar(p)}
+let lineKey='';
+function drawLines(force){const t=TALKS[S.talk],now=players.mobile?.time||0,L=t.lines,end=L[L.length-1][0]+5;let list,i;
+  /* Past the timed lines, fall back to the transcript paragraph the player is in */
+  if(now<=end){list=L.map(x=>x[1]);i=Math.max(0,L.filter(x=>x[0]<=now+.2).length-1)}
+  else{const s=t.segs.filter(g=>g.t<=now+.5).pop()||t.segs[0];list=[s[t.script].split(/(?<=[.!?।])\s/)[0]];i=0}
+  const key=S.talk+':'+list[i];if(key===lineKey&&!force)return;lineKey=key;
+  $('#clines').innerHTML=[i-1,i,i+1].filter(k=>list[k]).map(k=>`<p class="${k===i?'now':''}">${k===i?`<span class="h">${scripts(list[k])}</span>`:scripts(list[k])}</p>`).join('')}
+let scrubbing=false;
+function tickCar(p){if(!p)return;const t=TALKS[S.talk],r=$('#scrub');if(!scrubbing){r.value=p.time;fillRange(r)}r.setAttribute('aria-valuetext',clock(p.time));$('#cnow').textContent=clock(p.time);$('#cleft').textContent='-'+clock(t.dur-p.time);
+  const on=p.state===1||p.state===3,b=$('#cplay');if(b.dataset.on!==String(on)){b.dataset.on=on;b.setAttribute('aria-label',on?'Pause':'Play');b.innerHTML=ic(on?'pause':'play')}drawLines()}
+
+/* ---------- drawers ---------- */
+let lastFocus=null;
+const DR={
+ queue:()=>`<section><h3>Queue</h3><ul class="dl">${S.queue.map((q,i)=>{const t=TALKS[q.talk];return `<li>${t?`<img src="${thumb(t.id)}" alt="">`:ic('list-video')}<div class="g"><b>${esc(t?t.title:q.name)}</b><span>${q.state}</span></div><button class="ibtn" data-rm="${i}" aria-label="Remove ${esc(t?t.title:q.name)}">${ic('trash-2')}</button></li>`}).join('')||'<li class="muted">The queue is empty. Add a playlist or channel below.</li>'}</ul>
+   <form class="inrow" id="qform" novalidate><input class="txt" type="url" id="qurl" aria-label="Playlist or channel URL" placeholder="Playlist or channel URL"><button class="btn">${ic('plus')}Add</button></form><p class="help" id="qerr" role="alert" style="margin-top:8px"></p></section>
+   <section><h3>Channel presets</h3><p class="note">Names and terms the transcript should spell correctly.</p>
+   ${[['Dushyanth Sridhar',0,'Andal, Tiruppavai, Margazhi, Ramanuja, pasuram, upanyasam, Perumal'],['Swami Sarvapriyananda',1,'Advaita, Brahman, Drig Drishya Viveka, Chin Mudra, Mandukya, sakshi']].map(([n,i,k])=>`<div class="preset"><b>${n}</b><div class="terms">${k.split(', ').map(x=>`<span>${x}</span>`).join('')}</div><button class="btn small" data-preset="${i}">Use this preset</button></div>`).join('')}</section>`,
+ car:()=>`<section><h3>Offline queue</h3><ul class="dl">${TALKS.map((t,i)=>`<li><img src="${thumb(t.id)}" alt=""><div class="g"><b>${t.title}</b><span class="num">${clock(t.dur)}</span></div><button class="btn small" data-save="${i}" aria-pressed="${S.saved[i]}">${S.saved[i]?ic('check','sm')+'Saved':'Save'}</button></li>`).join('')}</ul></section>
+   <section><h3>Private podcast</h3><p class="note">Add this RSS link to any podcast app. Anyone who has the link can listen, so keep it to yourself.</p><div class="inrow"><input class="txt num" readonly value="${FEED}" aria-label="Private podcast RSS link"><button class="btn" data-act="rss">${ic('copy')}Copy</button></div></section>
+   ${S.view==='mobile'?'':'<section><button class="btn" data-go="mobile">'+ic('car-front')+'Open the car player</button></section>'}`,
+ settings:()=>`<section><h3>Your API keys</h3><ul class="dl">${[['Gemini',1],['OpenAI',1],['Anthropic',1],['Sarvam',1],['ElevenLabs',0]].map(([n,o])=>`<li>${ic('key-round')}<div class="g"><b>${n}</b></div><span class="${o?'muted':''}">${o?'Added':'Not added'}</span></li>`).join('')}</ul><p class="note" style="margin-top:8px">Sample status. No keys are stored in this prototype.</p></section>
+   <section><h3>Show on this device</h3>${[['comments','Top Comments'],['pace','Natural Pace'],['dub','Accent Dub'],['car','Car Listen']].map(([k,l])=>`<div class="row"><b id="m-${k}">${l}</b><button class="sw" role="switch" aria-checked="${S.modules[k]}" aria-labelledby="m-${k}" data-mod="${k}"></button></div>`).join('')}</section>
+   <section><h3><label for="cap">Most I will spend on one job</label></h3><p class="note">Paid jobs above this amount stay locked.</p><div class="inrow" style="max-width:180px;align-items:center"><span>$</span><input class="txt num" id="cap" type="number" min="0" step="0.5" inputmode="decimal" value="${S.cap.toFixed(2)}"></div></section>`};
+const DT={queue:'Batch Queue & Presets',car:'Car Listen',settings:'Settings'};
+function openDrawer(k){if($('.drawer')===null)lastFocus=document.activeElement;
+  $('#drawers').innerHTML=`<div class="scrim" data-close></div><aside class="drawer" role="dialog" aria-labelledby="dt" data-k="${k}"><div class="dhead"><h2 id="dt">${esc(DT[k])}</h2><button class="ibtn" data-close aria-label="Close">${ic('x')}</button></div><div class="dbody">${DR[k]()}</div></aside>`;
+  $('#app').inert=true;$('.drawer [data-close]').focus()}
+function redraw(sel){const k=$('.drawer').dataset.k;$('.dbody').innerHTML=DR[k]();($(sel,$('.drawer'))||$('.drawer [data-close]')).focus()}
+function closeDrawer(){if(!$('.drawer'))return;$('#drawers').innerHTML='';$('#app').inert=false;lastFocus?.focus()}
+$('#drawers').addEventListener('click',e=>{const b=e.target.closest('button,[data-close]');if(!b)return;const d=b.dataset;
+  if('close'in d)return closeDrawer();
+  if(d.rm){S.queue.splice(+d.rm,1);return redraw('#qurl')}
+  if(d.save){S.saved[d.save]=!S.saved[d.save];return redraw(`[data-save="${d.save}"]`)}
+  if(d.preset){closeDrawer();setTalk(+d.preset);comps.studio.go('transcript');return toast('Preset applied')}
+  if(d.mod){S.modules[d.mod]=!S.modules[d.mod];b.setAttribute('aria-checked',S.modules[d.mod]);$('.wbar [data-drawer=car]').hidden=!S.modules.car;comps.studio?.render();return syncFill()}});
+$('#drawers').addEventListener('submit',e=>{e.preventDefault();const v=$('#qurl').value.trim();
+  if(!/^https?:\/\/(www\.|m\.)?youtube\.com\/(playlist\?|@|channel\/|c\/)/.test(v)){$('#qerr').textContent='Paste a YouTube playlist or channel link, such as youtube.com/@name.';return $('#qurl').focus()}
+  S.queue.push({name:v.replace(/^https?:\/\/(www\.|m\.)?/,''),state:'Waiting'});redraw('#qurl')});
+$('#drawers').addEventListener('input',e=>{if(e.target.id==='cap'){S.cap=Math.max(0,+e.target.value||0);if(comps.studio?.tab==='dub')comps.studio.render();syncFill()}});
+
+/* ---------- studio: URL, sources, model, presets ---------- */
+const MODELS=[['Your API keys',[['Gemini 3.5 Flash-Lite','Lowest cost'],['Gemini 3.8 Flash',''],['Claude Sonnet',''],['GPT-6',''],['Sarvam saaras:v4','Transcript']]],['Local and subscription',[['Ollama','On this computer'],['LM Studio','On this computer'],['Local claude CLI','Your plan'],['Sign in with ChatGPT','Your plan']]]];
+function drawModels(){$('#mname').textContent=S.model;$('#mpop').innerHTML=MODELS.map(([h,l])=>`<h3>${h}</h3><div class="opts" role="radiogroup" aria-label="${h}">${l.map(([n,s])=>`<label class="opt"><input type="radio" name="model" value="${n}"${n===S.model?' checked':''}>${n}<small>${s}</small></label>`).join('')}</div>`).join('')}
+function models(open){$('#mpop').hidden=!open;$('#mbtn').setAttribute('aria-expanded',open);if(open)$('#mpop input:checked')?.focus()}
+$('#mbtn').onclick=()=>models($('#mpop').hidden);
+$('#mpop').onchange=e=>{S.model=e.target.value;$('#mname').textContent=S.model};
+$('#mpop').onclick=e=>{if(e.target.name==='model'&&e.detail)models(false),$('#mbtn').focus()};
+const PRE=[['Quick Summary','list',()=>{comps.studio.depth='concise';comps.studio.go('summary')}],['Vedanta Discourse','book-open',()=>{setTalk(1);comps.studio.script='cm';comps.studio.go('transcript');drawLive()}],['Natural Fast 1.35x','gauge',()=>{S.modules.pace=true;Object.assign(S.pace,{base:1.35,live:true});comps.studio.go('pace');applyRate();toast('Playing at 1.35x')}],['Car Audio','car-front',()=>openDrawer('car')]];
+$('.presets').innerHTML=PRE.map(([l,i],k)=>`<button class="chip" data-pre="${k}">${ic(i,'sm')}${l}</button>`).join('');
+$('.presets').onclick=e=>{const b=e.target.closest('[data-pre]');if(b)PRE[b.dataset.pre][2]()};
+$('#live').onclick=e=>{const b=e.target.closest('[data-live]');if(b)comps.studio.seek(+b.dataset.live)};
+function ytId(v){const m=v.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([\w-]{11})(?![\w-])/);return m&&m[1]}
+function studioSource(src){S.src=src;const p=players.studio;
+  if(!src)p.load(TALKS[S.talk].id);
+  else if(src.kind==='yt')p.load(src.id);
+  else{p.clear();p.host.innerHTML=src.kind==='x'?`<div class="xcard"><h3>Post on X</h3><p class="num">${esc(src.url)}</p><p class="muted">The app shows X’s own player here. This prototype keeps the link only.</p><div><a class="btn" href="${esc(src.url)}" target="_blank" rel="noopener">Open on X${ic('arrow-up-right')}</a></div></div>`:`<video controls playsinline src="${src.blob}"></video>`}
+  drawMeta();comps.studio.reset();drawLive();syncFill()}
+$('#urlform').onsubmit=e=>{e.preventDefault();const inp=$('#url'),v=inp.value.trim(),id=ytId(v),msg=$('#urlmsg');msg.hidden=true;inp.removeAttribute('aria-invalid');
+  if(id){const i=TALKS.findIndex(t=>t.id===id);if(i>=0)setTalk(i);else studioSource({kind:'yt',id,url:watch(id),title:'YouTube video',sub:id});inp.value='';return toast('Video opened')}
+  if(/^(https?:\/\/)?(www\.|mobile\.)?(x|twitter)\.com\/\w+\/status\/\d+/.test(v)){const u=v.startsWith('http')?v:'https://'+v;studioSource({kind:'x',url:u,title:'Post on X',sub:'@'+u.split('/')[3]});inp.value='';return toast('Post added')}
+  $('#urltext').textContent=v?'That is not a YouTube or X video link.':'Paste a YouTube or X video link first.';msg.hidden=false;inp.setAttribute('aria-invalid','true');inp.focus()};
+$('#upbtn').onclick=()=>$('#file').click();
+$('#file').onchange=e=>{const f=e.target.files[0];if(!f)return;if(S.src?.blob)URL.revokeObjectURL(S.src.blob);$('#urlmsg').hidden=true;studioSource({kind:'file',blob:URL.createObjectURL(f),title:f.name,sub:'Uploaded file, playing from this device'});e.target.value=''};
+
+/* ---------- navigation ---------- */
+const VIEWS=['landing','studio','extension','mobile'];
+function setTalk(i){S.talk=i;S.src=null;const p=players[S.view];p?.load(TALKS[i].id);
+  if(S.view==='studio'&&S.pace.live)setTimeout(applyRate,1500);
+  $('#extpace').setAttribute('aria-checked','false');$('#cpace').setAttribute('aria-pressed','false');
+  drawMeta();drawPicker();drawYt();Object.values(comps).forEach(c=>c.reset());if(comps.studio)drawLive();if(players.mobile)drawCar();syncFill();saveHash();watchTrouble()}
+function show(v,tab){
+  if(S.view!==v)players[S.view]?.cmd('pauseVideo');S.view=v;
+  VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);
+  $$('.proto [data-go]').forEach(b=>b.dataset.go===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  centreTab();
+  if(!players[v]){const p=players[v]=new Player($('#pl-'+v));
+    if(v==='mobile')p.subs.push(tickCar);else p.subs.push(()=>comps[v]?.mark());
+    if(v==='studio')p.subs.push(drawLive)}
+  if(v!=='mobile'&&!comps[v]){comps[v]=new Companion(v,v==='extension'?['insights','summary','comments','transcript']:Object.keys(TABS))}
+  if(!(v==='studio'&&S.src))players[v].load(TALKS[S.talk].id);
+  if(tab&&comps[v]?.base.includes(tab))comps[v].tab=tab;
+  comps[v]?.render();if(v==='studio'){drawLive();syncFill()}if(v==='mobile')drawCar();
+  scrollTo(0,0);saveHash();watchTrouble()}
+function centreTab(){const cur=$('.proto [aria-current]'),nav=cur.parentElement;nav.scrollLeft=cur.offsetLeft-nav.offsetLeft-(nav.clientWidth-cur.offsetWidth)/2}
+document.fonts?.ready.then(()=>centreTab());
+function saveHash(){try{history.replaceState(null,'',`#${S.view}/${comps[S.view]?.tab||'car'}/${S.talk+1}`)}catch{}}
+/* If the YouTube frame never answers, say so and point to the link */
+function watchTrouble(){const p=players[S.view];clearTimeout(watchTrouble.t);if(!p?.frame)return;watchTrouble.t=setTimeout(()=>{const n=$(`[data-meta="${S.view}"] .trouble`);if(n)n.hidden=!!p.heard&&location.protocol!=='file:'},location.protocol==='file:'?1500:9000)}
+
+document.addEventListener('click',e=>{
+  const g=e.target.closest('[data-go]');if(g){closeDrawer();return show(g.dataset.go)}
+  const d=e.target.closest('[data-drawer]');if(d)return openDrawer(d.dataset.drawer);
+  const s=e.target.closest('.picker [data-talk]');if(s){const i=+s.dataset.talk;setTalk(i);return $(`.picker [data-talk="${i}"]`).focus()}
+  if(e.target.closest('[data-how]')){e.preventDefault();return $('#how').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
+  const a=e.target.closest('[data-act]');if(a)({signin(){show('studio');toast('Signed in for this prototype');$('#url').focus({preventScroll:true})},install(){show('extension');toast('This is how the extension looks beside a video')},openlucid(){show('studio',comps.extension.tab)},rss(){copy(FEED,'Sample RSS link copied')}})[a.dataset.act]?.();
+  if(!e.target.closest('.mpick'))models(false);
+  Object.values(comps).forEach(c=>{if(!c.pop.hidden&&e.target.isConnected&&!e.target.closest('.rpop,[data-a=read]'))c.closePop()})});
+addEventListener('keydown',e=>{if(e.key!=='Escape')return;
+  if($('.drawer'))return closeDrawer();
+  if(!$('#mpop').hidden){models(false);return $('#mbtn').focus()}
+  Object.values(comps).forEach(c=>{if(!c.pop.hidden){c.closePop();$('[data-a=read]',c.root).focus()}})});
+$('#extpace').onclick=e=>{const b=e.currentTarget,on=b.getAttribute('aria-checked')!=='true';b.setAttribute('aria-checked',on);players.extension.setRate(on?1.25:1);toast(on?'Natural Pace on at 1.25x':'Back to normal speed')};
+$('#cplay').onclick=()=>{const p=players.mobile;p.cmd(p.state===1||p.state===3?'pauseVideo':'playVideo')};
+const nudge=n=>{const p=players.mobile;p.seek(Math.min(TALKS[S.talk].dur,Math.max(0,p.time+n)),p.state===1)};
+$('#back15').onclick=()=>nudge(-15);$('#fwd30').onclick=()=>nudge(30);
+$('#scrub').oninput=e=>{scrubbing=true;fillRange(e.target);$('#cnow').textContent=clock(e.target.value)};
+$('#scrub').onchange=e=>{scrubbing=false;players.mobile.seek(+e.target.value,players.mobile.state===1)};
+$('#cpace').onclick=e=>{const b=e.currentTarget,on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);players.mobile.setRate(on?1.35:1);toast(on?'Playing at 1.35x':'Back to normal speed')};
+$('#cvoice').onclick=e=>{const b=e.target.closest('button');if(!b)return;$$('button',e.currentTarget).forEach(x=>x.setAttribute('aria-pressed',x===b));const n=$('#cnote');n.hidden=b.dataset.v!=='dub';n.textContent='No dub has been made for this talk, so the original voice plays.'};
+
+drawPicker();drawMeta();drawYt();drawModels();
+(()=>{const [v,t,n]=location.hash.slice(1).split('/');if(TALKS[n-1])S.talk=n-1;drawPicker();drawMeta();drawYt();show(VIEWS.includes(v)?v:'landing',t)})();
+
+</script>
+</body>
+</html>
