@@ -1,0 +1,23 @@
+# PO token server for yt-dlp (Brainicism/bgutil-ytdlp-pot-provider, pinned to v2.0.2 in /opt/bgutil-pot).
+# It runs someone else's code, so it gets its own throwaway user, no home folders and none of Lucid's keys.
+[Unit]
+Description=bgutil yt-dlp PO token server (v2.0.2, loopback only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+MemoryMax=384M
+WorkingDirectory=/opt/bgutil-pot/server/node_modules
+Environment=DENO_DIR=/tmp/deno-cache
+ExecStart=/usr/local/bin/deno run --allow-env --allow-net --allow-ffi=. --allow-read=. ../src/main.ts --host 127.0.0.1 --port 4416
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

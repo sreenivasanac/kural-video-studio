@@ -1,0 +1,30 @@
+# Lucid web and API process. Copy to /etc/systemd/system/, then:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now lucid-api lucid-worker
+[Unit]
+Description=Lucid API and web app (loopback only, behind nginx)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=agent
+Group=agent
+WorkingDirectory=/home/agent/apps/lucid/backend
+# The app reads this file itself, so the "$" signs in the password hash stay intact. chmod 600.
+Environment=LUCID_ENV_FILE=/home/agent/apps/lucid/.env
+Environment=LUCID_DEPLOYMENT_MODE=hosted
+Environment=LUCID_BIND_PORT=8085
+Environment=PATH=/home/agent/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/home/agent/apps/lucid/backend/.venv/bin/lucid-api
+Restart=on-failure
+RestartSec=3
+MemoryMax=512M
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/agent/apps/lucid/backend/data
+
+[Install]
+WantedBy=multi-user.target
