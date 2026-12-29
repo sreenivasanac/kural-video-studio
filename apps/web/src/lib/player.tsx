@@ -144,11 +144,12 @@ export function YouTubePlayer({ videoId, title, ref, onTime, onBlocked }: {
   return <div ref={box} className="frame" />;
 }
 
-export function FilePlayer({ artifact, title, ref, onTime }: {
+export function FilePlayer({ artifact, title, ref, onTime, poster }: {
   artifact: Artifact;
   title: string;
   ref: Ref<PlayerHandle>;
   onTime: (sec: number) => void;
+  poster?: string;
 }) {
   const media = useRef<HTMLVideoElement>(null);
   useImperativeHandle(ref, () => ({
@@ -168,6 +169,7 @@ export function FilePlayer({ artifact, title, ref, onTime }: {
         src={`/api/artifacts/${artifact.id}/stream`}
         aria-label={title}
         controls
+        poster={poster}
         playsInline
         preload="metadata"
         onTimeUpdate={(event) => onTime(event.currentTarget.currentTime)}

@@ -7,13 +7,15 @@ const PAGE = 60;
 
 /** The scrubber: how much is said when, where you are, and the chapters under it.
  *  Without the talk's real audio there are no bars to show, and it is a plain line. */
-export function Strip({ waveform, chapters, duration, currentSec, onSeek, showChapters = true }: {
+export function Strip({ waveform, chapters, duration, currentSec, onSeek, showChapters = true, skipping = false }: {
   waveform: Waveform | null;
   chapters: Chapter[];
   duration: number;
   currentSec: number;
   onSeek: ((sec: number) => void) | null;
   showChapters?: boolean;
+  /** Natural Pace is on, so the player jumps over the long pauses. */
+  skipping?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<number | null>(null);
@@ -56,7 +58,7 @@ export function Strip({ waveform, chapters, duration, currentSec, onSeek, showCh
       <div className="strip-top">
         <span className="key">
           {bars.length > 0 && <span><i /> Speech</span>}
-          {bars.some((bar) => bar.pause) && <span><i className="p" /> Long pause</span>}
+          {bars.some((bar) => bar.pause) && <span><i className="p" /> {skipping ? "Long pause, skipped" : "Long pause"}</span>}
         </span>
         <span className="num">{clock(currentSec)} / {clock(duration)}</span>
       </div>
