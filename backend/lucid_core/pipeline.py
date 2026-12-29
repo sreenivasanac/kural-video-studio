@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from sqlalchemy import delete, select, update
+from sqlalchemy.orm import Session
 
 from lucid_core import analysis, jobs, media, transcribe, youtube, ytdlp
 from lucid_core.budget import Meter
@@ -190,6 +191,10 @@ class JobContext:
     provider_job_id: str | None = None
     provider_state: dict[str, Any] = field(default_factory=dict)
 
+    def check_lease(self, session: Session) -> None:
+        """For the pipeline's own writes: call it first, inside the same transaction."""
+        jobs.own(session, self.job_id, self.worker_id)
+
     def progress(self, percent: int, label: str) -> None:
         jobs.set_progress(self.job_id, self.worker_id, percent, label)
 
@@ -228,10 +233,11 @@ def _fetch_media(video: Video, folder: Path, context: JobContext) -> None:
     if not needs_copy or _artifact(video.id):
         return
     context.progress(5, "Getting the video")
-    media.check_disk(get_settings().upload_max_mb * 1024**2)
     try:
+        media.check_disk(get_settings().upload_max_mb * 1024**2)
         path = ytdlp.download_video(video.source_url or "", folder / "video")
         with write_session() as session:
+            context.check_lease(session)
             media.store_artifact(session, video.user_id, video.id, path)
     except LucidError:
         if video.platform == "x":
@@ -264,7 +270,7 @@ def _run_engine(
         context.progress(10, "Getting the sound")
         source = ytdlp.download_audio(url, folder / "audio")
         duration = media.probe(source)["duration_ms"] / 1000
-    _save_waveform(video.id, media.waveform(source))
+    _save_waveform(video.id, media.waveform(source), context)
     if engine == "gemini-audio":
         return transcribe.gemini_audio(key, media_model(model), source, duration, folder, context)
     speech = media.speech_audio(source, folder / "speech.mp3")
@@ -273,8 +279,9 @@ def _run_engine(
     return transcribe.sarvam(key, speech, duration, terms, context)
 
 
-def _save_waveform(video_id: str, waveform: dict[str, Any]) -> None:
+def _save_waveform(video_id: str, waveform: dict[str, Any], context: JobContext) -> None:
     with write_session() as session:
+        context.check_lease(session)
         session.execute(update(Video).where(Video.id == video_id).values(waveform=waveform))
 
 
@@ -307,21 +314,22 @@ def _transcribe(
     if result is None:
         assert blocked
         raise blocked
-    _store_transcript(video, result, context.job_id)
+    _store_transcript(video, result, context)
 
 
-def _store_transcript(video: Video, result: transcribe.Result, job_id: str) -> None:
+def _store_transcript(video: Video, result: transcribe.Result, context: JobContext) -> None:
     segments = [
         {"start": round(p["start"], 2), "end": round(p["end"], 2)} for p in result.paragraphs
     ]
     texts = [p["text"] for p in result.paragraphs]
     with write_session() as session:
+        context.check_lease(session)
         row = session.get_one(Video, video.id)
         analysis.forget_derived(session, video.id)
         session.merge(
             Transcript(
                 video_id=video.id,
-                job_id=job_id,
+                job_id=context.job_id,
                 engine=result.engine,
                 language_code=result.language,
                 timestamps_approx=result.approx,
@@ -343,6 +351,7 @@ def _read(video: Video, model: Model, context: JobContext) -> None:
     context.progress(70, "Finding the key ideas")
     heard = analysis.make_overview(video.user_id, video, model, _JobMeter(context))
     with write_session() as session:
+        context.check_lease(session)
         row = session.get_one(Video, video.id)
         transcript = session.get_one(Transcript, video.id)
         if not row.indic_override:

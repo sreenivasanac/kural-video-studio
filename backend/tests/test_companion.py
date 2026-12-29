@@ -298,6 +298,8 @@ def test_homepage_summary_uses_the_model_the_owner_picked(studio, web, monkeypat
     studio.patch("/api/settings", json={"default_model": "gemini:gemini-3.8-flash"})
     assert studio.get(SHOWN).json()["tldr"] == "Viewers loved it."
     assert "gemini-3.8-flash:" in str(web.calls(GEMINI)[-1].url)
+    sent = json.loads(web.calls(GEMINI)[-1].content)["generationConfig"]
+    assert sent["thinkingConfig"] == {"thinkingLevel": "low"}  # it refuses "minimal"
 
 
 def test_homepage_reuses_the_librarys_comment_summary(studio, web, video_id, monkeypatch):

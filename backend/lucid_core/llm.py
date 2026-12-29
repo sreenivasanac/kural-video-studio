@@ -57,6 +57,8 @@ MODELS = [
 CLAUDE_CLI = Model("claude-cli", "sonnet", "Claude Code on this computer")
 # Claude Haiku 5.5 costs five times more once a prompt passes 100K tokens.
 HAIKU_LONG_PROMPT_TOKENS, HAIKU_LONG_PROMPT_FACTOR = 100_000, 5
+# Models that answer an error to the "minimal" thinking level the others are asked for.
+GEMINI_WITHOUT_MINIMAL = {"gemini-3.8-flash"}
 
 # Accent Dub arrives in Phase 3. These are listed so keys can be added now; nothing calls them.
 VOICE_SLOTS = [
@@ -279,7 +281,9 @@ def gemini_generate(
             "responseMimeType": "application/json",
             "responseJsonSchema": schema,
             "maxOutputTokens": max_tokens,
-            "thinkingConfig": {"thinkingLevel": "minimal"},
+            "thinkingConfig": {
+                "thinkingLevel": "low" if model in GEMINI_WITHOUT_MINIMAL else "minimal"
+            },
             **config,
         },
     }
@@ -360,6 +364,8 @@ def _openai(user_id, model, system, prompt, schema, max_tokens):  # noqa: ANN001
             "max_output_tokens": max_tokens,
             "reasoning": {"effort": "low"},
             "store": False,
+            # Explicit with no breakpoints: no cache writes, which cost 1.25 times the listed price.
+            "prompt_cache_options": {"mode": "explicit"},
             "text": {
                 "format": {
                     "type": "json_schema",

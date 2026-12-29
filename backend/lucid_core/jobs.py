@@ -169,7 +169,7 @@ def renew(job_id: str, worker_id: str) -> None:
         raise LostLease
 
 
-def _own(session: Session, job_id: str, worker_id: str) -> Job:
+def own(session: Session, job_id: str, worker_id: str) -> Job:
     job = session.get(Job, job_id)
     if job is None or job.claimed_by != worker_id or job.status != "running":
         raise LostLease
@@ -178,7 +178,7 @@ def _own(session: Session, job_id: str, worker_id: str) -> Job:
 
 def set_progress(job_id: str, worker_id: str, percent: int, label: str) -> None:
     with write_session() as session:
-        job = _own(session, job_id, worker_id)
+        job = own(session, job_id, worker_id)
         if job.cancel_requested:
             raise Cancelled
         if (job.progress_pct, job.stage_label) == (percent, label):
@@ -189,7 +189,7 @@ def set_progress(job_id: str, worker_id: str, percent: int, label: str) -> None:
 
 def add_charge(job_id: str, worker_id: str, micro: int) -> None:
     with write_session() as session:
-        _own(session, job_id, worker_id).actual_micro_usd += micro
+        own(session, job_id, worker_id).actual_micro_usd += micro
 
 
 def _unsettled(session: Session, job: Job) -> int:
@@ -217,7 +217,7 @@ def save_checkpoint(
     job_id: str, worker_id: str, provider_job_id: str | None, state: dict[str, Any]
 ) -> None:
     with write_session() as session:
-        job = _own(session, job_id, worker_id)
+        job = own(session, job_id, worker_id)
         job.provider_job_id, job.provider_state = provider_job_id, state
 
 
@@ -259,7 +259,7 @@ def finish(
     job_id: str, worker_id: str, status: str, code: str | None = None, message: str | None = None
 ) -> None:
     with write_session() as session:
-        _finish(session, _own(session, job_id, worker_id), status, code, message)
+        _finish(session, own(session, job_id, worker_id), status, code, message)
 
 
 CANCELLED = ("cancelled", "cancelled", "You stopped this.")

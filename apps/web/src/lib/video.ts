@@ -17,15 +17,21 @@ export function useVideo(id: string) {
   const newest = live ?? video?.job;
   const stage = live ? `${live.job_id}:${live.status}:${live.progress >= READING_STARTS}` : "";
 
-  const reload = useCallback(
-    () =>
-      api<Video>("GET", `/videos/${id}`).then(
-        (found) => (setVideo(found), setError(null)),
-        (problem) =>
-          setError({ message: messageOf(problem), missing: problem instanceof ApiError && problem.status === 404 }),
-      ),
-    [id],
-  );
+  const latest = useRef(0); // a slow answer must not replace a newer one, or another video's
+  const reload = useCallback(() => {
+    const asked = ++latest.current;
+    return api<Video>("GET", `/videos/${id}`).then(
+      (found) => {
+        if (asked !== latest.current) return;
+        setVideo(found);
+        setError(null);
+      },
+      (problem) => {
+        if (asked !== latest.current) return;
+        setError({ message: messageOf(problem), missing: problem instanceof ApiError && problem.status === 404 });
+      },
+    );
+  }, [id]);
   useEffect(() => void reload(), [reload, stage, resynced]);
   return { video: video?.id === id ? video : null, error, reload, setVideo, job: newest ?? null };
 }

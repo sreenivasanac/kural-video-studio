@@ -163,6 +163,8 @@ def test_openai_reads_text_after_a_reasoning_item(api, web):
     user_id = api.get("/api/auth/me").json()["user"]["id"]
     model = llm.find_model("openai:gpt-6.1-terra")
     assert llm.complete_json(user_id, model, "s", "p", SCHEMA, 10, Meter()) == ({"ok": True}, 30)
+    sent = json.loads(web.calls("https://api.openai.com/")[-1].content)
+    assert sent["prompt_cache_options"] == {"mode": "explicit"}  # or cache writes cost extra
 
 
 def test_cut_off_answer_is_reported_not_parsed(api, web):

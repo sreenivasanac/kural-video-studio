@@ -82,7 +82,7 @@ Known gaps:
 
 ## Your data
 
-Videos, transcripts and answers stay in a SQLite database and a media folder on your machine. Lucid sends a transcript or the audio only to the provider whose model you picked, and video addresses to YouTube, X and Gemini. Keys you save in Settings are encrypted, and the page never gets them back. YouTube comments are refreshed or deleted after 30 days.
+Videos, transcripts and answers stay in a SQLite database and a media folder on your machine. Lucid sends transcripts only to the provider whose model you picked. Audio goes to Gemini or Sarvam to be written down, whichever you have a key for, even when you picked another model. Video addresses go to YouTube, X and Gemini. Keys you save in Settings are encrypted, and the page never gets them back. YouTube comments are refreshed or deleted after 30 days.
 
 ## Development
 

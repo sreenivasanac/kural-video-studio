@@ -205,6 +205,18 @@ def test_embed_disabled_video_gets_its_own_copy(studio, web, work):
     assert video["embeddable"] is False and video["artifact"]["mime_type"] == "video/mp4"
 
 
+def test_a_full_disk_only_costs_the_copy(studio, web, work, monkeypatch):
+    def full(_bytes):
+        raise LucidError(507, "disk_full", "The server is low on space.")
+
+    monkeypatch.setattr(pipeline.media, "check_disk", full)
+    web.on("GET", f"{YT_API}/videos", video_item(status__embeddable=False))
+    video_id = ingest(studio).json()["video_id"]
+    work()
+    video = studio.get(f"/api/videos/{video_id}").json()
+    assert (video["status"], video["artifact"]) == ("ready", None)
+
+
 def test_silence_is_explained(studio, web, work):
     from fakes import gemini_reply
 
@@ -309,6 +321,23 @@ def test_a_worker_that_lost_its_lease_cannot_change_the_job(studio):
         jobs.finish(job_id, "slow", "done")
     with pytest.raises(jobs.LostLease):
         jobs.renew(job_id, "slow")
+
+
+def test_a_worker_that_lost_its_lease_cannot_replace_the_transcript(studio, work):
+    reply = ingest(studio).json()
+    slow = pipeline.JobContext(jobs.claim("slow").id, "slow")
+    expire_lease()
+    work("fast")
+    with read_session() as session:
+        video = session.get_one(Video, reply["video_id"])
+    before = studio.get(f"/api/videos/{video.id}").json()
+    assert before["status"] == "ready"
+    late = transcribe.Result("captions", "en", [{"start": 0, "end": 1, "text": "Late."}], [])
+    with pytest.raises(jobs.LostLease):
+        pipeline._store_transcript(video, late, slow)
+    with pytest.raises(jobs.LostLease):
+        pipeline._save_waveform(video.id, {}, slow)
+    assert studio.get(f"/api/videos/{video.id}").json() == before
 
 
 def test_a_job_that_keeps_crashing_is_given_up(studio):
