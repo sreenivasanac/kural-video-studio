@@ -27,9 +27,8 @@ router = APIRouter(prefix="/api", tags=["media"])
 MB = 1024**2
 
 
-@router.api_route(
-    "/artifacts/{artifact_id}/stream", methods=["GET", "HEAD"], response_class=FileResponse
-)
+@router.head("/artifacts/{artifact_id}/stream", include_in_schema=False)
+@router.get("/artifacts/{artifact_id}/stream", response_class=FileResponse)
 def stream(artifact_id: str, user: CurrentUser) -> FileResponse:
     """The file with byte ranges, so the player can seek without downloading everything."""
     with read_session() as session:

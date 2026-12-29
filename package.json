@@ -1,17 +1,15 @@
 {
-  "name": "kural-video-studio",
+  "name": "lucid",
   "private": true,
-  "version": "0.1.0",
+  "version": "2.0.0",
+  "license": "MIT",
   "packageManager": "pnpm@12.18.0",
   "scripts": {
-    "dev:web": "pnpm --filter @kural/web dev",
-    "build:web": "pnpm --filter @kural/web build",
-    "build:ext": "pnpm --filter @kural/extension build",
-    "build": "pnpm --filter @kural/web build && pnpm --filter @kural/extension build",
+    "dev": "pnpm --filter @lucid/web dev",
+    "build": "pnpm --filter @lucid/web build",
     "typecheck": "pnpm -r typecheck",
-    "test:web": "pnpm --filter @kural/web test",
-    "test:ext": "pnpm --filter @kural/extension test",
-    "test:backend": "cd backend && uv run pytest -v",
-    "openapi:export": "cd backend && uv run python -m kural_api.export_openapi"
+    "test": "pnpm -r test",
+    "e2e": "pnpm --filter @lucid/web e2e",
+    "types": "cd backend && uv run lucid-export-openapi ../packages/shared-types/openapi.json && cd .. && pnpm --filter @lucid/shared-types generate"
   }
 }

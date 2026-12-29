@@ -221,3 +221,11 @@ def test_hash_command_rejects_short_passwords_and_prints_argon2id(monkeypatch, c
     monkeypatch.setattr(cli_auth, "getpass", lambda _prompt: "a long passphrase")
     cli_auth.main()
     assert "$argon2id$" in capsys.readouterr().out
+
+
+def test_session_answers_null_when_signed_out(anon):
+    reply = anon.get("/api/auth/session")
+    assert (reply.status_code, reply.json()) == (200, None)
+    csrf = login(anon).json()["csrf_token"]
+    signed_in = anon.get("/api/auth/session").json()
+    assert (signed_in["user"]["email"], signed_in["csrf_token"]) == (OWNER, csrf)

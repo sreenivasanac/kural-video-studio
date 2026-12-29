@@ -30,10 +30,12 @@ from lucid_api.security import (
     COOKIE,
     TOKEN_PREFIX,
     BrowserSession,
+    authenticate,
     check_origin,
     check_rate_limit,
     clear_rate_limit,
     csrf_token,
+    session_only,
     sha256,
     start_session,
     verify_password,
@@ -129,6 +131,16 @@ def logout(principal: BrowserSession, response: Response) -> None:
     with write_session() as session:
         session.execute(delete(LoginSession).where(LoginSession.id == principal.session_id))
     response.delete_cookie(COOKIE, path="/", secure=True, httponly=True, samesite="lax")
+
+
+@router.get("/session")
+def current_session(request: Request) -> SessionOut | None:
+    """Who is signed in, or null. Public pages ask too, so being signed out is an answer, not an error."""
+    try:
+        principal = session_only(authenticate(request))
+    except LucidError:
+        return None
+    return me(principal, request)
 
 
 @router.get("/me")

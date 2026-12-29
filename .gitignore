@@ -22,6 +22,7 @@ backend/data/
 test-results/
 playwright-report/
 proof/
+apps/web/e2e/.data/
 .playwright-mcp/
 .DS_Store
 .impeccable/reference/
