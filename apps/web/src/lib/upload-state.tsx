@@ -1,4 +1,4 @@
-import type { Ingest, Upload } from "@lucid/shared-types";
+import type { Engine, Ingest, Upload } from "@lucid/shared-types";
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, ApiError, messageOf } from "./api";
@@ -30,7 +30,7 @@ export function UploadProvider({ children }: { children: ReactNode }) {
   const running = useRef<AbortController | null>(null);
   const navigate = useNavigate();
   const paid = usePaid();
-  const { modelFor } = useModels();
+  const { modelFor, engine: picked } = useModels();
 
   // After a reload, ask the server how much of the last upload it has.
   useEffect(() => {
@@ -48,10 +48,10 @@ export function UploadProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
-  const complete = useCallback(async (id: string, name: string, size: number) => {
+  const complete = useCallback(async (id: string, name: string, size: number, engine?: Engine) => {
     setState({ phase: "finishing", name });
     const done = await paid((confirmed) =>
-      api<Ingest>("POST", `/uploads/${id}/complete`, { model_id: modelFor(), confirmed_max_micro_usd: confirmed }),
+      api<Ingest>("POST", `/uploads/${id}/complete`, { model_id: modelFor(), engine, confirmed_max_micro_usd: confirmed }),
     );
     const saved = unfinished();
     if (!done) return setState(saved ? { phase: "paused", saved, sent: size } : { phase: "idle" });
@@ -60,7 +60,7 @@ export function UploadProvider({ children }: { children: ReactNode }) {
     navigate(`/app/v/${done.video_id}`);
   }, [modelFor, navigate, paid]);
 
-  const start = useCallback(async (file: File, videoId?: string) => {
+  const start = useCallback(async (file: File, videoId?: string, engine: Engine = picked) => {
     running.current?.abort();
     const abort = new AbortController();
     running.current = abort;
@@ -69,13 +69,14 @@ export function UploadProvider({ children }: { children: ReactNode }) {
     try {
       const id = await sendFile(file, {
         videoId,
+        engine,
         signal: abort.signal,
         onProgress: (bytes) => {
           sent = bytes;
           setState({ phase: "sending", name: file.name, size: file.size, sent });
         },
       });
-      await complete(id, file.name, file.size);
+      await complete(id, file.name, file.size, engine);
     } catch (error) {
       if (running.current !== abort) return; // another upload took over
       const problem = (error as Error).name === "AbortError" ? undefined : messageOf(error);
@@ -88,20 +89,20 @@ export function UploadProvider({ children }: { children: ReactNode }) {
         setState({ phase: "failed", name: file.name, problem: problem ?? "The upload stopped." });
       }
     }
-  }, [complete]);
+  }, [complete, picked]);
 
   const value = useMemo<Uploads>(() => ({
     state,
     start: (file, videoId) => void start(file, videoId),
     resume(file) {
       if (state.phase !== "paused") return;
-      if (sameFile(state.saved, file)) void start(file, state.saved.videoId);
+      if (sameFile(state.saved, file)) void start(file, state.saved.videoId, state.saved.engine);
       else setState({ ...state, problem: `That is a different file. Choose ${state.saved.name} to carry on.` });
     },
     finish() {
       if (state.phase !== "paused") return;
       const paused = state;
-      complete(paused.saved.id, paused.saved.name, paused.saved.size).catch((error) =>
+      complete(paused.saved.id, paused.saved.name, paused.saved.size, paused.saved.engine).catch((error) =>
         setState({ ...paused, problem: messageOf(error) }),
       );
     },

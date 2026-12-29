@@ -47,10 +47,10 @@ export default function VideoPage() {
 }
 
 /** Can't be fixed by trying again, only by giving Lucid the file. */
-const NEEDS_FILE = ["blocked", "private", "deleted", "age_restricted", "region_blocked", "not_a_video", "fetch_failed", "no_captions", "needs_upload"];
+const NEEDS_FILE = ["blocked", "private", "deleted", "age_restricted", "region_blocked", "not_a_video", "fetch_failed", "no_captions", "needs_upload", "unlisted"];
 const NEEDS_KEY = ["missing_key", "key_rejected", "quota"];
 
-function Studio({ video, onChange, reload }: { video: Video; onChange: (video: Video) => void; reload: () => void }) {
+function Studio({ video, onChange, reload }: { video: Video; onChange: (video: Video) => void; reload: () => Promise<void> }) {
   const [view, setView] = useView();
   const { modelFor } = useModels();
   const modelId = modelFor(video.id, video.model_id);
@@ -111,7 +111,7 @@ function Studio({ video, onChange, reload }: { video: Video; onChange: (video: V
   const setLanguage = (native_lang: Lang | null) =>
     attempt(async () => onChange(await api<Video>("PATCH", `/videos/${video.id}`, { native_lang })));
 
-  const companion = useCompanion(video, view, modelId, (again, code) =>
+  const companion = useCompanion(video, view, modelId, reload, (again, code) =>
     code && NEEDS_KEY.includes(code) ? (
       <Link className="btn" to="/app/settings#keys">Open Settings</Link>
     ) : (
@@ -131,7 +131,14 @@ function Studio({ video, onChange, reload }: { video: Video; onChange: (video: V
     if (!video.transcript) transcript = waiting;
   } else if (!video.summary) {
     const message = { state: "message", message: "Lucid hasn't read this video yet." } as const;
-    [summary, insights] = [message, message];
+    const unwritten = {
+      state: "message",
+      message: "The transcript is saved, but the key ideas and summary aren't written yet.",
+      action: <button className="btn" onClick={companion.loadOverview}>Write them</button>,
+    } as const;
+    const { overview } = companion;
+    summary = !video.transcript ? message : !overview || overview.state === "ready" ? unwritten : overview;
+    if (!companion.asked) insights = summary;
     if (!video.transcript) transcript = message;
   }
 

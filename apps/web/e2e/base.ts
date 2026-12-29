@@ -51,6 +51,25 @@ export async function youtube(page: Page) {
   };
 }
 
+/** Public pages, as a visitor sees them. A signed-in session is sent away from the login page. */
+export const SIGNED_OUT = { cookies: [], origins: [] };
+export const isPublic = (path: string) => !path.startsWith("/app");
+
+/** The page really is the one asked for, and the visitor's version of it when signed out. */
+export async function expectPage(page: Page, path: string) {
+  await expect(page).toHaveURL((url) => url.pathname === path.split("?")[0]);
+  if (path === "/login") await expect(page.getByLabel("Email")).toBeVisible();
+  if (path.split("?")[0] === "/")
+    await expect(page.getByRole("link", { name: "Sign in to paste any URL" })).toBeVisible();
+}
+
+/** Wait until what YouTube or X draws inside its frame is there. */
+export async function outsideDrawn(page: Page) {
+  const outside = page.locator('.frame iframe, .post iframe').first();
+  const inside = outside.contentFrame().locator('.html5-video-player, article, [data-testid="error-detail"], .ytp-error').first();
+  await expect(inside).toBeVisible({ timeout: 20_000 });
+}
+
 /** Milliseconds from `act` until the player really is at `sec`. */
 export async function seekTime(act: () => Promise<void>, time: () => Promise<number>, sec: number) {
   const started = Date.now();

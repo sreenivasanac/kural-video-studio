@@ -132,12 +132,17 @@ test.describe("refusals", () => {
   test("a cited answer jumps the player", async ({ page }) => {
     await page.route("**/api/videos/*/ask", (route) =>
       route.fulfill({ json: { answer: "The qualities come in groups [0:40].", citations: [{ label: "0:40", sec: 40 }], model_id: "x", cost_micro_usd: 0 } }));
-    await page.goto("/app/v/zjkBMFhNj_g");
+    await page.goto("/app/v/zjkBMFhNj_g?tab=summary");
+    // The first play includes YouTube's own start, so the jump is measured on a playing video.
+    const player = await youtube(page);
+    await page.locator(".rows .row").first().click();
+    await expect.poll(player.playing, { timeout: 20_000 }).toBe(true);
     await page.getByLabel("Ask about this talk").fill("How are the qualities described?");
     await page.keyboard.press("Enter");
-    await page.locator(".answer").getByRole("button", { name: "Play from 0:40" }).click();
-    const player = await youtube(page);
-    await expect.poll(player.shown, { timeout: 15_000 }).toBeGreaterThan(39);
+    const cited = page.locator(".answer").getByRole("button", { name: "Play from 0:40" });
+    const took = await seekTime(() => cited.click(), player.shown, 40);
+    console.log(`YouTube seek from a cited answer, until it plays there: ${took} ms`);
+    expect(took).toBeLessThanOrEqual(1500);
   });
 });
 
@@ -148,6 +153,46 @@ test("library search finds words that were said", async ({ page }) => {
   await expect(page).toHaveURL(/q=ramanuja/);
   await page.locator("a.card").first().click();
   await expect(page.locator("mark.found").first()).toBeVisible();
+});
+
+test("a word found in the original script opens in that script", async ({ page }) => {
+  await page.goto(`/app?q=${encodeURIComponent("ராமானுஜர்")}`);
+  await page.locator('a.card[href*="R3No-fFeiKs"]').click();
+  await expect(page.getByRole("button", { name: "Native", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("mark.found").first()).toBeVisible();
+});
+
+test("Back returns to the previous tab", async ({ page }) => {
+  await page.goto("/app/v/R3No-fFeiKs?tab=summary");
+  await page.getByRole("tab", { name: "Transcript" }).click();
+  await page.getByLabel("Search the transcript").pressSequentially("rama");
+  await page.goBack();
+  await expect(page.getByRole("tab", { name: "Summary" })).toHaveAttribute("aria-selected", "true");
+});
+
+test("a reading that stopped before the summary spends nothing until asked, then shows both", async ({ page }) => {
+  const asked: string[] = [];
+  await page.route("**/api/videos/unwritten/analyze", async (route) => {
+    asked.push(route.request().postDataJSON().kind);
+    await route.fulfill({ json: { kind: "summary", model_id: "x" } });
+  });
+  await page.goto("/app/v/unwritten?tab=insights");
+  await expect(page.getByText("aren't written yet")).toBeVisible();
+  await expect(page.locator(".strip rect")).toHaveCount(0); // no audio, so no made-up bars
+  await expect(page.getByText("Long pause")).toHaveCount(0);
+  await expect(page.getByRole("slider", { name: "Position in the talk" })).toBeVisible();
+  expect(asked).toEqual([]);
+
+  const written = await (await page.request.get("/api/videos/zjkBMFhNj_g")).json();
+  await page.route("**/api/videos/unwritten", async (route) => {
+    const now = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...now, summary: written.summary, insights: written.insights } });
+  });
+  await page.getByRole("button", { name: "Write them" }).click();
+  await expect(page.locator(".pane .pts li").first()).toBeVisible();
+  expect(asked).toEqual(["summary"]);
+  await page.getByRole("tab", { name: "Summary" }).click();
+  await expect(page.locator(".rows .row").first()).toBeVisible();
 });
 
 test("signed out, the app asks you to sign in and brings you back", async ({ browser, baseURL }) => {

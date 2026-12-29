@@ -35,13 +35,17 @@ export function writeView(params: URLSearchParams, change: Partial<View>): URLSe
   return next;
 }
 
-/** The companion's tab, filters and search, kept in the address so a reload or a shared link restores them. */
+/** The companion's tab, filters and search, kept in the address so a reload or a shared link restores them.
+ *  Back returns to the previous tab or filter. Typing in the search box is not a step of its own. */
 export function useView(): [View, (change: Partial<View>) => void] {
   const [params, setParams] = useSearchParams();
   const view = useMemo(() => readView(params), [params]);
   const change = useCallback(
-    (patch: Partial<View>) => setParams((now) => writeView(now, patch), { replace: true, preventScrollReset: true }),
-    [setParams],
+    (patch: Partial<View>) => {
+      const step = Object.entries(patch).some(([key, value]) => key !== "find" && value !== view[key as keyof View]);
+      setParams((now) => writeView(now, patch), { replace: !step, preventScrollReset: true });
+    },
+    [setParams, view],
   );
   return [view, change];
 }

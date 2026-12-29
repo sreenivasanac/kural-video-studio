@@ -835,6 +835,12 @@ export interface components {
             /** Model Id */
             model_id?: string | null;
             /**
+             * Engine
+             * @default auto
+             * @enum {string}
+             */
+            engine: "auto" | "captions" | "gemini" | "sarvam";
+            /**
              * Confirmed Max Micro Usd
              * @description The most the person agreed to spend, in micro-USD
              */
@@ -1405,6 +1411,11 @@ export interface components {
              * @description Transcript line that matched the search
              */
             match?: string | null;
+            /**
+             * Match Script
+             * @description The script that line is written in
+             */
+            match_script?: ("codemix" | "native" | "translit" | "english") | null;
         };
         /** VideoOut */
         VideoOut: {
@@ -1437,6 +1448,11 @@ export interface components {
              * @description Transcript line that matched the search
              */
             match?: string | null;
+            /**
+             * Match Script
+             * @description The script that line is written in
+             */
+            match_script?: ("codemix" | "native" | "translit" | "english") | null;
             /** Embeddable */
             embeddable: boolean;
             /** Indic Mode */
@@ -1462,9 +1478,9 @@ export interface components {
         Waveform: {
             /**
              * Source
-             * @enum {string}
+             * @constant
              */
-            source: "audio" | "transcript";
+            source: "audio";
             /** Bars */
             bars: components["schemas"]["Bar"][];
         };

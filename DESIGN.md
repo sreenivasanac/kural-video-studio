@@ -78,7 +78,7 @@ The approved direction is "Midnight Cine" (`docs/design/prototypes/prototype-b-m
 
 ## Overview
 
-Lucid looks like a cutting room: the video is the brightest thing on the screen, and the panels around it are slate-indigo and still. The signature element is the strip under the player, a map of the talk made from its real audio. Bars are speech, hollow dots are long pauses, ticks are the moments the insights cite, and the chapters sit below. It is drawn from measured levels or it isn't drawn.
+Lucid looks like a cutting room: the video is the brightest thing on the screen, and the panels around it are slate-indigo and still. The signature element is the strip under the player, a map of the talk made from its real audio. Bars are speech, hollow dots are long pauses, ticks are the moments the insights cite, and the chapters sit below. The bars come from measured levels or they aren't drawn: a talk whose audio Lucid never had gets a plain line with the same chapters.
 
 A person can spend an hour here reading. Text comes first; colour marks what can be clicked or what matters in the talk.
 
@@ -93,7 +93,7 @@ A person can spend an hour here reading. Text comes first; colour marks what can
 | `line`, `line-2` | #22324f, #34486d | #d3dce9, #b3c1d5 | Dividers, button outlines |
 | `edge` | #5f769e | #71829c | Field borders, 3:1 against the page |
 | `ink`, `ink-3`, `ink-2` | #edf2fa, #c3cfe2, #8da1be | #0d1626, #2b3a53, #4a5a74 | Headings, reading text, quiet text |
-| `jade` on `jade-wash` | #99f6e4 | #0b5f57 | The key phrase in an insight |
+| `jade` on `jade-wash` | #99f6e4 | #0b5f57 | The key phrases in an insight |
 | `gold` | #fbbf24 | #92400e | Quotations |
 | `time` | #38bdf8 | #0369a1 | Timestamps |
 | `cta` | #22d3ee | #0e7490 | The one main action |
@@ -103,7 +103,7 @@ A person can spend an hour here reading. Text comes first; colour marks what can
 
 - One filled `cta` button per view. The rest are outlined.
 - `time` belongs to things that move the video. A blue number that does nothing is a bug.
-- `jade` marks at most one phrase per point.
+- `jade` marks two to four phrases per point.
 - Screens use token names. A raw hex value in a component is a mistake.
 - Every pair meets WCAG AA in both themes; the browser tests check it on 26 screens.
 

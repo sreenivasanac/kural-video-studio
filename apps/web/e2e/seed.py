@@ -1,10 +1,12 @@
 """Fill a throwaway database for the browser tests: `uv run python seed.py` with LUCID_DB_PATH set.
+`seed.py read VIDEO_ID` instead gives an uploaded file a transcript and summary, as if a model had read it.
 
 The three homepage talks become library videos, plus one video for each state that is hard to
 reach on purpose (failed, embedding off, a post on X, worst-case text). Nothing here is paid for.
 """
 
 import json
+import sys
 import time
 from pathlib import Path
 
@@ -22,6 +24,7 @@ MODEL = "anthropic:claude-haiku-5-5"
 SOURCES = {
     "embed-off": "aircAruvnKk", "worst-case": "jNQXAC9IVRw", "private": "dQw4w9WgXcQ", "blocked": "M7lc1UVf-VE",
     "no-key": "9bZkp7q19f0", "no-speech": "kqtD5dpn9C8", "working": "ScMzIvxBSi4",
+    "unwritten": "YE7VzlLtp-4",
 }  # fmt: skip
 
 
@@ -49,7 +52,10 @@ def add(session, owner, video_id, talk=None, **fields):
             timestamps_approx=False, segments=said["segments"], scripts=said["scripts"], words=None,
         )  # fmt: skip
     )
-    analysis.index_text(session, video_id, "codemix", said["scripts"]["codemix"])
+    for script, lines in said["scripts"].items():
+        analysis.index_text(session, video_id, script, lines)
+    if video_id == "unwritten":
+        return
     for kind, variant, payload in [
         ("summary", "", talk["summary"]),
         *(("insights", style, found) for style, found in talk["insights"].items()),
@@ -85,6 +91,8 @@ def main():
             add(session, owner, talk["video_id"], talk)
         add(session, owner, "embed-off", TALKS[2], embeddable=False)
         add(session, owner, "worst-case", WORST)
+        # A reading that stopped between the transcript and the summary, with no audio to draw.
+        add(session, owner, "unwritten", TALKS[2], waveform=None)
         add(session, owner, "on-x", TALKS[2], platform="x", source_id="2128098883616075968",
             source_url="https://x.com/pranvtwt/status/2128098883616075968")  # fmt: skip
         failures = {
@@ -104,4 +112,35 @@ def main():
     print("Seeded", get_settings().db_path)
 
 
-main()
+def read(video_id):
+    """What a successful reading leaves behind for a 40-second film."""
+    lines = ["This is where it opens.", "And this is said at thirty seconds."]
+    summary = {
+        "tldr": "A short film.",
+        "summary": [{"start": 0, "text": lines[0]}, {"start": 30, "text": lines[1]}],
+        "chapters": [{"start": 0, "title": "Opening"}, {"start": 30, "title": "Later"}],
+    }
+    with write_session() as session:
+        session.query(Job).filter_by(video_id=video_id).update({"status": "done", "error_code": None, "error_message": None})
+        video = session.get(Video, video_id)
+        video.status, video.error_code, video.error_message = "ready", None, None
+        session.add(
+            Transcript(
+                video_id=video_id, job_id="seed", engine="gemini", language_code="en", created_at=now(),
+                timestamps_approx=False, segments=[{"start": 0, "end": 20}, {"start": 30, "end": 39}],
+                scripts={"codemix": lines}, words=None,
+            )  # fmt: skip
+        )
+        for kind, variant, payload in [("summary", "", summary), ("insights", "insightful", TALKS[2]["insights"]["insightful"])]:
+            session.add(
+                Analysis(
+                    video_id=video_id, kind=kind, variant=variant, model_id=MODEL, payload=payload,
+                    cost_micro_usd=0, created_at=now(),
+                )  # fmt: skip
+            )
+
+
+if sys.argv[1:2] == ["read"]:
+    read(sys.argv[2])
+else:
+    main()

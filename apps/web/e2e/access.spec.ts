@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, test } from "./base";
+import { expect, expectPage, isPublic, SIGNED_OUT, test } from "./base";
 
 const PROOF = process.env.PROOF_DIR ?? "e2e/.data/screens";
 
@@ -87,10 +87,12 @@ test("the light theme has a visible focus ring too", async ({ page }) => {
 for (const [name, viewport] of [["200% zoom", { width: 720, height: 450 }], ["320 px wide", { width: 320, height: 640 }]] as const) {
   test.describe(name, () => {
     test.use({ viewport });
-    for (const path of ["/", "/login", "/app", "/app/v/R3No-fFeiKs?tab=transcript", "/app/v/worst-case?tab=summary", "/app/settings"]) {
+    for (const path of ["/", "/login", "/app", "/app/v/R3No-fFeiKs?tab=transcript", "/app/v/worst-case?tab=summary", "/app/settings"]) test.describe(() => {
+      if (isPublic(path)) test.use({ storageState: SIGNED_OUT });
       test(`${path} fits and cuts nothing off`, async ({ page }) => {
         await page.goto(path);
         await expect(page.locator("h1").first()).toBeVisible();
+        await expectPage(page, path);
         await expect(page.locator(".skeleton, .frame-wait, .card-wait")).toHaveCount(0);
         const lost = await page.evaluate(() => {
           const width = document.documentElement.clientWidth;
@@ -104,16 +106,18 @@ for (const [name, viewport] of [["200% zoom", { width: 720, height: 450 }], ["32
         });
         expect(lost).toEqual([]);
       });
-    }
+    });
   });
 }
 
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-  for (const path of ["/", "/login", "/app", "/app/v/R3No-fFeiKs?tab=insights", "/app/v/R3No-fFeiKs?tab=transcript", "/app/settings"]) {
+  for (const path of ["/", "/login", "/app", "/app/v/R3No-fFeiKs?tab=insights", "/app/v/R3No-fFeiKs?tab=transcript", "/app/settings"]) test.describe(() => {
+    if (isPublic(path)) test.use({ storageState: SIGNED_OUT });
     test(`${path} has targets a thumb can hit`, async ({ page }) => {
       await page.goto(path);
       await expect(page.locator("h1").first()).toBeVisible();
+      await expectPage(page, path);
       await expect(page.locator(".skeleton, .frame-wait, .card-wait")).toHaveCount(0);
       const small = await page.evaluate(() =>
         [...document.querySelectorAll<HTMLElement>("button, a, input:not([type=file]), [role=switch], [role=combobox]")]
@@ -123,7 +127,7 @@ test.describe("on a phone", () => {
           .filter(({ height, width }) => height < 44 || width < 44));
       expect(small).toEqual([]);
     });
-  }
+  });
 });
 
 test("nothing moves for people who ask for less motion", async ({ page }) => {

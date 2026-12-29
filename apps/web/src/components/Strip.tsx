@@ -5,7 +5,8 @@ import { useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 const STEP = 10;
 const PAGE = 60;
 
-/** The scrubber: how much is said when, where you are, and the chapters under it. */
+/** The scrubber: how much is said when, where you are, and the chapters under it.
+ *  Without the talk's real audio there are no bars to show, and it is a plain line. */
 export function Strip({ waveform, chapters, duration, currentSec, onSeek, showChapters = true }: {
   waveform: Waveform | null;
   chapters: Chapter[];
@@ -16,9 +17,9 @@ export function Strip({ waveform, chapters, duration, currentSec, onSeek, showCh
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<number | null>(null);
-  if (!waveform || duration <= 0) return null;
+  if (duration <= 0) return null;
 
-  const bars = waveform.bars;
+  const bars = waveform?.bars ?? [];
   const step = 1000 / bars.length;
   const at = Math.min(1, Math.max(0, currentSec / duration));
   const chapterAt = (sec: number) => chapters.findLast((chapter) => chapter.start <= sec + 0.5) ?? chapters[0];
@@ -54,18 +55,19 @@ export function Strip({ waveform, chapters, duration, currentSec, onSeek, showCh
     <div className="strip">
       <div className="strip-top">
         <span className="key">
-          <span><i /> Speech</span>
+          {bars.length > 0 && <span><i /> Speech</span>}
           {bars.some((bar) => bar.pause) && <span><i className="p" /> Long pause</span>}
         </span>
         <span className="num">{clock(currentSec)} / {clock(duration)}</span>
       </div>
       <div
         ref={box}
-        className={onSeek ? "wave" : "wave wave-still"}
+        className={`wave ${waveform ? "" : "wave-line"} ${onSeek ? "" : "wave-still"}`}
         onPointerMove={(event) => setHover(secAt(event))}
         onPointerLeave={() => setHover(null)}
         {...slider}
       >
+        {!waveform && <i className="line"><i style={{ transform: `scaleX(${at})` }} /></i>}
         <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden>
           {bars.map((bar, i) => {
             const height = bar.pause ? 14 : 14 + (bar.level / 9) * 86;

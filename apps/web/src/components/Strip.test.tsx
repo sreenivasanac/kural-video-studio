@@ -31,3 +31,13 @@ test("is only a picture when the player can't jump", () => {
   expect(screen.queryByRole("slider")).toBeNull();
   expect(screen.queryByRole("button")).toBeNull();
 });
+
+test("without the talk's audio it still seeks, but shows no speech or pauses", () => {
+  const onSeek = vi.fn();
+  const { container } = render(<Strip waveform={null} chapters={chapters} duration={100} currentSec={20} onSeek={onSeek} />);
+  expect(container.querySelector("rect")).toBeNull();
+  expect(screen.queryByText("Speech")).toBeNull();
+  fireEvent.keyDown(screen.getByRole("slider"), { key: "ArrowRight" });
+  expect(onSeek).toHaveBeenCalledWith(30);
+  expect(screen.getByRole("button", { name: /Middle/ })).toBeTruthy();
+});

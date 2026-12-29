@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { expect, test } from "./base";
+import { expect, expectPage, isPublic, outsideDrawn, SIGNED_OUT, test } from "./base";
 
 /** Every screen, in both themes and at both sizes: no serious accessibility problem, nothing cut off. */
 const SCREENS: Record<string, string> = {
@@ -28,6 +28,7 @@ const SCREENS: Record<string, string> = {
   "no-key": "/app/v/no-key",
   "no-speech": "/app/v/no-speech",
   working: "/app/v/working",
+  unwritten: "/app/v/unwritten?tab=summary",
   missing: "/app/v/nothing-here",
   settings: "/app/settings",
 };
@@ -36,15 +37,17 @@ mkdirSync(out, { recursive: true });
 
 test.use({ allowed: [/404 \(Not Found\).*\/api\/videos\/nothing-here/] });
 
-for (const [name, path] of Object.entries(SCREENS)) {
+for (const [name, path] of Object.entries(SCREENS)) test.describe(() => {
+  if (isPublic(path)) test.use({ storageState: SIGNED_OUT });
   test(name, async ({ page, viewport }, info) => {
     const theme = info.project.metadata.theme as string;
     await page.addInitScript((value) => localStorage.setItem("lucid-theme", value), theme);
     await page.goto(path);
     await expect(page.locator("h1").first()).toBeVisible();
+    await expectPage(page, path);
     await expect(page.locator(".skeleton, .frame-wait, .card-wait")).toHaveCount(name === "working" ? 1 : 0);
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-    if (path === "/" || name === "insights" || name === "x-comments") await page.waitForTimeout(2500); // the outside player draws itself
+    if (path === "/" || name === "insights" || name === "x-comments") await outsideDrawn(page);
 
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), "sideways scroll").toBeLessThanOrEqual(0);
     await page.screenshot({ path: `${out}/${name}-${info.project.name}.png`, animations: "disabled" });
@@ -54,4 +57,4 @@ for (const [name, path] of Object.entries(SCREENS)) {
     writeFileSync(`${out}/axe-${name}-${info.project.name}.json`, JSON.stringify({ path, theme, viewport, passes: found.passes.length, violations: report }, null, 1));
     expect(report.filter((v) => v.impact === "critical" || v.impact === "serious")).toEqual([]);
   });
-}
+});

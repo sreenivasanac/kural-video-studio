@@ -12,7 +12,8 @@ const READING_STARTS = 70; // percent: the transcript is saved by then
 export function useVideo(id: string) {
   const [video, setVideo] = useState<Video | null>(null);
   const [error, setError] = useState<{ message: string; missing: boolean } | null>(null);
-  const live = useJobs().byVideo[id];
+  const { byVideo, resynced } = useJobs();
+  const live = byVideo[id];
   const newest = live ?? video?.job;
   const stage = live ? `${live.job_id}:${live.status}:${live.progress >= READING_STARTS}` : "";
 
@@ -25,14 +26,14 @@ export function useVideo(id: string) {
       ),
     [id],
   );
-  useEffect(() => void reload(), [reload, stage]);
+  useEffect(() => void reload(), [reload, stage, resynced]);
   return { video: video?.id === id ? video : null, error, reload, setVideo, job: newest ?? null };
 }
 
 type Result<T> = { data: T } | { error: string; code?: string } | { pending: true } | { declined: true };
 
 /** Everything in the companion that is written on demand: other insight styles, scripts, comments. */
-export function useCompanion(video: Video, view: View, modelId: string | null, retry: (again: () => void, code?: string) => React.ReactNode) {
+export function useCompanion(video: Video, view: View, modelId: string | null, reload: () => Promise<void>, retry: (again: () => void, code?: string) => React.ReactNode) {
   const paid = usePaid();
   const [made, setMade] = useState<Record<string, Result<unknown>>>({});
   const version = `${video.id}:${video.transcript?.engine}:${video.job?.job_id}:${video.native_lang}`;
@@ -69,6 +70,18 @@ export function useCompanion(video: Video, view: View, modelId: string | null, r
       }),
     [run, post, modelId],
   );
+  /** The key ideas and the summary come from one paid answer. */
+  const loadOverview = useCallback(
+    () =>
+      run("overview", async (confirmed) => {
+        await api<Analysis>("POST", `${post}/analyze`, {
+          kind: "summary", model_id: modelId, confirmed_max_micro_usd: confirmed,
+        });
+        await reload();
+        return true;
+      }),
+    [run, post, modelId, reload],
+  );
   const loadScript = useCallback(
     (script: Script) =>
       run(`script:${script}`, async (confirmed) => {
@@ -102,8 +115,9 @@ export function useCompanion(video: Video, view: View, modelId: string | null, r
   const hasInsights = Boolean(insightsHere) || (style === "insightful" && video.insights);
   const idle = !isActive(video.job);
 
-  // Fetch what the open tab needs, once.
-  const needsInsights = view.tab === "insights" && !hasInsights && saved && idle;
+  // Fetch what the open tab needs, once. Not the insights of a talk that was never summed up (a failed or
+  // stopped reading): opening a page must not start the paid step that didn't finish.
+  const needsInsights = view.tab === "insights" && !hasInsights && saved && video.summary && idle;
   const needsScript = view.tab === "transcript" && saved && !saved.scripts[script] && !scriptHere;
   const needsComments = view.tab === "comments" && !commentsHere;
   const comments = commentsHere && "data" in commentsHere ? commentsHere.data : null;
@@ -139,7 +153,8 @@ export function useCompanion(video: Video, view: View, modelId: string | null, r
     const tldr = made.tldr && "data" in made.tldr ? (made.tldr.data as string | null) : comments.tldr;
     commentsShown = commentsView({ ...comments, tldr });
   }
-  return { insights, transcript, comments: commentsShown, loadInsights };
+  const overview = made.overview && show(made.overview, loadOverview);
+  return { insights, transcript, comments: commentsShown, loadInsights, loadOverview, overview, asked: Boolean(insightsHere) };
 }
 
 export const LANGUAGES: { value: Lang; label: string }[] = [

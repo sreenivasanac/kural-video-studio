@@ -76,6 +76,8 @@ Known gaps:
 
 - X videos have no comments tab, because X offers no free way to read replies.
 - Private, members-only and age-restricted videos cannot be read from their address. Upload the file instead.
+- Unlisted videos are refused. Lucid only opens public links.
+- The map of speech and pauses needs the talk's audio, so a video Gemini read from its address has a plain line instead.
 - One person per installation.
 
 ## Your data

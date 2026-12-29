@@ -2206,6 +2206,17 @@
             ],
             "title": "Model Id"
           },
+          "engine": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "captions",
+              "gemini",
+              "sarvam"
+            ],
+            "title": "Engine",
+            "default": "auto"
+          },
           "confirmed_max_micro_usd": {
             "anyOf": [
               {
@@ -3911,6 +3922,24 @@
             ],
             "title": "Match",
             "description": "Transcript line that matched the search"
+          },
+          "match_script": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "codemix",
+                  "native",
+                  "translit",
+                  "english"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Match Script",
+            "description": "The script that line is written in"
           }
         },
         "type": "object",
@@ -3994,6 +4023,24 @@
             ],
             "title": "Match",
             "description": "Transcript line that matched the search"
+          },
+          "match_script": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "codemix",
+                  "native",
+                  "translit",
+                  "english"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Match Script",
+            "description": "The script that line is written in"
           },
           "embeddable": {
             "type": "boolean",
@@ -4148,10 +4195,7 @@
         "properties": {
           "source": {
             "type": "string",
-            "enum": [
-              "audio",
-              "transcript"
-            ],
+            "const": "audio",
             "title": "Source"
           },
           "bars": {

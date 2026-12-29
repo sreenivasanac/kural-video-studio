@@ -1,7 +1,10 @@
 import { DEFAULT_VIEW, TABS, type View } from "@lucid/companion-ui";
+import { act, renderHook } from "@testing-library/react";
 import fc from "fast-check";
+import { createElement, type ReactNode } from "react";
+import { MemoryRouter, useNavigate } from "react-router-dom";
 import { expect, test } from "vitest";
-import { readView, writeView } from "./view";
+import { readView, useView, writeView } from "./view";
 
 const views = fc.record<View>({
   tab: fc.constantFrom(...TABS),
@@ -29,4 +32,19 @@ test("nonsense in the address falls back to the defaults", () => {
 test("other parts of the address are kept, and defaults stay out of it", () => {
   const next = writeView(new URLSearchParams("talk=abc&style=study"), { style: "insightful", tab: "insights" });
   expect(next.toString()).toBe("talk=abc&tab=insights");
+});
+
+test("Back undoes a tab or a filter, not each letter typed", () => {
+  const wrapper = ({ children }: { children: ReactNode }) => createElement(MemoryRouter, null, children);
+  const { result } = renderHook(() => ({ view: useView(), go: useNavigate() }), { wrapper });
+  const change = (patch: Partial<View>) => act(() => result.current.view[1](patch));
+  change({ tab: "transcript" });
+  change({ find: "a" });
+  change({ find: "ab" });
+  change({ tab: "transcript" }); // already there
+  change({ script: "translit" });
+  act(() => result.current.go(-1));
+  expect(result.current.view[0]).toMatchObject({ tab: "transcript", script: "codemix", find: "ab" });
+  act(() => result.current.go(-1));
+  expect(result.current.view[0]).toEqual(DEFAULT_VIEW);
 });

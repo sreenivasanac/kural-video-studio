@@ -55,6 +55,9 @@
   .key i.p { height: 5px; border: 1px solid var(--ink-2); background: none; }
   .wave { position: relative; height: 56px; border-radius: 6px; cursor: pointer; touch-action: pan-y; }
   .wave-still { cursor: default; }
+  .wave.wave-line { height: 28px; }
+  .line { position: absolute; inset: calc(50% - 2px) 0 auto; height: 4px; border-radius: 2px; background: var(--bar); overflow: hidden; }
+  .line i { display: block; height: 100%; background: var(--cta); transform-origin: left; }
   .wave svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
   .wave rect { fill: var(--bar); transition: fill 0.18s; }
   .wave rect.done { fill: var(--cta); }

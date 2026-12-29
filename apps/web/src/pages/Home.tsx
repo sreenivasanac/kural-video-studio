@@ -131,7 +131,7 @@ function Showcase({ talks }: { talks: ShowcaseVideo[] }) {
       changed.set("talk", next);
       changed.delete("find");
       return changed;
-    }, { replace: true, preventScrollReset: true });
+    }, { replace: next === id, preventScrollReset: true });
   }
 
   const { start_sec, end_sec, segments, scripts } = talk.transcript;

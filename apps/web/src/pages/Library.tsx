@@ -1,4 +1,4 @@
-import { clock } from "@lucid/companion-ui";
+import { clock, DEFAULT_VIEW } from "@lucid/companion-ui";
 import type { VideoCard } from "@lucid/shared-types";
 import { AudioLines, ChevronRight, Search } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -9,13 +9,21 @@ import { isActive, useJobs } from "../lib/jobs";
 const SITE = { youtube: "YouTube", x: "X", upload: "Your upload" } as const;
 const SEARCH_DELAY_MS = 200;
 
+/** A hit in what was said opens at that line, in the script it was found in. A hit in the title just opens the video. */
+function linkTo(video: VideoCard, query: string) {
+  if (!video.match) return `/app/v/${video.id}`;
+  const view = new URLSearchParams({ tab: "transcript", find: query });
+  if (video.match_script && video.match_script !== DEFAULT_VIEW.script) view.set("script", video.match_script);
+  return `/app/v/${video.id}?${view}`;
+}
+
 export default function Library() {
   const [params, setParams] = useSearchParams();
   const query = params.get("q") ?? "";
   const [videos, setVideos] = useState<VideoCard[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [again, setAgain] = useState(0);
-  const { byVideo } = useJobs();
+  const { byVideo, resynced } = useJobs();
   // Refetch when a job starts or ends, not on every progress step.
   const jobStates = Object.values(byVideo).map((job) => job.job_id + job.status).join();
 
@@ -31,7 +39,7 @@ export default function Library() {
       );
     }, query ? SEARCH_DELAY_MS : 0);
     return () => (clearTimeout(timer), abort.abort());
-  }, [query, jobStates, again]);
+  }, [query, jobStates, resynced, again]);
 
   return (
     <main className="library">
@@ -82,7 +90,7 @@ export default function Library() {
           const working = isActive(job) || video.status === "queued" || video.status === "working";
           return (
             <li key={video.id}>
-              <Link className="card" to={`/app/v/${video.id}${query ? `?tab=transcript&find=${encodeURIComponent(query)}` : ""}`}>
+              <Link className="card" to={linkTo(video, query)}>
                 {video.platform === "youtube" ? (
                   <img src={`https://i.ytimg.com/vi/${video.source_id}/mqdefault.jpg`} alt="" loading="lazy" />
                 ) : (

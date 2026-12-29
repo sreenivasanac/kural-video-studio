@@ -1,7 +1,15 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, statSync } from "node:fs";
+import { resolve } from "node:path";
 import { expect, seekTime, test } from "./base";
+
+/** Give the film a transcript and summary, as if a model had read it: the tests have no real key. */
+const pretendRead = (id: string) =>
+  execFileSync("uv", ["run", "python", "../apps/web/e2e/seed.py", "read", id], {
+    cwd: "../../backend",
+    env: { ...process.env, LUCID_ENV_FILE: "/nonexistent", LUCID_DB_PATH: resolve("e2e/.data/offline/lucid.db") },
+  });
 
 /** About 5 MB of WebM: five pieces at the test server's 1 MB each. */
 function film(name: string, noise: string) {
@@ -53,9 +61,15 @@ test("an interrupted upload carries on after a reload, and the film plays and ju
 
   const parts: string[] = [];
   page.on("response", (reply) => reply.url().endsWith(stream!) && parts.push(`${reply.status()} ${reply.headers()["content-range"]}`));
-  await page.reload();
+  await expect(page.getByRole("alert")).toBeVisible(); // the made-up key was refused, so the reading is over
+  pretendRead(new URL(page.url()).pathname.split("/").at(-1)!);
+  await page.goto(`${new URL(page.url()).pathname}?tab=summary`);
   const time = () => video.evaluate((v: HTMLVideoElement) => v.currentTime);
-  const took = await seekTime(() => video.evaluate((v: HTMLVideoElement) => { v.muted = true; v.currentTime = 30; return v.play(); }), time, 30);
+  /** The position, but only once pictures arrive there. */
+  const shown = () => video.evaluate((v: HTMLVideoElement) => (!v.paused && !v.seeking && v.readyState >= 3 ? v.currentTime : -1));
+  await expect(video).toBeVisible();
+  const row = page.locator(".rows .row").nth(1);
+  const took = await seekTime(() => row.click(), shown, 30);
   await expect.poll(time).toBeGreaterThan(30.5); // it really plays from there
   console.log(`upload: ${pieces} pieces, seek ${took} ms, ${parts.join(", ")}`);
   expect(took).toBeLessThanOrEqual(1500);
