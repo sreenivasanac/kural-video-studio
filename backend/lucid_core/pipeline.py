@@ -281,7 +281,9 @@ def _store_transcript(video: Video, result: transcribe.Result, job_id: str) -> N
             row.indic_mode = row.native_lang is not None
         row.duration_sec = row.duration_sec or round(segments[-1]["end"])
         if not row.waveform or row.waveform["source"] == "transcript":
-            row.waveform = media.waveform_from_segments(segments, texts, row.duration_sec)
+            row.waveform = media.waveform_from_speech(
+                result.words or result.paragraphs, row.duration_sec
+            )
 
 
 def _read(video: Video, model: Model, context: JobContext) -> None:

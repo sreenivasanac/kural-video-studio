@@ -288,7 +288,8 @@ def _gemini(user_id, model, system, prompt, schema, max_tokens):  # noqa: ANN001
 def _anthropic(user_id, model, system, prompt, schema, max_tokens):  # noqa: ANN001, ANN202
     client = anthropic.Anthropic(
         api_key=require_key(user_id, "anthropic"),
-        http_client=httpx.Client(timeout=300, transport=http.transport),
+        timeout=300,
+        http_client=anthropic.DefaultHttpxClient(transport=http.anthropic_transport),
     )
     options: dict[str, Any] = {
         "output_config": {"effort": "low", "format": {"type": "json_schema", "schema": schema}}

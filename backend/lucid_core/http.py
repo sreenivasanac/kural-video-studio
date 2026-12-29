@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import httpx
 
 from lucid_core.errors import LucidError
 
 transport: httpx.BaseTransport | None = None
+# Anthropic's SDK runs on httpx2 and refuses httpx objects, so it has its own.
+anthropic_transport: Any = None
 
 NAMES = {
     "gemini": "Gemini",

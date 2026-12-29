@@ -27,7 +27,11 @@ SCRIPTS = {
     "native": {
         "ta": "Write everything in Tamil, in Tamil script. Translate the English parts into natural spoken Tamil.",
         "hi": "Write everything in Hindi, in Devanagari. Translate the English parts into natural spoken Hindi.",
-        "sa": "Keep the English exactly as spoken. Write every Sanskrit word, phrase and verse in Devanagari.",
+        "sa": (
+            "Keep the English exactly as spoken, and change every Sanskrit word, phrase and verse to "
+            "Devanagari, also where it is spelled in Latin letters inside an English sentence. For "
+            "example `The self is the atma, not the sharira` becomes `The self is the आत्मा, not the शरीर`."
+        ),
     },
     "translit": "Keep every word as spoken, but write Indian-language words in Latin letters with ISO 15919 marks (ā, ṟ, ḷ, ṣ).",
     "english": "Translate everything into clear, natural English. Keep names, and keep key terms with a short gloss.",

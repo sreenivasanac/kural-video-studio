@@ -49,11 +49,14 @@ class ShowcaseTranscript(BaseModel):
 
 
 class Provenance(BaseModel):
+    """Where one part came from: a model call, or `source` for something Lucid measured itself."""
+
     step: str
-    provider: str
-    model: str
-    generated_at: str
-    cost_micro_usd: int
+    provider: str | None = None
+    model: str | None = None
+    generated_at: str | None = None
+    cost_micro_usd: int | None = None
+    source: str | None = None
 
 
 class ShowcaseVideo(BaseModel):

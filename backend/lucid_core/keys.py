@@ -70,7 +70,7 @@ def require_key(user_id: str, provider: str) -> str:
     if not key:
         name = NAMES.get(provider, provider)
         raise LucidError(
-            424, "missing_key", f"Add a {name} key in Settings to use this.", provider=provider
+            424, "missing_key", f"Add your {name} key in Settings to use this.", provider=provider
         )
     return key
 

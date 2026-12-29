@@ -4,7 +4,7 @@ import httpx
 import pytest
 from fakes import GEMINI, gemini_reply
 
-from lucid_core import llm
+from lucid_core import config, llm
 from lucid_core.db import read_session
 from lucid_core.errors import LucidError
 from lucid_core.models import ProviderCredential
@@ -169,3 +169,73 @@ def test_cut_off_answer_is_reported_not_parsed(api, web):
     with pytest.raises(LucidError) as error:
         llm.complete_json(user_id, llm.MODELS[0], "s", "p", SCHEMA, 10)
     assert error.value.code == "too_long"
+
+
+def anthropic_stream(text, stop="end_turn"):
+    """The events the Messages API streams for one text answer."""
+    import httpx2
+
+    start = {"id": "m", "type": "message", "role": "assistant", "model": "claude-haiku-5-5", "content": [],
+             "stop_reason": None, "stop_sequence": None, "usage": {"input_tokens": 1000, "output_tokens": 1}}  # fmt: skip
+    events = [
+        {"type": "message_start", "message": start},
+        {"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}},
+        {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": text}},
+        {"type": "content_block_stop", "index": 0},
+        {
+            "type": "message_delta",
+            "delta": {"stop_reason": stop, "stop_sequence": None},
+            "usage": {"output_tokens": 100},
+        },
+        {"type": "message_stop"},
+    ]
+    body = "".join(f"event: {e['type']}\ndata: {json.dumps(e)}\n\n" for e in events)
+    return httpx2.Response(200, text=body, headers={"content-type": "text/event-stream"})
+
+
+@pytest.fixture
+def claude(user, monkeypatch):
+    """Runs one real SDK call against a pretend Anthropic. Returns the caller and what it sent."""
+    import httpx2
+
+    from lucid_core import http
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    config.get_settings.cache_clear()
+    sent = []
+
+    def ask(reply, model="anthropic:claude-haiku-5-5"):
+        def answer(request):
+            sent.append(json.loads(request.read()))
+            return reply
+
+        monkeypatch.setattr(http, "anthropic_transport", httpx2.MockTransport(answer))
+        return llm.complete_json(user.id, llm.find_model(model), "be brief", "hi", SCHEMA, 100)
+
+    ask.sent = sent
+    return ask
+
+
+def test_anthropic_answers_through_the_real_sdk(claude):
+    data, cost = claude(anthropic_stream('{"ok": true}'))
+    assert data == {"ok": True}
+    assert cost == 150  # 1000 in at $0.10 + 100 out at $0.50 per million
+    assert claude.sent[0]["system"] == "be brief"
+    assert claude.sent[0]["stream"] is True
+
+
+@pytest.mark.parametrize(("stop", "code"), [("refusal", "refused"), ("max_tokens", "too_long")])
+def test_anthropic_unfinished_answers_are_errors(claude, stop, code):
+    with pytest.raises(LucidError) as caught:
+        claude(anthropic_stream('{"ok": tr', stop))
+    assert caught.value.code == code
+
+
+def test_anthropic_rejected_key(claude):
+    import httpx2
+
+    with pytest.raises(LucidError) as caught:
+        claude(
+            httpx2.Response(401, json={"error": {"type": "authentication_error", "message": "x"}})
+        )
+    assert caught.value.code == "key_rejected"
