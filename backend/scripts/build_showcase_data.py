@@ -257,8 +257,10 @@ if __name__ == "__main__":
     )
     videos = [build(talk) for talk in TALKS]
     for video in videos:  # the audio script adds these
+        before = old.get(video["video_id"], {})
         for field in ("pace", "dub"):
-            if field in old.get(video["video_id"], {}):
-                video[field] = old[video["video_id"]][field]
+            if field in before:
+                video[field] = before[field]
+                video["provenance"] += [p for p in before["provenance"] if p["step"] == field]
     OUTPUT.write_text(json.dumps({"videos": videos}, ensure_ascii=False, indent=1) + "\n")
     print(f"Total: {total} micro-USD")

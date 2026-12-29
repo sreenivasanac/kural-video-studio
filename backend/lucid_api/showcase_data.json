@@ -8,10 +8,186 @@
    "native_lang": "ta",
    "duration_sec": 911,
    "waveform": {
-    "source": "transcript",
+    "source": "audio",
     "bars": [
      {
+      "level": 3,
+      "pause": true
+     },
+     {
       "level": 4,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 2,
+      "pause": true
+     },
+     {
+      "level": 3,
+      "pause": true
+     },
+     {
+      "level": 3,
+      "pause": true
+     },
+     {
+      "level": 3,
+      "pause": true
+     },
+     {
+      "level": 3,
+      "pause": true
+     },
+     {
+      "level": 4,
+      "pause": true
+     },
+     {
+      "level": 4,
+      "pause": true
+     },
+     {
+      "level": 4,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 3,
+      "pause": true
+     },
+     {
+      "level": 4,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 4,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
       "pause": false
      },
      {
@@ -24,26 +200,14 @@
      },
      {
       "level": 4,
-      "pause": false
+      "pause": true
      },
      {
-      "level": 3,
-      "pause": false
+      "level": 5,
+      "pause": true
      },
      {
-      "level": 4,
-      "pause": false
-     },
-     {
-      "level": 3,
-      "pause": false
-     },
-     {
-      "level": 4,
-      "pause": false
-     },
-     {
-      "level": 3,
+      "level": 5,
       "pause": false
      },
      {
@@ -55,7 +219,19 @@
       "pause": false
      },
      {
-      "level": 4,
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
       "pause": false
      },
      {
@@ -63,11 +239,15 @@
       "pause": false
      },
      {
-      "level": 3,
+      "level": 5,
       "pause": false
      },
      {
-      "level": 3,
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
       "pause": false
      },
      {
@@ -91,35 +271,35 @@
       "pause": false
      },
      {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": true
+     },
+     {
       "level": 5,
       "pause": false
      },
      {
-      "level": 4,
-      "pause": false
-     },
-     {
-      "level": 4,
-      "pause": false
-     },
-     {
       "level": 5,
       "pause": false
      },
      {
-      "level": 4,
-      "pause": false
+      "level": 1,
+      "pause": true
      },
      {
       "level": 4,
-      "pause": false
+      "pause": true
      },
      {
       "level": 6,
       "pause": false
      },
      {
-      "level": 5,
+      "level": 7,
       "pause": false
      },
      {
@@ -127,15 +307,7 @@
       "pause": false
      },
      {
-      "level": 3,
-      "pause": false
-     },
-     {
-      "level": 5,
-      "pause": false
-     },
-     {
-      "level": 5,
+      "level": 4,
       "pause": false
      },
      {
@@ -143,47 +315,139 @@
       "pause": false
      },
      {
-      "level": 5,
+      "level": 9,
       "pause": false
      },
      {
-      "level": 6,
+      "level": 9,
       "pause": false
      },
      {
-      "level": 6,
+      "level": 9,
       "pause": false
      },
      {
-      "level": 5,
+      "level": 9,
       "pause": false
      },
      {
-      "level": 4,
+      "level": 9,
       "pause": false
      },
      {
-      "level": 6,
+      "level": 9,
       "pause": false
      },
      {
-      "level": 6,
+      "level": 9,
       "pause": false
      },
      {
-      "level": 6,
+      "level": 9,
       "pause": false
      },
      {
-      "level": 4,
+      "level": 9,
       "pause": false
      },
      {
-      "level": 5,
+      "level": 9,
       "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 8,
+      "pause": false
+     },
+     {
+      "level": 3,
+      "pause": true
      },
      {
       "level": 7,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 4,
       "pause": false
      },
      {
@@ -195,290 +459,10 @@
       "pause": false
      },
      {
-      "level": 5,
-      "pause": false
-     },
-     {
-      "level": 3,
-      "pause": false
-     },
-     {
-      "level": 4,
-      "pause": false
-     },
-     {
-      "level": 6,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 6,
-      "pause": false
-     },
-     {
-      "level": 5,
-      "pause": false
-     },
-     {
       "level": 8,
       "pause": false
      },
      {
-      "level": 5,
-      "pause": false
-     },
-     {
-      "level": 4,
-      "pause": false
-     },
-     {
-      "level": 5,
-      "pause": false
-     },
-     {
-      "level": 5,
-      "pause": false
-     },
-     {
-      "level": 6,
-      "pause": false
-     },
-     {
-      "level": 6,
-      "pause": false
-     },
-     {
-      "level": 5,
-      "pause": false
-     },
-     {
-      "level": 5,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 4,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 5,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 6,
-      "pause": false
-     },
-     {
-      "level": 1,
-      "pause": false
-     },
-     {
-      "level": 0,
-      "pause": false
-     },
-     {
-      "level": 0,
-      "pause": false
-     },
-     {
-      "level": 0,
-      "pause": false
-     },
-     {
-      "level": 0,
-      "pause": false
-     },
-     {
-      "level": 0,
-      "pause": false
-     },
-     {
-      "level": 1,
-      "pause": false
-     },
-     {
-      "level": 2,
-      "pause": false
-     },
-     {
-      "level": 1,
-      "pause": false
-     },
-     {
-      "level": 1,
-      "pause": false
-     },
-     {
-      "level": 2,
-      "pause": false
-     },
-     {
-      "level": 2,
-      "pause": false
-     },
-     {
-      "level": 1,
-      "pause": false
-     },
-     {
-      "level": 2,
-      "pause": false
-     },
-     {
-      "level": 2,
-      "pause": false
-     },
-     {
-      "level": 1,
-      "pause": false
-     },
-     {
-      "level": 2,
-      "pause": false
-     },
-     {
-      "level": 1,
-      "pause": false
-     },
-     {
-      "level": 1,
-      "pause": false
-     },
-     {
-      "level": 2,
-      "pause": false
-     },
-     {
-      "level": 2,
-      "pause": false
-     },
-     {
-      "level": 3,
-      "pause": false
-     },
-     {
-      "level": 2,
-      "pause": false
-     },
-     {
-      "level": 2,
-      "pause": false
-     },
-     {
-      "level": 2,
-      "pause": false
-     },
-     {
-      "level": 2,
-      "pause": false
-     },
-     {
-      "level": 1,
-      "pause": false
-     },
-     {
-      "level": 1,
-      "pause": false
-     },
-     {
-      "level": 1,
-      "pause": false
-     },
-     {
-      "level": 1,
-      "pause": false
-     },
-     {
-      "level": 2,
-      "pause": false
-     },
-     {
-      "level": 1,
-      "pause": false
-     },
-     {
-      "level": 0,
-      "pause": false
-     },
-     {
-      "level": 0,
-      "pause": false
-     },
-     {
-      "level": 1,
-      "pause": false
-     },
-     {
-      "level": 6,
-      "pause": false
-     },
-     {
-      "level": 6,
-      "pause": false
-     },
-     {
-      "level": 5,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 6,
-      "pause": false
-     },
-     {
-      "level": 6,
-      "pause": false
-     },
-     {
-      "level": 5,
-      "pause": false
-     },
-     {
-      "level": 5,
-      "pause": false
-     },
-     {
-      "level": 6,
-      "pause": false
-     },
-     {
-      "level": 5,
-      "pause": false
-     },
-     {
-      "level": 4,
-      "pause": false
-     },
-     {
-      "level": 5,
-      "pause": false
-     },
-     {
       "level": 6,
       "pause": false
      },
@@ -491,27 +475,11 @@
       "pause": false
      },
      {
-      "level": 5,
+      "level": 7,
       "pause": false
      },
      {
-      "level": 6,
-      "pause": false
-     },
-     {
-      "level": 5,
-      "pause": false
-     },
-     {
-      "level": 4,
-      "pause": false
-     },
-     {
-      "level": 5,
-      "pause": false
-     },
-     {
-      "level": 8,
+      "level": 7,
       "pause": false
      },
      {
@@ -523,6 +491,42 @@
       "pause": false
      },
      {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": true
+     },
+     {
+      "level": 4,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 8,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 8,
+      "pause": false
+     },
+     {
       "level": 7,
       "pause": false
      },
@@ -535,19 +539,7 @@
       "pause": false
      },
      {
-      "level": 5,
-      "pause": false
-     },
-     {
-      "level": 5,
-      "pause": false
-     },
-     {
-      "level": 5,
-      "pause": false
-     },
-     {
-      "level": 4,
+      "level": 7,
       "pause": false
      },
      {
@@ -559,16 +551,24 @@
       "pause": false
      },
      {
-      "level": 4,
+      "level": 5,
       "pause": false
      },
      {
       "level": 4,
+      "pause": false
+     },
+     {
+      "level": 5,
       "pause": false
      },
      {
       "level": 3,
       "pause": false
+     },
+     {
+      "level": 2,
+      "pause": true
      }
     ]
    },
@@ -953,46 +953,46 @@
     "end_sec": 105,
     "segments": [
      {
-      "start": 60.0,
-      "end": 70.0
+      "start": 60.1,
+      "end": 69.1
      },
      {
-      "start": 70.0,
-      "end": 82.0
+      "start": 70.4,
+      "end": 82.1
      },
      {
-      "start": 82.0,
-      "end": 97.0
+      "start": 82.4,
+      "end": 95.9
      },
      {
-      "start": 97.0,
-      "end": 105
+      "start": 97.5,
+      "end": 105.0
      }
     ],
     "scripts": {
      "codemix": [
-      "person has katru karavai kanangal pala. So, this is very akin to the Lord's qualities, which have been buckeeted.",
-      "Asankheya kalyana guna ganam tells Bhagavad Ramanuja. He tells that the qualities of the Lord have been buckeeted into various uh groups.",
-      "Guna ganam, Guna is the quality, attribute. Gana is that particular community. So, likewise katru karavai kanangal pala karanthu.",
-      "By letting the cows have their share of milk and then consuming that milk pala karanthu"
+      "person has katru karavai kanangal pala. So this is very akin to the Lord's qualities which have been bucketed.",
+      "Asankhyeya kalyana guna ganam tells Bhagavat Ramanuja. He tells that the qualities of the Lord have been bucketed into various groups.",
+      "Guna ganam. Guna is the quality, attribute. Gana is that particular community. So. So likewise, learning, the milks of many cows,",
+      "by letting the calves have their share of milk and then consuming that milk, many learning."
      ],
      "native": [
-      "ஒருவருக்கு பல கற்ற கரவை கணங்கள் உள்ளன. இது இறைவனின் பண்புகளுடன் மிகவும் ஒத்திருக்கிறது.",
-      "பகவத் ராமானுஜர் அஸங்கேய கல்யாண குண கணம் என்று கூறுகிறார். இறைவனின் பண்புகள் பல தொகுப்புகளாக பிரிக்கப்பட்டுள்ளதாக அவர் கூறுகிறார்.",
-      "குண கணம் என்றால் குணம் மற்றும் பண்பு என்று பொருள். கணம் என்பது அந்த குறிப்பிட்ட கூட்டத்தைக் குறிக்கும். அதேபோல கற்ற கரவை கணங்கள் பல கறந்து.",
-      "பசுக்களுக்கு அவற்றின் பங்கு பாலை விட்டுவிட்டு, பின்னர் அந்த பாலை கறந்து நுகர்வது"
+      "ஒரு நபருக்கு காற்று கரவை கணங்கள் பல உள்ளது. எனவே இது பகவானின் குணங்களுடன் மிகவும் ஒத்திருக்கிறது.",
+      "பகவத் ராமானுஜர் அஸங்கேய கல்யாண குண கணம் என்று கூறுகிறார். பகவானின் குணங்கள் பல குழுக்களாக பிரிக்கப்பட்டுள்ளதாக அவர் கூறுகிறார்.",
+      "குண கணம். குணம் என்றால் பண்பு. கணம் என்றால் அந்த குறிப்பிட்ட சமூகம். எனவே, பல பசுக்களின் பால் போன்ற கற்றல்,",
+      "கன்றுகளுக்கு அவற்றின் பங்கு பாலை விட்டுவிட்டு, பின்னர் அந்த பாலைப் பருகுவது மூலம் பல கற்றல்."
      ],
      "translit": [
-      "person has kaṟṟu karavai kaṇaṅkaḷ pala. So, this is very akin to the Lord's qualities, which have been buckeeted.",
-      "Asaṅkhēya kalyāṇa guṇa gaṇam tells Bhagavad Ramanuja. He tells that the qualities of the Lord have been buckeeted into various uh groups.",
-      "Guṇa gaṇam, Guṇa is the quality, attribute. Gaṇa is that particular community. So, likewise kaṟṟu karavai kaṇaṅkaḷ pala karanthu.",
-      "By letting the cows have their share of milk and then consuming that milk pala karanthu"
+      "person has kaṟṟu kaṟavai kaṇaṅkaḷ pala. So this is very akin to the Lord's qualities which have been bucketed.",
+      "Asaṅkhyeya kalyāṇa guṇa gaṇam tells Bhagavat Ramanuja. He tells that the qualities of the Lord have been bucketed into various groups.",
+      "Guṇa gaṇam. Guṇa is the quality, attribute. Gaṇa is that particular community. So. So likewise, learning, the milks of many cows,",
+      "by letting the calves have their share of milk and then consuming that milk, many learning."
      ],
      "english": [
-      "A person has katru karavai kanangal pala (many milking cows). This is very akin to the Lord's qualities, which have been categorized.",
-      "Bhagavad Ramanuja speaks of asankheya kalyana guna ganam (countless auspicious qualities). He tells that the qualities of the Lord have been categorized into various groups.",
-      "Guna ganam: guna is quality or attribute, and gana is that particular group. Likewise, katru karavai kanangal pala karanthu.",
-      "By letting the cows have their share of milk and then consuming that milk pala karanthu."
+      "A person has katru karavai kanangal pala. This is very much like the Lord's qualities which have been grouped.",
+      "Bhagavat Ramanuja speaks of asankhyeya kalyana guna ganam. He says the Lord's qualities have been grouped into various categories.",
+      "Guna ganam. Guna is quality or attribute. Gana is that community. Likewise, learning is like the milk of many cows.",
+      "By letting the calves have their share and then consuming the remaining milk, many attain learning."
      ]
     }
    },
@@ -1020,37 +1020,68 @@
     },
     {
      "step": "transcript",
-     "provider": "gemini",
-     "model": "gemini-3.5-flash-lite",
-     "generated_at": "2026-12-29T08:31:36+00:00",
-     "cost_micro_usd": 1310
+     "provider": "sarvam",
+     "model": "saaras:v4",
+     "generated_at": "2026-12-29T08:50:30+00:00",
+     "cost_micro_usd": 3876
     },
     {
      "step": "native",
      "provider": "gemini",
      "model": "gemini-3.5-flash-lite",
-     "generated_at": "2026-12-29T08:31:37+00:00",
-     "cost_micro_usd": 425
+     "generated_at": "2026-12-29T08:50:31+00:00",
+     "cost_micro_usd": 424
     },
     {
      "step": "translit",
      "provider": "gemini",
      "model": "gemini-3.5-flash-lite",
-     "generated_at": "2026-12-29T08:31:38+00:00",
-     "cost_micro_usd": 481
+     "generated_at": "2026-12-29T08:50:32+00:00",
+     "cost_micro_usd": 449
     },
     {
      "step": "english",
      "provider": "gemini",
      "model": "gemini-3.5-flash-lite",
-     "generated_at": "2026-12-29T08:31:39+00:00",
-     "cost_micro_usd": 439
+     "generated_at": "2026-12-29T08:50:33+00:00",
+     "cost_micro_usd": 399
     },
     {
      "step": "waveform",
-     "source": "caption timings"
+     "source": "audio"
+    },
+    {
+     "step": "pace",
+     "source": "60-90 s of the talk, 6 pauses shortened, 1.15x",
+     "generated_at": "2026-12-29T08:52:43+00:00"
+    },
+    {
+     "step": "dub",
+     "provider": "fish",
+     "model": "s3-pro-free",
+     "generated_at": "2026-12-29T08:52:43+00:00",
+     "cost_micro_usd": 0
     }
-   ]
+   ],
+   "pace": {
+    "start_sec": 60,
+    "end_sec": 90,
+    "original": {
+     "src": "/samples/original.mp3",
+     "duration_ms": 30000
+    },
+    "paced": {
+     "src": "/samples/faster.mp3",
+     "duration_ms": 21227
+    }
+   },
+   "dub": {
+    "clip": {
+     "src": "/samples/ai-voice.mp3",
+     "duration_ms": 8490
+    },
+    "voice": "Fish Audio s3-pro-free"
+   }
   },
   {
    "video_id": "kRVveygyTfw",
@@ -1060,70 +1091,14 @@
    "native_lang": "sa",
    "duration_sec": 3883,
    "waveform": {
-    "source": "transcript",
+    "source": "audio",
     "bars": [
      {
-      "level": 1,
-      "pause": false
+      "level": 8,
+      "pause": true
      },
      {
-      "level": 0,
-      "pause": false
-     },
-     {
-      "level": 0,
-      "pause": false
-     },
-     {
-      "level": 0,
-      "pause": false
-     },
-     {
-      "level": 0,
-      "pause": false
-     },
-     {
-      "level": 1,
-      "pause": false
-     },
-     {
-      "level": 1,
-      "pause": false
-     },
-     {
-      "level": 1,
-      "pause": false
-     },
-     {
-      "level": 1,
-      "pause": false
-     },
-     {
-      "level": 2,
-      "pause": false
-     },
-     {
-      "level": 6,
-      "pause": false
-     },
-     {
-      "level": 6,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 6,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 6,
+      "level": 8,
       "pause": false
      },
      {
@@ -1131,51 +1106,7 @@
       "pause": false
      },
      {
-      "level": 6,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 6,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 9,
-      "pause": false
-     },
-     {
-      "level": 6,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 6,
-      "pause": false
-     },
-     {
-      "level": 5,
-      "pause": false
-     },
-     {
-      "level": 6,
-      "pause": false
-     },
-     {
-      "level": 6,
-      "pause": false
-     },
-     {
-      "level": 6,
+      "level": 8,
       "pause": false
      },
      {
@@ -1183,23 +1114,7 @@
       "pause": false
      },
      {
-      "level": 6,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 5,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 7,
+      "level": 8,
       "pause": false
      },
      {
@@ -1211,416 +1126,532 @@
       "pause": false
      },
      {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 9,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
       "level": 6,
       "pause": false
      },
      {
-      "level": 8,
-      "pause": false
+      "level": 3,
+      "pause": true
      },
      {
-      "level": 6,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 6,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 5,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 6,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 6,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 5,
-      "pause": false
-     },
-     {
-      "level": 6,
-      "pause": false
-     },
-     {
-      "level": 9,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 0,
-      "pause": false
-     },
-     {
-      "level": 6,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 6,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 5,
-      "pause": false
-     },
-     {
-      "level": 6,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 9,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
+      "level": 3,
+      "pause": true
      },
      {
       "level": 4,
-      "pause": false
-     },
-     {
-      "level": 9,
-      "pause": false
-     },
-     {
-      "level": 6,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 6,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 6,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 6,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 6,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 6,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 9,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 6,
-      "pause": false
-     },
-     {
-      "level": 6,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 6,
-      "pause": false
+      "pause": true
      },
      {
       "level": 5,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
+      "pause": true
      },
      {
       "level": 6,
-      "pause": false
+      "pause": true
      },
      {
-      "level": 8,
-      "pause": false
+      "level": 6,
+      "pause": true
      },
      {
       "level": 5,
-      "pause": false
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
      },
      {
       "level": 4,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 6,
-      "pause": false
-     },
-     {
-      "level": 9,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
+      "pause": true
      },
      {
       "level": 5,
-      "pause": false
+      "pause": true
      },
      {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
+      "level": 4,
+      "pause": true
      },
      {
       "level": 5,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 6,
-      "pause": false
+      "pause": true
      },
      {
       "level": 5,
-      "pause": false
+      "pause": true
      },
      {
-      "level": 7,
-      "pause": false
+      "level": 5,
+      "pause": true
      },
      {
-      "level": 8,
-      "pause": false
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 4,
+      "pause": true
      },
      {
       "level": 6,
-      "pause": false
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 4,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
      },
      {
       "level": 7,
-      "pause": false
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 4,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 4,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 3,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 4,
+      "pause": true
+     },
+     {
+      "level": 4,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 4,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 4,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 4,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 4,
+      "pause": true
+     },
+     {
+      "level": 4,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 4,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 4,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 4,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 4,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
      }
     ]
    },
@@ -2321,7 +2352,7 @@
     },
     {
      "step": "waveform",
-     "source": "caption timings"
+     "source": "audio"
     }
    ]
   },
@@ -2333,451 +2364,131 @@
    "native_lang": null,
    "duration_sec": 3588,
    "waveform": {
-    "source": "transcript",
+    "source": "audio",
     "bars": [
      {
-      "level": 8,
-      "pause": false
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
      },
      {
       "level": 6,
       "pause": false
      },
      {
-      "level": 7,
+      "level": 5,
       "pause": false
      },
      {
-      "level": 7,
-      "pause": false
+      "level": 6,
+      "pause": true
      },
      {
-      "level": 7,
-      "pause": false
+      "level": 5,
+      "pause": true
      },
      {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
+      "level": 6,
+      "pause": true
      },
      {
       "level": 6,
       "pause": false
      },
      {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 9,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
+      "level": 5,
+      "pause": true
      },
      {
       "level": 6,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
+      "pause": true
      },
      {
       "level": 6,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 9,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 9,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
+      "pause": true
      },
      {
       "level": 6,
-      "pause": false
+      "pause": true
      },
      {
-      "level": 8,
-      "pause": false
+      "level": 5,
+      "pause": true
      },
      {
-      "level": 7,
-      "pause": false
+      "level": 6,
+      "pause": true
      },
      {
-      "level": 8,
-      "pause": false
+      "level": 5,
+      "pause": true
      },
      {
-      "level": 7,
-      "pause": false
+      "level": 5,
+      "pause": true
      },
      {
-      "level": 8,
-      "pause": false
+      "level": 6,
+      "pause": true
      },
      {
-      "level": 7,
-      "pause": false
+      "level": 6,
+      "pause": true
      },
      {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
+      "level": 5,
+      "pause": true
      },
      {
       "level": 7,
-      "pause": false
+      "pause": true
      },
      {
-      "level": 8,
-      "pause": false
+      "level": 6,
+      "pause": true
      },
      {
-      "level": 8,
-      "pause": false
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
      },
      {
       "level": 6,
@@ -2788,60 +2499,140 @@
       "pause": false
      },
      {
-      "level": 8,
-      "pause": false
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 7,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
      },
      {
       "level": 6,
       "pause": false
      },
      {
-      "level": 8,
-      "pause": false
+      "level": 6,
+      "pause": true
      },
      {
-      "level": 7,
-      "pause": false
+      "level": 6,
+      "pause": true
      },
      {
-      "level": 7,
-      "pause": false
+      "level": 6,
+      "pause": true
      },
      {
-      "level": 7,
-      "pause": false
+      "level": 6,
+      "pause": true
      },
      {
-      "level": 8,
-      "pause": false
+      "level": 6,
+      "pause": true
      },
      {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
-     },
-     {
-      "level": 8,
-      "pause": false
-     },
-     {
-      "level": 7,
-      "pause": false
+      "level": 6,
+      "pause": true
      },
      {
       "level": 6,
@@ -2849,51 +2640,291 @@
      },
      {
       "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
       "pause": false
      },
      {
-      "level": 8,
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 6,
       "pause": false
      },
      {
-      "level": 8,
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 6,
       "pause": false
      },
      {
-      "level": 7,
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 6,
       "pause": false
      },
      {
-      "level": 8,
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
       "pause": false
      },
      {
-      "level": 8,
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 6,
       "pause": false
      },
      {
-      "level": 7,
+      "level": 5,
       "pause": false
      },
      {
-      "level": 8,
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
       "pause": false
      },
      {
-      "level": 7,
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
       "pause": false
      },
      {
-      "level": 7,
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 6,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 6,
       "pause": false
      },
      {
-      "level": 7,
-      "pause": false
+      "level": 5,
+      "pause": true
      },
      {
-      "level": 8,
-      "pause": false
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
+     },
+     {
+      "level": 5,
+      "pause": true
      }
     ]
    },
@@ -3689,7 +3720,7 @@
     },
     {
      "step": "waveform",
-     "source": "caption timings"
+     "source": "audio"
     }
    ]
   }
