@@ -9,6 +9,8 @@
     "build": "pnpm --filter @lucid/web build",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
+    "test:web": "pnpm --filter @lucid/web --filter @lucid/companion-ui test",
+    "test:backend": "cd backend && uv run pytest -q",
     "e2e": "pnpm --filter @lucid/web e2e",
     "types": "cd backend && uv run lucid-export-openapi ../packages/shared-types/openapi.json && cd .. && pnpm --filter @lucid/shared-types generate"
   }

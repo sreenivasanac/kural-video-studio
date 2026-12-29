@@ -85,8 +85,8 @@ Videos, transcripts and answers stay in a SQLite database and a media folder on 
 ## Development
 
 ```sh
-pnpm -r test && pnpm typecheck
-cd backend && uv run pytest -q && uv run ruff check .
+pnpm test:web && pnpm typecheck
+pnpm test:backend && (cd backend && uv run ruff check .)
 pnpm e2e      # starts Lucid on test data, without any keys
 ```
 
