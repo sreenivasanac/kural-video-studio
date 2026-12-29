@@ -198,7 +198,7 @@ function Keys() {
                   {source === "saved" && (
                     <button className="btn sm" aria-label={`Remove your ${name} key`} onClick={() => remove(provider)}>Remove</button>
                   )}
-                  <button className="btn sm" aria-label={`${source === "saved" ? "Replace" : "Add"} your ${name} key`} onClick={() => edit(provider)}>
+                  <button className="btn sm" aria-label={source === "saved" ? `Replace your ${name} key` : `Add key for ${name}`} onClick={() => edit(provider)}>
                     {source === "saved" ? "Replace" : "Add key"}
                   </button>
                 </span>

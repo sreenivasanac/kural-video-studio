@@ -20,6 +20,7 @@ function Compare({ title, note, clips }: { title: string; note: string; clips: C
     const share = player.duration ? player.currentTime / player.duration : 0;
     const wasPlaying = !player.paused;
     setCurrent(next);
+    player.preload = "auto"; // nothing is fetched before the first click
     player.src = clips[next]!.src;
     player.addEventListener("loadedmetadata", () => {
       player.currentTime = share * player.duration;

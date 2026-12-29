@@ -34,7 +34,8 @@ function NotFound() {
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <BrowserRouter>
+    {/* Search boxes and filters live in the address, so the address must update as fast as a person types. */}
+    <BrowserRouter useTransitions={false}>
       <SessionProvider>
         <ToastProvider>
           <TipProvider>
