@@ -1,0 +1,225 @@
+"""Durable job queue in SQLite: claims with leases, progress events, and settling costs."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from sqlalchemy import func, select, update
+from sqlalchemy.orm import Session
+
+from lucid_core import budget
+from lucid_core.config import get_settings
+from lucid_core.db import read_session, write_session
+from lucid_core.errors import LucidError
+from lucid_core.models import Job, JobEvent, Transcript, UsageLedger, Video, WorkerHeartbeat, now
+
+MAX_ATTEMPTS = 3
+ACTIVE = ("queued", "running")
+
+
+class LostLease(Exception):  # noqa: N818
+    """Another worker took this job over; stop without touching it."""
+
+
+class Cancelled(Exception):  # noqa: N818
+    pass
+
+
+def job_payload(job: Job) -> dict[str, Any]:
+    return {
+        "job_id": job.id,
+        "video_id": job.video_id,
+        "kind": job.kind,
+        "status": job.status,
+        "progress": job.progress_pct,
+        "label": job.stage_label,
+        "error_code": job.error_code,
+        "error_message": job.error_message,
+    }
+
+
+def add_event(session: Session, job: Job) -> None:
+    session.add(JobEvent(user_id=job.user_id, job_id=job.id, payload=job_payload(job)))
+
+
+def enqueue(
+    session: Session,
+    video: Video,
+    kind: str,
+    params: dict[str, Any],
+    provider: str,
+    estimate: int,
+    confirmed_max: int | None,
+) -> Job:
+    """Queue work and reserve its cost in the same transaction."""
+    busy = session.scalar(select(Job).where(Job.video_id == video.id, Job.status.in_(ACTIVE)))
+    if busy:
+        raise LucidError(409, "busy", "Lucid is already working on this video.", job_id=busy.id)
+    job = Job(
+        user_id=video.user_id,
+        video_id=video.id,
+        kind=kind,
+        params=params,
+        estimated_micro_usd=estimate,
+    )
+    session.add(job)
+    session.flush()
+    budget.reserve(
+        session, video.user_id, kind, provider, estimate, confirmed_max=confirmed_max, job_id=job.id
+    )
+    video.status, video.error_code, video.error_message = "queued", None, None
+    add_event(session, job)
+    return job
+
+
+def requeue(session: Session, job: Job, confirmed_max: int | None) -> None:
+    """Try a failed job again. Steps it already paid for are kept, so only the rest is reserved."""
+    if job.status not in ("failed", "cancelled"):
+        raise LucidError(409, "not_retryable", "Only a stopped job can be retried.")
+    video = session.get_one(Video, job.video_id)
+    if session.scalar(select(Job).where(Job.video_id == video.id, Job.status.in_(ACTIVE))):
+        raise LucidError(409, "busy", "Lucid is already working on this video.")
+    remaining = max(0, job.estimated_micro_usd - job.actual_micro_usd)
+    budget.reserve(
+        session,
+        job.user_id,
+        "retry",
+        job.kind,
+        remaining,
+        confirmed_max=confirmed_max,
+        job_id=job.id,
+    )
+    job.status, job.attempt, job.cancel_requested = "queued", 0, False
+    job.error_code = job.error_message = None
+    job.progress_pct, job.stage_label = 0, "Waiting to start"
+    video.status, video.error_code, video.error_message = "queued", None, None
+    add_event(session, job)
+
+
+def claim(worker_id: str) -> Job | None:
+    """Take the oldest waiting job, or one whose worker stopped renewing its lease."""
+    with write_session() as session:
+        job = session.scalar(
+            select(Job)
+            .where(
+                (Job.status == "queued")
+                | ((Job.status == "running") & (Job.lease_expires_at < now()))
+            )
+            .order_by(Job.created_at)
+            .limit(1)
+        )
+        if job is None:
+            return None
+        job.attempt += 1
+        if job.attempt > MAX_ATTEMPTS:
+            _finish(
+                session,
+                job,
+                "failed",
+                "crashed",
+                "Lucid kept stopping on this video. Try again later.",
+            )
+            return None
+        job.status, job.claimed_by = "running", worker_id
+        job.lease_expires_at = now() + get_settings().job_lease_sec
+        session.get_one(Video, job.video_id).status = "working"
+        add_event(session, job)
+        return job
+
+
+def renew(job_id: str, worker_id: str) -> None:
+    with write_session() as session:
+        renewed = session.execute(
+            update(Job)
+            .where(Job.id == job_id, Job.claimed_by == worker_id, Job.status == "running")
+            .values(lease_expires_at=now() + get_settings().job_lease_sec)
+        )
+    if not renewed.rowcount:
+        raise LostLease
+
+
+def _own(session: Session, job_id: str, worker_id: str) -> Job:
+    job = session.get(Job, job_id)
+    if job is None or job.claimed_by != worker_id or job.status != "running":
+        raise LostLease
+    return job
+
+
+def set_progress(job_id: str, worker_id: str, percent: int, label: str) -> None:
+    with write_session() as session:
+        job = _own(session, job_id, worker_id)
+        if job.cancel_requested:
+            raise Cancelled
+        if (job.progress_pct, job.stage_label) == (percent, label):
+            return
+        job.progress_pct, job.stage_label = percent, label
+        add_event(session, job)
+
+
+def add_charge(job_id: str, worker_id: str, micro: int) -> None:
+    with write_session() as session:
+        _own(session, job_id, worker_id).actual_micro_usd += micro
+
+
+def save_checkpoint(
+    job_id: str, worker_id: str, provider_job_id: str | None, state: dict[str, Any]
+) -> None:
+    with write_session() as session:
+        job = _own(session, job_id, worker_id)
+        job.provider_job_id, job.provider_state = provider_job_id, state
+
+
+def _finish(
+    session: Session, job: Job, status: str, code: str | None = None, message: str | None = None
+) -> None:
+    """Close the job and settle its reservation at what it really cost."""
+    job.status, job.lease_expires_at, job.claimed_by = status, None, None
+    job.error_code, job.error_message = code, message
+    if status == "done":
+        job.progress_pct, job.stage_label = 100, "Ready"
+    video = session.get_one(Video, job.video_id)
+    # With a transcript the page is useful even if the key ideas failed; those can be asked for again.
+    video.status = "ready" if session.get(Transcript, video.id) else "failed"
+    video.error_code, video.error_message = code, message
+
+    already = session.scalar(
+        select(func.coalesce(func.sum(UsageLedger.actual_micro_usd), 0)).where(
+            UsageLedger.job_id == job.id, UsageLedger.status == "settled"
+        )
+    )
+    spent = job.actual_micro_usd - int(already or 0)
+    session.execute(
+        update(UsageLedger)
+        .where(UsageLedger.job_id == job.id, UsageLedger.status == "reserved")
+        .values(status="settled" if spent else "released", actual_micro_usd=spent)
+    )
+    add_event(session, job)
+
+
+def finish(
+    job_id: str, worker_id: str, status: str, code: str | None = None, message: str | None = None
+) -> None:
+    with write_session() as session:
+        _finish(session, _own(session, job_id, worker_id), status, code, message)
+
+
+CANCELLED = ("cancelled", "cancelled", "You stopped this.")
+
+
+def cancel(session: Session, job: Job) -> None:
+    """A waiting job stops now; a running one stops at its next step."""
+    if job.status == "queued":
+        _finish(session, job, *CANCELLED)
+    elif job.status == "running":
+        job.cancel_requested = True
+
+
+def heartbeat(worker_id: str) -> None:
+    with write_session() as session:
+        session.merge(WorkerHeartbeat(worker_id=worker_id, at=now()))
+
+
+def worker_alive() -> bool:
+    with read_session() as session:
+        latest = session.scalar(select(func.max(WorkerHeartbeat.at)))
+    return latest is not None and latest > now() - 60

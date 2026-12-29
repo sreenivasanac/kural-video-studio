@@ -1,0 +1,396 @@
+"""What happens to a video: looking it up, choosing how to read it, and the worker's steps."""
+
+from __future__ import annotations
+
+import logging
+import shutil
+import tempfile
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy import delete, select, update
+
+from lucid_core import analysis, jobs, media, transcribe, youtube, ytdlp
+from lucid_core.budget import Meter
+from lucid_core.captions import paragraphs, parse_json3
+from lucid_core.config import get_settings
+from lucid_core.db import read_session, write_session
+from lucid_core.errors import LucidError
+from lucid_core.indic import classify, classify_transcript
+from lucid_core.keys import find_key, require_key
+from lucid_core.keyterms import keyterms
+from lucid_core.llm import MODELS, Model, find_model
+from lucid_core.models import (
+    Analysis,
+    ChannelPreset,
+    CommentsCache,
+    MediaArtifact,
+    Transcript,
+    UploadSession,
+    Video,
+    now,
+)
+from lucid_core.money import gemini_media_cost, sarvam_cost
+from lucid_core.urls import SourceRef
+from lucid_core.youtube import VideoInfo
+
+log = logging.getLogger("lucid.pipeline")
+
+ENGINES = ("auto", "captions", "gemini", "sarvam")
+# Errors another way of reading the video might get around.
+FETCH_ERRORS = {"blocked", "fetch_failed", "region_blocked", "too_large"}
+
+
+# Looking a link up ------------------------------------------------------------------------------
+
+
+def describe(ref: SourceRef, user_id: str) -> VideoInfo:
+    """Title, length and embed permission: Data API first, then oEmbed plus yt-dlp."""
+    if ref.platform == "youtube" and (key := find_key(user_id, "youtube")):
+        return youtube.video_details(ref.source_id, key)
+    info = ytdlp.metadata(ref.url)
+    if ref.platform == "youtube" and info.get("live_status") in ("is_live", "is_upcoming"):
+        raise LucidError(422, "not_ready", "This live stream hasn't finished yet.")
+    known = youtube.oembed(ref.url) if ref.platform == "youtube" else None
+    return VideoInfo(
+        title=known.title if known else (info.get("title") or "Untitled video"),
+        channel=known.channel if known else (info.get("uploader") or ""),
+        description=(info.get("description") or "")[:4000],
+        duration_sec=round(info.get("duration") or 0),
+        # oEmbed answers 401 for videos whose owner has turned embedding off.
+        embeddable=ref.platform != "youtube" or known is not None,
+    )
+
+
+def channel_preset(user_id: str, channel: str) -> ChannelPreset | None:
+    with read_session() as session:
+        return session.scalar(
+            select(ChannelPreset).where(
+                ChannelPreset.user_id == user_id, ChannelPreset.channel == channel
+            )
+        )
+
+
+def guess_language(user_id: str, title: str, channel: str) -> str | None:
+    preset = channel_preset(user_id, channel) if channel else None
+    return classify(title, channel, preset.native_lang if preset else None)
+
+
+# Choosing an engine -----------------------------------------------------------------------------
+
+
+def media_model(model: Model) -> Model:
+    """The Gemini model that listens: the picked one if it is Gemini, else the cheapest."""
+    return model if model.provider == "gemini" else MODELS[0]
+
+
+def plan_engines(
+    engine: str, platform: str, duration: float, indic: bool, providers: set[str], has_media: bool
+) -> list[str]:
+    """Engines to try, in order. YouTube follows the measured order: Gemini reads the link itself
+    first (no download, so no bot check), then yt-dlp, and an upload when both fail."""
+    remote = platform == "youtube" and not has_media
+    can_sarvam = "sarvam" in providers and duration <= transcribe.SARVAM_BATCH_MAX_SEC
+    gemini = "gemini-url" if remote else "gemini-audio"
+    if engine == "sarvam":
+        return ["sarvam"]
+    if engine == "gemini":
+        return [gemini]
+    if engine == "captions":
+        return ["captions"]
+    order = [gemini] if "gemini" in providers else []
+    if remote:
+        order.append("captions")
+    if can_sarvam:
+        # Only Sarvam writes Tamil, Hindi and Sanskrit mixed with English the way it was said.
+        order.insert(0 if indic else len(order), "sarvam")
+    if not order:
+        raise LucidError(
+            424, "missing_key", "Add a Gemini or Sarvam key in Settings first.", provider="gemini"
+        )
+    return order
+
+
+def engine_cost(engine: str, model: Model, duration: float) -> int:
+    if engine == "sarvam":
+        return sarvam_cost(duration)
+    if engine == "captions":
+        return 0
+    fps = transcribe.GEMINI_VIDEO_FPS if engine == "gemini-url" else 0
+    return gemini_media_cost(media_model(model).price, duration, fps)
+
+
+def estimate_transcript(engines: list[str], model: Model, duration: float) -> int:
+    """The dearest engine in the plan, so a fallback can never cost more than was agreed."""
+    return max(engine_cost(e, model, duration) for e in engines)
+
+
+def estimate_reading(model: Model, duration: float) -> int:
+    """Overview plus the comments summary."""
+    return analysis.estimate_from_duration(model, duration) + analysis.estimate_from_duration(
+        model, 800, analysis.COMMENT_TOKENS
+    )
+
+
+# The worker's side ------------------------------------------------------------------------------
+
+
+@dataclass
+class JobContext:
+    """A running job's link back to the database. Every write checks the lease is still ours."""
+
+    job_id: str
+    worker_id: str
+    provider_job_id: str | None = None
+    provider_state: dict[str, Any] = field(default_factory=dict)
+
+    def progress(self, percent: int, label: str) -> None:
+        jobs.set_progress(self.job_id, self.worker_id, percent, label)
+
+    def charge(self, micro: int) -> None:
+        jobs.add_charge(self.job_id, self.worker_id, micro)
+
+    def checkpoint(self, provider_job_id: str | None, state: dict[str, Any]) -> None:
+        jobs.save_checkpoint(self.job_id, self.worker_id, provider_job_id, state)
+        self.provider_job_id, self.provider_state = provider_job_id, state
+
+
+class _JobMeter(Meter):
+    """Records each charge on the job as it happens, so a crash can't lose it."""
+
+    def __init__(self, context: JobContext) -> None:
+        super().__init__()
+        self.context = context
+
+    def add(self, micro: int) -> None:
+        super().add(micro)
+        self.context.charge(micro)
+
+
+def _artifact(video_id: str) -> MediaArtifact | None:
+    with read_session() as session:
+        return session.scalar(
+            select(MediaArtifact)
+            .where(MediaArtifact.video_id == video_id)
+            .order_by(MediaArtifact.created_at.desc())
+        )
+
+
+def _fetch_media(video: Video, folder: Path, context: JobContext) -> None:
+    """Save a playable copy when the page can't embed the original."""
+    needs_copy = video.platform == "x" or (video.platform == "youtube" and not video.embeddable)
+    if not needs_copy or _artifact(video.id):
+        return
+    context.progress(5, "Getting the video")
+    media.check_disk(get_settings().upload_max_mb * 1024**2)
+    try:
+        path = ytdlp.download_video(video.source_url or "", folder / "video")
+        with write_session() as session:
+            media.store_artifact(session, video.user_id, video.id, path)
+    except LucidError:
+        if video.platform == "x":
+            raise
+        log.info("No playable copy of %s; the page links to YouTube instead", video.source_id)
+
+
+def _run_engine(
+    engine: str, video: Video, model: Model, folder: Path, context: JobContext
+) -> transcribe.Result:
+    url = video.source_url or ""
+    if engine == "captions":
+        found = ytdlp.captions(url, folder / "captions")
+        words = parse_json3(found[1]) if found else []
+        if not words:
+            raise LucidError(422, "no_captions", "This video doesn't have captions.")
+        return transcribe.Result("captions", found[0] if found else None, paragraphs(words), words)
+    if engine == "gemini-url":
+        key = require_key(video.user_id, "gemini")
+        return transcribe.gemini_youtube(key, media_model(model), url, video.duration_sec, context)
+
+    key = require_key(video.user_id, "sarvam" if engine == "sarvam" else "gemini")
+    artifact = _artifact(video.id)
+    if artifact:
+        source = media.artifact_path(artifact)
+        duration = artifact.duration_ms / 1000
+    else:
+        context.progress(10, "Getting the sound")
+        source = ytdlp.download_audio(url, folder / "audio")
+        duration = media.probe(source)["duration_ms"] / 1000
+    _save_waveform(video.id, media.waveform(source))
+    if engine == "gemini-audio":
+        return transcribe.gemini_audio(key, media_model(model), source, duration, folder, context)
+    speech = media.speech_audio(source, folder / "speech.mp3")
+    preset = channel_preset(video.user_id, video.channel)
+    terms = keyterms(video.native_lang, preset.keyterms if preset else [])
+    return transcribe.sarvam(key, speech, duration, terms, context)
+
+
+def _save_waveform(video_id: str, waveform: dict[str, Any]) -> None:
+    with write_session() as session:
+        session.execute(update(Video).where(Video.id == video_id).values(waveform=waveform))
+
+
+def _transcribe(
+    video: Video, engines: list[str], model: Model, folder: Path, context: JobContext
+) -> None:
+    context.progress(12, "Listening to the talk")
+    result, blocked = None, None
+    for engine in engines:
+        try:
+            result = _run_engine(engine, video, model, folder, context)
+            break
+        except LucidError as error:
+            if engine == engines[-1] and not blocked:
+                raise
+            log.info("%s could not read %s (%s)", engine, video.source_id, error.code)
+            if error.code in ("no_speech", "over_cap"):
+                raise
+            # When everything fails, "YouTube blocked this server" matters most: an upload fixes it.
+            blocked = error if error.code in FETCH_ERRORS or blocked is None else blocked
+    if result is None:
+        assert blocked
+        raise blocked
+    _store_transcript(video, result, context.job_id)
+
+
+def _store_transcript(video: Video, result: transcribe.Result, job_id: str) -> None:
+    segments = [
+        {"start": round(p["start"], 2), "end": round(p["end"], 2)} for p in result.paragraphs
+    ]
+    texts = [p["text"] for p in result.paragraphs]
+    with write_session() as session:
+        row = session.get_one(Video, video.id)
+        analysis.forget_derived(session, video.id)
+        session.merge(
+            Transcript(
+                video_id=video.id,
+                job_id=job_id,
+                engine=result.engine,
+                language_code=result.language,
+                timestamps_approx=result.approx,
+                segments=segments,
+                scripts={"codemix": texts},
+                words=result.words,
+                created_at=now(),
+            )
+        )
+        analysis.index_text(session, video.id, "codemix", texts)
+        if not row.indic_override:
+            row.native_lang = classify_transcript(result.language, " ".join(texts), row.native_lang)
+            row.indic_mode = row.native_lang is not None
+        row.duration_sec = row.duration_sec or round(segments[-1]["end"])
+        if not row.waveform or row.waveform["source"] == "transcript":
+            row.waveform = media.waveform_from_segments(segments, texts, row.duration_sec)
+
+
+def _read(video: Video, model: Model, context: JobContext) -> None:
+    """Write the overview, and let it settle whether the talk is Indic if we only had a guess."""
+    context.progress(70, "Finding the key ideas")
+    heard = analysis.make_overview(video.user_id, video, model, _JobMeter(context))
+    with write_session() as session:
+        row = session.get_one(Video, video.id)
+        transcript = session.get_one(Transcript, video.id)
+        if not row.indic_override:
+            # Words actually heard beat the model's opinion, which beats a guess from the title.
+            text = " ".join(transcript.scripts["codemix"])
+            spoken = classify_transcript(transcript.language_code, text, guess=None)
+            row.native_lang = spoken or (None if heard == "none" else row.native_lang or heard)
+            row.indic_mode = row.native_lang is not None
+
+
+def _comments(video: Video, model: Model, context: JobContext) -> None:
+    """Comments are a bonus: a YouTube quota problem must not fail the whole video."""
+    if video.platform != "youtube":
+        return
+    context.progress(90, "Reading the comments")
+    try:
+        cache = youtube.load_comments(video.source_id, find_key(video.user_id, "youtube"))
+        if cache and cache.comments:
+            analysis.make_comments_tldr(video.user_id, video, model, cache, _JobMeter(context))
+    except LucidError as error:
+        log.info("Comments skipped for %s: %s", video.source_id, error.code)
+
+
+def run_job(job: Any, worker_id: str) -> None:
+    """Do one claimed job. Steps finished by an earlier attempt are not repeated."""
+    context = JobContext(job.id, worker_id, job.provider_job_id, job.provider_state or {})
+    folder = Path(tempfile.mkdtemp(prefix="lucid-"))
+    try:
+        with read_session() as session:
+            video = session.get_one(Video, job.video_id)
+            transcript = session.get(Transcript, job.video_id)
+        model = find_model(job.params["model_id"])
+        if job.kind == "ingest":
+            _fetch_media(video, folder, context)
+        if transcript is None or transcript.job_id != job.id:
+            _transcribe(video, job.params["engines"], model, folder, context)
+        with read_session() as session:
+            video = session.get_one(Video, job.video_id)
+        if not analysis.latest(video.id, "summary", "", model.id):
+            _read(video, model, context)
+        if job.kind == "ingest":
+            _comments(video, model, context)
+        jobs.finish(job.id, worker_id, "done")
+    except jobs.LostLease:
+        log.warning("Job %s was taken over by another worker", job.id)
+    except jobs.Cancelled:
+        jobs.finish(job.id, worker_id, *jobs.CANCELLED)
+    except LucidError as error:
+        jobs.finish(job.id, worker_id, "failed", error.code, error.message)
+    except Exception:
+        log.exception("Job %s failed", job.id)
+        jobs.finish(
+            job.id, worker_id, "failed", "internal", "Something went wrong on our side. Try again."
+        )
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+# Housekeeping -----------------------------------------------------------------------------------
+
+
+def upload_folder(upload_id: str) -> Path:
+    return get_settings().media_dir / "staging" / upload_id
+
+
+def prune() -> None:
+    """Delete YouTube API data older than 30 days, and uploads nobody finished."""
+    with write_session() as session:
+        stale = session.scalars(
+            select(CommentsCache.source_id).where(CommentsCache.expires_at <= now())
+        ).all()
+        if stale:
+            videos = select(Video.id).where(Video.platform == "youtube", Video.source_id.in_(stale))
+            session.execute(
+                delete(Analysis).where(Analysis.kind == "comments", Analysis.video_id.in_(videos))
+            )
+            session.execute(delete(CommentsCache).where(CommentsCache.source_id.in_(stale)))
+        expired = session.scalars(
+            select(UploadSession).where(UploadSession.expires_at <= now())
+        ).all()
+        folders = [upload_folder(row.id) for row in expired]
+        for row in expired:
+            session.delete(row)
+    for folder in folders:
+        shutil.rmtree(folder, ignore_errors=True)
+    _expire_metadata()
+
+
+def _expire_metadata() -> None:
+    """Swap titles that came from the Data API for oEmbed's, which carries no storage limit."""
+    with read_session() as session:
+        rows = session.scalars(select(Video).where(Video.metadata_expires_at <= now())).all()
+    for video in rows:
+        fresh = youtube.oembed(video.source_url or "")
+        with write_session() as session:
+            session.execute(
+                update(Video)
+                .where(Video.id == video.id)
+                .values(
+                    title=fresh.title if fresh else "YouTube video",
+                    channel=fresh.channel if fresh else "",
+                    description="",
+                    metadata_expires_at=None,
+                )
+            )
