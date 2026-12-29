@@ -172,7 +172,9 @@ def speech_audio(source: Path, target: Path, start: float = 0, length: float | N
 
 
 def bars_from_peaks(peaks: list[int]) -> dict[str, Any]:
-    """Peak levels (one per 50 ms) to BARS bars: height 0-9, and whether the slice holds a pause."""
+    """Peak levels (one per 50 ms) to BARS bars: height 0-9, and whether it is mostly a pause.
+
+    In an hour-long talk one bar covers 25 seconds, and nearly every one holds some short pause."""
     if not peaks:
         return {"source": "audio", "bars": []}
     ordered = sorted(peaks)
@@ -195,7 +197,7 @@ def bars_from_peaks(peaks: list[int]) -> dict[str, Any]:
         bars.append(
             {
                 "level": min(9, round(9 * level / (loud * 0.6))),
-                "pause": any(i in pause_frames for i in range(low, high)),
+                "pause": sum(i in pause_frames for i in range(low, high)) * 2 > high - low,
             }
         )
     return {"source": "audio", "bars": bars}

@@ -99,7 +99,7 @@
   .talk span span { color: var(--ink-2); font-size: 12.5px; line-height: 1.35; }
   .listens { display: grid; grid-template-columns: 1.25fr 1fr; gap: 48px; margin-top: 56px; }
   .listen h2 { font-size: 24px; line-height: 1.25; }
-  .listen > p { max-width: 56ch; margin-top: 6px; color: var(--ink-3); }
+  .listen > p { text-wrap: pretty; max-width: 56ch; margin-top: 6px; color: var(--ink-3); }
   .listen-row { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
   .listen-row .seg { flex: 1; max-width: 420px; }
   .listen-bar { height: 4px; margin-top: 14px; border-radius: 2px; background: var(--line); overflow: hidden; }
@@ -109,7 +109,7 @@
   .why > div:first-child { padding-left: 0; }
   .why > div + div { border-left: 1px solid var(--line); }
   .why h2 { font-size: 19px; line-height: 1.3; }
-  .why p { max-width: 46ch; margin-top: 8px; color: var(--ink-2); }
+  .why p { text-wrap: pretty; max-width: 46ch; margin-top: 8px; color: var(--ink-2); }
   .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px 32px; padding: 26px 0 44px; color: var(--ink-2); font-size: 14px; }
 
   /* Sign in */

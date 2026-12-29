@@ -127,3 +127,12 @@ def test_paragraphs_keep_every_word_in_order(items):
     starts = [p["start"] for p in result]
     assert starts == sorted(starts)
     assert all(p["end"] >= p["start"] for p in result)
+
+
+def test_captions_drop_speaker_change_marks():
+    vtt = "WEBVTT\n\n00:01.000 --> 00:02.000\n&gt;&gt; Hello there. >> Yes, 5 > 3\n"
+    assert parse_webvtt(vtt)[0]["text"] == "Hello there. Yes, 5 > 3"
+    marked = json.dumps(
+        {"events": [{"tStartMs": 0, "dDurationMs": 900, "segs": [{"utf8": ">> So"}]}]}
+    )
+    assert [w["text"] for w in parse_json3(marked)] == ["So"]

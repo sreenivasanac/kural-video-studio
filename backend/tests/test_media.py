@@ -240,3 +240,9 @@ def test_waveform_always_has_140_bars_in_range(peaks):
     bars = media.bars_from_peaks(peaks)["bars"]
     assert len(bars) == 140
     assert all(0 <= bar["level"] <= 9 for bar in bars)
+
+
+def test_short_breaths_in_an_hour_long_talk_are_not_drawn_as_pauses():
+    # One bar covers 25 s here. A 1 s breath every 10 s must not turn nonstop talk into a pause.
+    talk = ([1000] * 180 + [2] * 20) * 350
+    assert not any(bar["pause"] for bar in media.bars_from_peaks(talk)["bars"])

@@ -22,7 +22,8 @@ _TAG = re.compile(r"<[^>]*>")
 
 
 def _clean(text: str) -> str:
-    return " ".join(html.unescape(text).split())
+    # YouTube writes ">>" where the speaker changes.
+    return " ".join(w for w in html.unescape(text).split() if w != ">>")
 
 
 def parse_json3(payload: str) -> list[Word]:

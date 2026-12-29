@@ -133,7 +133,7 @@ Controls have a 10 px radius, small controls 8 px, the video and cards 12 px. Av
 ## Components
 
 - **Companion:** four tabs with an icon over a label (Insights, Summary, Comments, Transcript), then copy, share and tune. Arrow keys move between tabs.
-- **Strip:** a slider. Click or drag to seek, arrow keys move 5 seconds, and a tooltip names the time and chapter.
+- **Strip:** a slider. Click or drag to seek, arrow keys move 10 seconds, and a tooltip names the time and chapter.
 - **Segmented control:** two to four exclusive views, such as the transcript scripts.
 - **Buttons:** 44 px high, or 36 px inside dense toolbars on a desktop. On a touch screen they are always 44 px.
 - **Confirming money:** a dialog that names the amount and the provider. The button repeats the amount.

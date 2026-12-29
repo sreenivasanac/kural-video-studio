@@ -94,6 +94,6 @@ pnpm e2e      # starts Lucid on test data, without any keys
 
 ## Credits
 
-Speech detection is [pysilero-vad](https://github.com/rhasspy/pysilero-vad), PO tokens come from [bgutil-ytdlp-pot-provider](https://github.com/Brainicism/bgutil-ytdlp-pot-provider), and downloads from [yt-dlp](https://github.com/yt-dlp/yt-dlp). The talks on the homepage belong to Dushyanth Sridhar, the Vedanta Society of New York and Andrej Karpathy, and play from YouTube.
+Speech detection is [pysilero-vad](https://github.com/rhasspy/pysilero-vad), PO tokens come from [bgutil-ytdlp-pot-provider](https://github.com/Brainicism/bgutil-ytdlp-pot-provider), and downloads from [yt-dlp](https://github.com/yt-dlp/yt-dlp). The talks on the homepage belong to Dushyanth Sridhar, Swami Sarvapriyananda and Andrej Karpathy, and play from YouTube.
 
 MIT licence.
