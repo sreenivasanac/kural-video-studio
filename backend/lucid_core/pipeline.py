@@ -73,9 +73,16 @@ def describe(ref: SourceRef, user_id: str) -> VideoInfo:
     if ref.platform == "youtube":
         if info.get("availability") == "unlisted":
             raise youtube.unlisted()
-        # Without a length there is no honest price to show, so nothing may start.
-        if info.get("live_status") in ("is_live", "is_upcoming") or not info.get("duration"):
+        if info.get("live_status") in ("is_live", "is_upcoming"):
             raise LucidError(422, "not_ready", "This live stream hasn't finished yet.")
+    # Without a length there is no honest price to show, so nothing may start.
+    if not info.get("duration"):
+        message = (
+            "This live stream hasn't finished yet."
+            if ref.platform == "youtube"
+            else "Lucid couldn't tell how long this X video is, so it won't guess the price."
+        )
+        raise LucidError(422, "not_ready", message)
     return VideoInfo(
         title=known.title if known else (info.get("title") or "Untitled video"),
         channel=known.channel if known else (info.get("uploader") or ""),
@@ -236,9 +243,14 @@ def _fetch_media(video: Video, folder: Path, context: JobContext) -> None:
     try:
         media.check_disk(get_settings().upload_max_mb * 1024**2)
         path = ytdlp.download_video(video.source_url or "", folder / "video")
-        with write_session() as session:
-            context.check_lease(session)
-            media.store_artifact(session, video.user_id, video.id, path)
+        staged = media.prepare_artifact(path)
+        try:
+            with write_session() as session:
+                context.check_lease(session)
+                media.record_artifact(session, video.user_id, video.id, staged)
+        except BaseException:
+            staged.target.unlink(missing_ok=True)
+            raise
     except LucidError:
         if video.platform == "x":
             raise
@@ -309,6 +321,8 @@ def _transcribe(
             log.info("%s could not read %s (%s)", engine, video.source_id, error.code)
             if error.code in ("no_speech", "over_cap"):
                 raise
+            if engine == "sarvam" and context.provider_state.get("started"):
+                raise  # paid job is still active; a retry collects it instead of using captions
             # When everything fails, "YouTube blocked this server" matters most: an upload fixes it.
             blocked = error if error.code in FETCH_ERRORS or blocked is None else blocked
     if result is None:
@@ -457,12 +471,23 @@ def _expire_metadata() -> None:
         rows = session.scalars(select(Video).where(Video.metadata_expires_at <= now())).all()
     for video in rows:
         fresh, expires = None, None
+        has_key = False
         try:
             if key := find_key(video.user_id, "youtube"):
+                has_key = True
                 fresh = youtube.video_details(video.source_id, key)
                 expires = now() + youtube.ttl()
         except LucidError as error:
             log.info("Details of %s could not be refreshed (%s)", video.source_id, error.code)
+            if has_key and error.code not in (
+                "deleted",
+                "private",
+                "unlisted",
+                "not_found",
+                "restricted",
+            ):
+                # Drop expired API data now, and retry once the outage or quota lifts.
+                expires = now() + 3600
         if fresh is None:
             # oEmbed only describes videos that can be embedded.
             fresh = youtube.oembed(video.source_url or "")

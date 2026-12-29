@@ -6,18 +6,18 @@ Wants=network-online.target bgutil-pot.service
 
 [Service]
 Type=simple
-User=agent
-Group=agent
-WorkingDirectory=/home/agent/apps/lucid/backend
-Environment=LUCID_ENV_FILE=/home/agent/apps/lucid/.env
+User=lucid
+Group=lucid
+WorkingDirectory=/opt/lucid/backend
+Environment=LUCID_ENV_FILE=/opt/lucid/.env
 Environment=LUCID_DEPLOYMENT_MODE=hosted
-Environment=PATH=/home/agent/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=PATH=/opt/lucid/bin:/usr/local/bin:/usr/bin:/bin
 # yt-dlp runs with an empty HOME and no cookies, so it has to be told where its plugin is.
-Environment=LUCID_YTDLP_PLUGIN_DIR=/home/agent/.config/yt-dlp/plugins
+Environment=LUCID_YTDLP_PLUGIN_DIR=/opt/lucid/ytdlp-plugins
 # Cloudflare WARP, for when there is no residential proxy. YouTube refused it on 2026-12-28 (see README.md).
 # A residential or ISP proxy URL contains a password: put that one in .env and delete this line.
 Environment=LUCID_YTDLP_PROXY_URL=socks5h://127.0.0.1:40000
-ExecStart=/home/agent/apps/lucid/backend/.venv/bin/lucid-worker
+ExecStart=/opt/lucid/backend/.venv/bin/lucid-worker
 Restart=on-failure
 RestartSec=3
 # A job interrupted here goes back in the queue when its lease runs out.
@@ -27,8 +27,8 @@ UMask=0077
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
-ProtectHome=read-only
-ReadWritePaths=/home/agent/apps/lucid/backend/data
+ProtectHome=true
+ReadWritePaths=/opt/lucid/backend/data
 
 [Install]
 WantedBy=multi-user.target

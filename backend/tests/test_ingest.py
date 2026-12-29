@@ -466,14 +466,11 @@ def test_youtube_api_data_that_cannot_be_refreshed_is_dropped(studio, web, monke
                 )
             )
     web.on("GET", f"{YT_API}/videos", httpx.Response(500))
-    a_month_later(monkeypatch)
+    later = a_month_later(monkeypatch)
     with read_session() as session:
         video = session.get(Video, video_id)
-        assert (video.title, video.description, video.metadata_expires_at) == (
-            "oEmbed title",
-            "",
-            None,
-        )
+        assert (video.title, video.description) == ("oEmbed title", "")
+        assert video.metadata_expires_at == later + 3600
         # Our own file still says how long it is, and oEmbed only describes embeddable videos.
         assert (video.duration_sec, video.embeddable) == (88 if measured else 0, True)
 
@@ -511,6 +508,12 @@ def test_gemini_windows_accept_absolute_and_window_relative_times():
         {"start": "1:00", "text": "back"},
     ]
     assert [s["start"] for s in transcribe.window_segments(messy, 0, 600)] == [540, 540]
+    clip = [{"start": "0:00", "text": "a"}, {"start": "8:20", "text": "b"}, {"start": "16:41", "text": "c"}]
+    assert [s["start"] for s in transcribe.window_segments(clip, 1000, 2000, relative=True)] == [
+        1000,
+        1500,
+        2000,
+    ]
 
 
 # Money: retries, partial failures and resuming ---------------------------------------------------
@@ -859,3 +862,85 @@ def test_an_overview_does_not_hide_that_reading_again_failed(studio, web, work):
     web.on("POST", GEMINI, gemini)
     studio.post(f"/api/videos/{video_id}/analyze", json={"kind": "summary", "regenerate": True})
     assert studio.get(f"/api/jobs/{again['job_id']}").json()["status"] == "failed"
+
+
+def test_x_video_without_duration_is_refused(studio, monkeypatch):
+    from lucid_core import ytdlp
+
+    monkeypatch.setattr(
+        ytdlp, "metadata", lambda *_: {"title": "No len", "uploader": "x", "duration": 0}
+    )
+    est = studio.post("/api/videos/estimate", json={"url": X_URL})
+    assert (est.status_code, code(est)) == (422, "not_ready")
+    reply = ingest(studio, X_URL)
+    assert (reply.status_code, reply.json()["job_id"]) == (202, None)
+    assert studio.get(f"/api/videos/{reply.json()['video_id']}").json()["error_code"] == "not_ready"
+
+
+def test_active_sarvam_job_timeout_does_not_fall_back_to_captions(studio, web, work, monkeypatch):
+    from lucid_core import ytdlp
+
+    video_id = ingest(studio).json()["video_id"]
+    work()
+    batch = SarvamBatch(web)
+    monkeypatch.setattr(transcribe, "SARVAM_GIVE_UP_SEC", -1)
+    batch.on_status = lambda: setattr(batch, "state", "Running" if batch.started else "Accepted")
+    monkeypatch.setattr(ytdlp, "captions", lambda *_: ("en", '{"events":[]}'))
+    with write_session() as session:
+        user_id = session.get(Video, video_id).user_id
+        job = Job(
+            user_id=user_id,
+            video_id=video_id,
+            kind="transcribe",
+            status="queued",
+            params={"engines": ["sarvam", "captions"], "model_id": "gemini:gemini-3.5-flash-lite"},
+            estimated_micro_usd=50_000,
+        )
+        session.add(job)
+        session.flush()
+        job_id = job.id
+    work()
+    got = studio.get(f"/api/jobs/{job_id}").json()
+    assert (got["status"], got["error_code"]) == ("failed", "provider_timeout")
+
+
+def test_sarvam_404_status_clears_checkpoint(studio, web, work, monkeypatch):
+    video_id = ingest(studio).json()["video_id"]
+    work()
+    batch = SarvamBatch(web)
+    monkeypatch.setattr(transcribe, "SARVAM_GIVE_UP_SEC", -1)
+    batch.on_status = lambda: setattr(batch, "state", "Running" if batch.started else "Accepted")
+    made = studio.post(f"/api/videos/{video_id}/transcribe", json={"engine": "sarvam"}).json()
+    work()
+    with read_session() as session:
+        provider_job_id = session.get(Job, made["job_id"]).provider_job_id
+        assert provider_job_id
+    web.on("GET", f"{transcribe.SARVAM_BATCH}/{provider_job_id}/status", httpx.Response(404))
+    studio.post(f"/api/jobs/{made['job_id']}/retry", json={})
+    work()
+    with read_session() as session:
+        assert session.get(Job, made["job_id"]).provider_job_id is None
+
+
+def test_expire_metadata_retries_temporary_error_and_handles_bad_oembed(studio, web):
+    from lucid_core import youtube
+    from lucid_core.models import now
+
+    video_id = ingest(studio).json()["video_id"]
+    with write_session() as session:
+        session.get(Video, video_id).metadata_expires_at = 1
+    web.on("GET", f"{YT_API}/videos", httpx.Response(503))
+    web.on("GET", youtube.OEMBED, httpx.Response(200, text="<html>not json</html>"))
+    assert youtube.oembed(YT_URL) is None
+    pipeline.prune()
+    with read_session() as session:
+        video = session.get(Video, video_id)
+        assert video.title == "YouTube video"
+        assert video.metadata_expires_at and video.metadata_expires_at > now() + 3000
+
+    with write_session() as session:
+        session.get(Video, video_id).metadata_expires_at = 1
+    web.on("GET", f"{YT_API}/videos", httpx.Response(200, json={"items": []}))
+    pipeline.prune()
+    with read_session() as session:
+        assert session.get(Video, video_id).metadata_expires_at is None

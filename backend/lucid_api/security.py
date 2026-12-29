@@ -76,16 +76,17 @@ def bootstrap_owner() -> None:
             session.execute(delete(LoginSession).where(LoginSession.user_id == user.id))
 
 
-def check_rate_limit(key: str) -> None:
+def check_rate_limit(key: str, limit: int | None = None) -> None:
     """Sliding window over recent attempts, stored in the database so restarts don't reset it."""
     settings = get_settings()
+    cap = settings.login_rate_limit if limit is None else limit
     window_start = now() - settings.login_rate_window_sec
     with write_session() as session:
         session.execute(delete(LoginAttempt).where(LoginAttempt.at <= window_start))
         count, oldest = session.execute(
             select(func.count(), func.min(LoginAttempt.at)).where(LoginAttempt.key == key)
         ).one()
-        if count < settings.login_rate_limit:
+        if count < cap:
             session.add(LoginAttempt(key=key, at=now()))
             return
     wait = max(1, oldest - window_start)

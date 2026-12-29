@@ -116,7 +116,9 @@ def _signed_in(user: User, response: Response) -> SessionOut:
 def login(body: Login, request: Request, response: Response) -> SessionOut:
     check_origin(request)
     email = body.email.strip().lower()
-    rate_key = f"{_client_ip(request)}|{email}"
+    ip = _client_ip(request)
+    rate_key = f"{ip}|{email}"
+    check_rate_limit(f"ip|{ip}", limit=get_settings().login_rate_limit * 4)
     check_rate_limit(rate_key)
     with read_session() as session:
         user = session.scalar(select(User).where(User.email == email))

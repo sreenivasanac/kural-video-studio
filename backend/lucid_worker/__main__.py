@@ -64,8 +64,11 @@ def main() -> None:
         try:
             jobs.heartbeat(worker_id)
             if time.monotonic() - pruned_at > PRUNE_EVERY_SEC:
-                budget.settle_abandoned()
-                pipeline.prune()
+                try:
+                    budget.settle_abandoned()
+                    pipeline.prune()
+                except Exception:
+                    log.exception("Maintenance failed; jobs continue")
                 pruned_at = time.monotonic()
             if work_once(worker_id):
                 continue

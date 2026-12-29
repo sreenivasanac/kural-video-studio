@@ -13,7 +13,7 @@ export type Paid = <T>(run: (confirmedMax?: number) => Promise<T>) => Promise<T 
 const Context = createContext<Paid | null>(null);
 
 export function PaidProvider({ children }: { children: ReactNode }) {
-  const [question, setQuestion] = useState<Question | null>(null);
+  const [queue, setQueue] = useState<Question[]>([]);
 
   const paid = useCallback<Paid>(async (run) => {
     let confirmed: number | undefined;
@@ -23,14 +23,23 @@ export function PaidProvider({ children }: { children: ReactNode }) {
       } catch (error) {
         if (!(error instanceof ApiError) || !["needs_confirmation", "over_cap"].includes(error.code)) throw error;
         const { detail } = error;
-        const yes = await new Promise<boolean>((answer) => setQuestion({ detail, answer }));
-        setQuestion(null);
+        const yes = await new Promise<boolean>((resolve) => {
+          const entry: Question = {
+            detail,
+            answer: (ok) => {
+              setQueue((items) => items.filter((item) => item !== entry));
+              resolve(ok);
+            },
+          };
+          setQueue((items) => [...items, entry]);
+        });
         if (!yes || detail.code === "over_cap") return null;
         confirmed = detail.estimated_micro_usd ?? undefined;
       }
     }
   }, []);
 
+  const question = queue[0] ?? null;
   const detail = question?.detail;
   const close = () => question?.answer(false);
   return (

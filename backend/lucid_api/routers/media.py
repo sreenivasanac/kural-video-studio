@@ -235,20 +235,25 @@ def _finish_upload(row: UploadSession, model: Model, body: CompleteIn, user_id: 
         user_id, body.engine, "upload", duration, language is not None, model, True
     )
 
-    with write_session() as session:
-        if row.video_id:
-            video = own_video(session, row.video_id, user_id)
-        else:
-            video = Video(user_id=user_id, platform="upload", source_id=row.id, title=title)
-            session.add(video)
-        video.native_lang, video.indic_mode = language, language is not None
-        video.duration_sec = round(duration)
-        session.flush()
-        provider, agreed = params["engines"][0], body.confirmed_max_micro_usd
-        job = jobs.enqueue(session, video, "ingest", params, provider, cost, agreed)
-        media.store_artifact(session, user_id, video.id, joined, checksum)
-        done = session.get_one(UploadSession, row.id)
-        done.status = "complete"
+    staged = media.prepare_artifact(joined, checksum, facts)
+    try:
+        with write_session() as session:
+            if row.video_id:
+                video = own_video(session, row.video_id, user_id)
+            else:
+                video = Video(user_id=user_id, platform="upload", source_id=row.id, title=title)
+                session.add(video)
+            video.native_lang, video.indic_mode = language, language is not None
+            video.duration_sec = round(duration)
+            session.flush()
+            provider, agreed = params["engines"][0], body.confirmed_max_micro_usd
+            job = jobs.enqueue(session, video, "ingest", params, provider, cost, agreed)
+            media.record_artifact(session, user_id, video.id, staged)
+            done = session.get_one(UploadSession, row.id)
+            done.status = "complete"
+    except BaseException:
+        staged.target.unlink(missing_ok=True)
+        raise
     return IngestOut(video_id=video.id, job_id=job.id, duplicate=False)
 
 

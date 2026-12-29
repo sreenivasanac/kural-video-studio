@@ -305,3 +305,46 @@ def test_short_breaths_in_an_hour_long_talk_are_not_drawn_as_pauses():
     # One bar covers 25 s here. A 1 s breath every 10 s must not turn nonstop talk into a pause.
     talk = ([1000] * 180 + [2] * 20) * 350
     assert not any(bar["pause"] for bar in media.bars_from_peaks(talk)["bars"])
+
+
+def test_prepare_artifact_moves_before_db_and_caller_can_clean_up(api, clips, tmp_path):
+    import shutil
+
+    copy = tmp_path / "outside.mp4"
+    shutil.copy(clips["video"], copy)
+    staged = media.prepare_artifact(copy)
+    assert not copy.exists() and staged.target.exists()
+    staged.target.unlink()
+    assert not staged.target.exists()
+
+
+def test_worker_continues_claiming_when_maintenance_fails(monkeypatch):
+    from lucid_worker import __main__ as worker
+
+    claimed = []
+
+    def boom():
+        raise RuntimeError("bad oembed")
+
+    class OneShot:
+        def __init__(self):
+            self.stopped = False
+
+        def is_set(self):
+            return self.stopped
+
+        def set(self):
+            self.stopped = True
+
+        def wait(self, _):
+            self.stopped = True
+
+    monkeypatch.setattr(worker, "migrate", lambda: None)
+    monkeypatch.setattr(type(worker.get_settings()), "validate_startup", lambda _self: None)
+    monkeypatch.setattr(worker.jobs, "heartbeat", lambda *_: None)
+    monkeypatch.setattr(worker.budget, "settle_abandoned", lambda: None)
+    monkeypatch.setattr(worker.pipeline, "prune", boom)
+    monkeypatch.setattr(worker, "work_once", lambda wid: (claimed.append(wid), False)[1])
+    monkeypatch.setattr(worker.threading, "Event", OneShot)
+    worker.main()
+    assert len(claimed) == 1

@@ -183,7 +183,12 @@ def _sarvam_batch(
     asked_to_start = False
     deadline = time.monotonic() + SARVAM_GIVE_UP_SEC
     while True:
-        status = call("GET", f"/{job_id}/status")
+        try:
+            status = call("GET", f"/{job_id}/status")
+        except LucidError as error:
+            if error.code == "provider_failed" and "(error 404)" in error.message:
+                job.checkpoint(None, {})
+            raise
         state = status.get("job_state", "")
         if state in ("Completed", "PartiallyCompleted"):
             break
@@ -225,12 +230,15 @@ def clock_seconds(stamp: str) -> float | None:
     return total
 
 
-def window_segments(raw: list[dict[str, str]], start: float, end: float) -> list[Word]:
+def window_segments(
+    raw: list[dict[str, str]], start: float, end: float, relative: bool = False
+) -> list[Word]:
     """Gemini's segments for one window, with bad or out-of-order times removed."""
     timed = [(clock_seconds(s.get("start", "")), " ".join(s.get("text", "").split())) for s in raw]
     kept = [(t, text) for t, text in timed if t is not None and text]
-    # It is asked for times from the start of the video, but may count from the window instead.
-    if start and kept and max(t for t, _ in kept) <= end - start and kept[0][0] < start:
+    # Audio clips always count from 0. YouTube links are asked for full-video times, though Gemini
+    # may count from the window start instead.
+    if start and kept and (relative or (max(t for t, _ in kept) <= end - start and kept[0][0] < start)):
         kept = [(t + start, text) for t, text in kept]
     result: list[Word] = []
     for t, text in kept:
@@ -274,6 +282,7 @@ def _gemini(
     source: str,
     job: Progress,
     parts: Callable[[float, float], list[dict[str, Any]]],
+    relative: bool = False,
 ) -> Result:
     """Read each window, keeping finished ones in the job so a retry doesn't pay for them again."""
     windows = _windows(duration)
@@ -326,7 +335,7 @@ def _gemini(
 
     pieces: list[Word] = []
     for i, (start, end) in enumerate(windows):
-        pieces += window_segments(done[str(i)]["segments"], start, end)
+        pieces += window_segments(done[str(i)]["segments"], start, end, relative=relative)
     if not pieces:
         raise no_speech()
     return Result(engine, done["0"].get("language"), paragraphs(pieces), approx=True)
@@ -376,4 +385,4 @@ def gemini_audio(
         data = base64.b64encode(clip.read_bytes()).decode()
         return [{"inlineData": {"mimeType": "audio/mpeg", "data": data}}]
 
-    return _gemini("gemini-audio", key, model, duration, "clip", job, parts)
+    return _gemini("gemini-audio", key, model, duration, "clip", job, parts, relative=True)

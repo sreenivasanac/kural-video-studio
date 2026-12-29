@@ -47,9 +47,11 @@ def oembed(url: str) -> VideoInfo | None:
         data = http.request(
             "youtube", "GET", OEMBED, params={"url": url, "format": "json"}, timeout=10
         ).json()
-    except LucidError:
+    except (LucidError, ValueError):
         return None
-    return VideoInfo(title=data["title"], channel=data.get("author_name", ""))
+    if not isinstance(data, dict) or not isinstance(data.get("title"), str):
+        return None
+    return VideoInfo(title=data["title"], channel=str(data.get("author_name") or ""))
 
 
 def unlisted() -> LucidError:

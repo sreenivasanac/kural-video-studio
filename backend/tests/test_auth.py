@@ -80,6 +80,13 @@ def test_eleventh_attempt_in_the_window_is_limited(anon):
     assert login(anon, email="other@example.test").status_code == 401
 
 
+def test_ip_rate_limit_stops_spraying_across_emails(anon):
+    statuses = [login(anon, "nope", email=f"u{i}@example.test").status_code for i in range(40)]
+    assert statuses == [401] * 40
+    blocked = login(anon, "nope", email="fresh@example.test")
+    assert (blocked.status_code, code(blocked)) == (429, "rate_limited")
+
+
 def test_cookie_mutations_need_the_csrf_token_and_our_origin(api):
     body = {"name": "x", "scopes": ["read"]}
     token = api.headers.pop("X-CSRF-Token")

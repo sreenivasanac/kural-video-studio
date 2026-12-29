@@ -10,6 +10,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from lucid_core import media
 from lucid_core.config import get_settings
 from lucid_core.errors import LucidError
 
@@ -135,7 +136,13 @@ def download_audio(url: str, folder: Path) -> Path:
 def download_video(url: str, folder: Path) -> Path:
     """Up to 720p H.264 MP4, which every browser can play and seek."""
     wanted = "bv*[height<=720][vcodec^=avc1]+ba[ext=m4a]/b[height<=720][ext=mp4]/b[ext=mp4]"
-    return _download(url, folder, ["-f", wanted, "--merge-output-format", "mp4"])
+    path = _download(url, folder, ["-f", wanted, "--merge-output-format", "mp4"])
+    if media.probe(path)["kind"] != "video":
+        for leftover in folder.glob("source.*"):
+            leftover.unlink(missing_ok=True)
+        limit = f"{get_settings().upload_max_mb}M"
+        raise LucidError(422, "too_large", f"That video is larger than {limit}B.")
+    return path
 
 
 def captions(url: str, folder: Path) -> tuple[str, str] | None:

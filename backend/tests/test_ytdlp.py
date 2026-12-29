@@ -77,3 +77,14 @@ def test_errors_are_named_and_raw_output_is_not_shown(ran, stderr, code):
         ytdlp.run([], URL)
     assert error.value.code == code
     assert "ERROR" not in error.value.message
+
+
+def test_download_video_rejects_audio_only_leftover(monkeypatch, tmp_path):
+    audio_file = tmp_path / "source.mp4"
+    audio_file.write_bytes(b"fake")
+    monkeypatch.setattr(ytdlp, "_download", lambda *_: audio_file)
+    monkeypatch.setattr(ytdlp.media, "probe", lambda *_: {"kind": "audio"})
+    with pytest.raises(LucidError) as error:
+        ytdlp.download_video(URL, tmp_path)
+    assert error.value.code == "too_large"
+    assert not audio_file.exists()

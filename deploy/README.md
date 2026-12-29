@@ -1,6 +1,6 @@
 # Deploy templates
 
-Templates for one Linux server behind nginx. Nothing here has been deployed yet: the paths assume a user called `agent` and a checkout at `/home/agent/apps/lucid`.
+Templates for one Linux server behind nginx. Nothing here has been deployed yet: the units run as a dedicated unprivileged `lucid` user from `/opt/lucid` with `ProtectHome=true`.
 
 | File | What it is | Listens on | Memory limit |
 | --- | --- | --- | --- |
@@ -12,11 +12,12 @@ Templates for one Linux server behind nginx. Nothing here has been deployed yet:
 
 ## Order of work
 
-1. `cd backend && uv sync --no-dev`, and `pnpm install && pnpm build` at the root.
-2. Create `backend/data`. The services can write there and nowhere else.
-3. Copy `.env.example` to `.env`, `chmod 600 .env`, and fill in the sign-in block. In hosted mode the API stops with the names of any missing values.
-4. Install the units, then `curl -s http://127.0.0.1:8085/api/health`. Expect `"ok":true` and `"worker_alive":true`.
-5. Install the nginx site, run `sudo nginx -t`, reload.
+1. Create the dedicated `lucid` system user and `/opt/lucid` (owned by `lucid:lucid`, with `yt-dlp` under `/opt/lucid/bin` and the plugin under `/opt/lucid/ytdlp-plugins`).
+2. `cd backend && uv sync --no-dev`, and `pnpm install && pnpm build` at the root.
+3. Create `backend/data`. The services can write there and nowhere else.
+4. Copy `.env.example` to `.env`, `chmod 600 .env`, and fill in the sign-in block. In hosted mode the API stops with the names of any missing values.
+5. Install the units, then `curl -s http://127.0.0.1:8085/api/health`. Expect `"ok":true` and `"worker_alive":true`.
+6. Install the nginx site, run `sudo nginx -t`, reload.
 
 `setup-warp-proxy.sh` is optional. Read its header first: a wrong WARP mode takes over the server's routes and cuts SSH.
 
@@ -44,4 +45,4 @@ Cookies are never used.
 - `warp-svc` in proxy mode on 127.0.0.1:40000. Routes and DNS were the same before and after.
 - Deno 2.9.10 at `/usr/local/bin/deno`.
 - `bgutil-pot.service` v2.0.2, code in `/opt/bgutil-pot`.
-- The yt-dlp plugin at `/home/agent/.config/yt-dlp/plugins/bgutil-ytdlp-pot-provider.zip`. Lucid runs yt-dlp with an empty home folder, so `LUCID_YTDLP_PLUGIN_DIR` has to name that folder.
+- The yt-dlp plugin was placed at `/home/agent/.config/yt-dlp/plugins/bgutil-ytdlp-pot-provider.zip` during Step 0 testing; copy it to `/opt/lucid/ytdlp-plugins/` when deploying under the `lucid` user. Lucid runs yt-dlp with an empty home folder, so `LUCID_YTDLP_PLUGIN_DIR` has to name that folder.

@@ -58,3 +58,27 @@ test("other errors reach the page", async () => {
   await userEvent.click(screen.getByText("Go"));
   await vi.waitFor(() => expect(ended).toHaveBeenCalledWith("Error: Broken"));
 });
+
+test("queues concurrent confirmations so both requests resolve", async () => {
+  const results: Array<string | null> = [];
+  function Dual() {
+    const paid = usePaid();
+    const run = (label: string, micro: number) =>
+      paid(async (confirmed?: number) => {
+        if (confirmed === undefined) throw refusal("needs_confirmation", micro);
+        return `${label}:${confirmed}`;
+      }).then((value) => results.push(value));
+    return (
+      <button onClick={() => { void run("a", 260_000); void run("b", 310_000); }}>
+        Both
+      </button>
+    );
+  }
+  render(<PaidProvider><Dual /></PaidProvider>);
+  await userEvent.click(screen.getByText("Both"));
+  await screen.findByRole("dialog", { name: "Spend about $0.26?" });
+  await userEvent.click(screen.getByRole("button", { name: "Go ahead" }));
+  await screen.findByRole("dialog", { name: "Spend about $0.31?" });
+  await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  await vi.waitFor(() => expect(results).toEqual(["a:260000", null]));
+});

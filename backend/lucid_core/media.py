@@ -7,6 +7,7 @@ import json
 import shutil
 import subprocess
 from array import array
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -103,30 +104,65 @@ def file_sha256(path: Path) -> str:
         return hashlib.file_digest(file, "sha256").hexdigest()
 
 
-def store_artifact(
-    session: Session, user_id: str, video_id: str, source: Path, sha256: str | None = None
-) -> MediaArtifact:
-    """Validate a file, move it into the media folder and record it."""
-    facts = probe(source)
+@dataclass(frozen=True)
+class StagedArtifact:
+    id: str
+    kind: str
+    mime_type: str
+    file_path: str
+    sha256: str
+    size_bytes: int
+    duration_ms: int
+    target: Path
+
+
+def prepare_artifact(
+    source: Path, sha256: str | None = None, facts: dict[str, Any] | None = None
+) -> StagedArtifact:
+    """Validate, hash and move a file into the media folder without holding a DB write lock."""
+    info = facts if facts is not None else probe(source)
     artifact_id = new_id()
-    relative = f"artifacts/{artifact_id}.{facts['suffix']}"
+    relative = f"artifacts/{artifact_id}.{info['suffix']}"
     target = get_settings().media_dir / relative
     target.parent.mkdir(parents=True, exist_ok=True)
     checksum, size = sha256 or file_sha256(source), source.stat().st_size
     shutil.move(source, target)
-    row = MediaArtifact(
+    return StagedArtifact(
         id=artifact_id,
-        user_id=user_id,
-        video_id=video_id,
-        kind=facts["kind"],
-        mime_type=facts["mime_type"],
+        kind=info["kind"],
+        mime_type=info["mime_type"],
         file_path=relative,
         sha256=checksum,
         size_bytes=size,
-        duration_ms=facts["duration_ms"],
+        duration_ms=info["duration_ms"],
+        target=target,
+    )
+
+
+def record_artifact(
+    session: Session, user_id: str, video_id: str, staged: StagedArtifact
+) -> MediaArtifact:
+    """Insert a previously prepared artifact inside an active write transaction."""
+    row = MediaArtifact(
+        id=staged.id,
+        user_id=user_id,
+        video_id=video_id,
+        kind=staged.kind,
+        mime_type=staged.mime_type,
+        file_path=staged.file_path,
+        sha256=staged.sha256,
+        size_bytes=staged.size_bytes,
+        duration_ms=staged.duration_ms,
     )
     session.add(row)
     return row
+
+
+def store_artifact(
+    session: Session, user_id: str, video_id: str, source: Path, sha256: str | None = None
+) -> MediaArtifact:
+    """Validate a file, move it into the media folder and record it."""
+    return record_artifact(session, user_id, video_id, prepare_artifact(source, sha256))
 
 
 def artifact_path(row: MediaArtifact) -> Path:
