@@ -169,6 +169,7 @@
   .card-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   .card-text b { display: -webkit-box; font-weight: 600; line-height: 1.35; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   .card-text > span { display: block; }
+  .card-text > .quiet { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .card-text .card-match { display: -webkit-box; margin-top: 4px; color: var(--ink-3); font-size: 14px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   .card-state { margin-top: 2px; color: var(--time); font-size: 13.5px; }
   .card-state.bad { color: var(--bad); }

@@ -162,7 +162,7 @@
   .dialog-text { margin-top: 8px; color: var(--ink-3); }
 
   /* Companion */
-  .comp { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--panel); }
+  .comp { display: flex; flex-direction: column; min-width: 0; min-height: 0; container: companion / inline-size; background: var(--panel); }
   .comp-body { display: flex; flex-direction: column; flex: 1; min-height: 0; }
   .comp-bar { display: flex; align-items: center; gap: 4px; padding: 8px; border-bottom: 1px solid var(--line); flex: none; }
   .comp-tabs { display: flex; gap: 2px; flex: 1; min-width: 0; }
@@ -243,11 +243,13 @@
     .selects .sel { flex: 1 1 auto; padding: 0 7px 0 10px; }
     button.t { padding-block: 10px; margin-block: -10px; }
   }
-  @media (max-width: 380px) {
-    /* Also what a 200% zoom looks like: let the actions drop below the tabs. */
+  /* A narrow panel (a phone, or 200% zoom): let the actions drop below the tabs. */
+  @container companion (max-width: 375px) {
     .comp-bar { flex-wrap: wrap; }
     .comp-tabs { flex-basis: 100%; }
     .comp-acts { margin-left: auto; border-left: 0; }
+  }
+  @container companion (max-width: 330px) {
     .selects { flex-wrap: wrap; }
   }
   @media (prefers-reduced-motion: reduce) {

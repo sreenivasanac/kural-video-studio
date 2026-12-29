@@ -73,7 +73,8 @@ export default function Settings() {
   const chosen = settings?.default_model ?? "";
   const options = writers.map((model) => ({ value: model.id, label: model.label }));
   if (chosen && !options.some((option) => option.value === chosen)) {
-    options.unshift({ value: chosen, label: `${chosen.split(":")[1]} (not available)` });
+    const name = models.find((model) => model.id === chosen)?.label ?? chosen.split(":")[1];
+    options.unshift({ value: chosen, label: `${name} (not available)` });
   }
 
   return (
