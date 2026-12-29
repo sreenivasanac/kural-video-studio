@@ -1,185 +1,101 @@
-# Kural Video Studio
+# Lucid
 
-Kural Video Studio turns long-form YouTube and X videos into code-mixed transcripts, structured summaries, natural breath-preserving Car M4A and MP4 pacing, and opt-in voice conversion. It is built for listeners who follow multilingual Indian discourses (English, Hinglish, Tanglish, Tamil, Hindi, and Sanskrit) and want control over models, pacing, privacy, and spend.
+Lucid turns a long YouTube or X video into key ideas, a summary you can click through, what viewers said, and a transcript in Tamil, Hindi, Sanskrit or English, all beside the playing video. It is a web app you run yourself with your own model keys.
 
-- Web app: `https://kural.pragnyalabs.com`
-- Source code: `https://github.com/sreenivasanac/kural-video-studio`
-- Browser extension: unpacked Chrome and Comet MV3 side panel in `apps/extension/dist`
+Version 2 is not deployed yet. The previous version (tag `v1-archive`) is still live at [kural.pragnyalabs.com](https://kural.pragnyalabs.com).
 
-## Screenshots
+![A talk open in Lucid: the YouTube player with a map of speech and pauses under it, and the key ideas beside it](docs/screenshots/video-light.webp)
 
-All screenshots below show synthetic sample discourse data.
-
-| Landing page | Studio Read (desktop) |
+| Homepage, dark | Transcript |
 | --- | --- |
-| ![Kural Video Studio landing page with interactive multi-script demo and cadence preview](docs/screenshots/landing-desktop.png) | ![Kural Studio Read workspace showing synchronized transcript, source monitor, and Discourse Study Notes summary](docs/screenshots/studio-read-desktop.png) |
-| **Studio Pace (desktop)** | **Studio Voice (desktop)** |
-| ![Kural Studio Pace workspace with breath-preserving sliders, queued Car M4A jobs, and private RSS feed](docs/screenshots/studio-pace-desktop.png) | ![Kural Studio Voice workspace showing mandatory 30-second sample preview and explicit dollar confirmation gate](docs/screenshots/studio-voice-desktop.png) |
+| ![Homepage with a real talk playing beside its insights](docs/screenshots/home-dark.webp) | ![Transcript with buttons for Codemix, Native, Translit and English](docs/screenshots/transcript-dark.webp) |
 
-| Studio Read (390px phone) | Car Listen (390px phone) | Chrome / Comet side panel (380px) |
-| --- | --- | --- |
-| ![Kural Studio Read view on a 390px phone screen with mobile mode strip and transcript rows](docs/screenshots/studio-read-mobile.png) | ![Kural Studio Car Listen view on a 390px phone screen with large play and skip controls](docs/screenshots/studio-car-mobile.png) | ![Kural 380px Chrome and Comet MV3 side panel in Read mode with Tamil and English transcript cues](docs/screenshots/extension-sidepanel.png) |
+![Homepage, a video and library search on a phone](docs/screenshots/phone.webp)
 
-## Features
+## Why
 
-- Read workspace with four script views (`codemix`, `native`, `translit`, `english`), clickable timestamp rows, structured summaries, chapters, keyterm packs, grounded Q&A, SQLite FTS5 search, and Markdown, SRT, VTT, and JSON exports.
-- Indic ASR router supporting free YouTube and X caption capture first, then pluggable adapters for Sarvam `saaras:v4` (`codemix`, REST up to 30 s, Batch up to 2 hours, up to 50 keyterms per request), Gemini, local AI4Bharat IndicConformer, Shruti, and Kapture V3.
-- Strictly ToS-safe LLM router restricted by an allowlist and CI test to official BYOK API keys (OpenAI, Anthropic, Gemini, OpenRouter), official Sign in with ChatGPT PKCE, unmodified local `claude -p`, Ollama, LM Studio, and macOS Apple Foundation Models / MLX.
-- Natural pacing across three tiers: live browser pitch-safe silence ramping at $0 inside the Chrome and Comet extension, rendered breath-preserving MP4 and `-16 LUFS` Car M4A exports with a private token-gated podcast RSS feed, and syllable-rate adaptive tempo planning.
-- Isolated `kural_voice` package and Voice tab supporting ElevenLabs Voice Changer v2, Sarvam Dub, Krisp Accent Conversion, Fish Audio S2.1 Pro, and opt-in serverless GPU lip-sync (`MuseTalk 1.5` or HeyGen). Full paid renders require a completed 30-second preview asset, a signed 15-minute one-time confirmation token, and a SQLite `CHECK` constraint enforcing both columns.
-- Seven configurable v1 areas across three layers (system defaults, global settings, channel presets, quick presets, and per-video overrides): channel presets and keyterm packs, prompt templates, per-device module visibility (`extension_desktop`, `web_desktop`, `pwa_mobile`), fine-grained pacing sliders, Car M4A and RSS export settings, per-job cost caps with hybrid compute routing, and playlist/channel batch queues.
+An hour-long discourse in mixed Tamil and English is hard to skim. YouTube's captions garble the Sanskrit, and most summarizers assume the talk is in English and hide which model they used and what it cost. Lucid keeps the languages as spoken, links each point to its moment in the video, and shows the price before it spends.
 
-Obsidian and Kosha one-click exports are deferred past v1.
+## What it does
 
-## Status
+- Insights, summary, viewer comments and transcript sit in four tabs beside the player. Clicking a time jumps the video there.
+- For talks in Indian languages the transcript has four views: as spoken, in the original script, in Latin letters, and in English.
+- You can ask a question about a talk. The answer cites the moments it came from.
+- Library search covers titles and everything said.
+- You choose the model for each video: Gemini, Claude, GPT, or a local model through Ollama or LM Studio.
+- Steps over $0.25 ask first, and spending stops at $15 a month. You can change both limits.
+- Files upload in pieces and carry on after a dropped connection.
+- Dark and light themes, keyboard control, and passkey sign-in.
 
-Milestones 1 through 4 are complete and live at `https://kural.pragnyalabs.com` (Hetzner CX33, `127.0.0.1:8080`, systemd `kural-video-studio.service`, `MemoryMax=1536M`).
+## How it works
 
-Verified live on `https://kural.pragnyalabs.com` (2026-12-26, `$0.00` live API spend):
+```mermaid
+flowchart LR
+    A[Video address] --> B[Title, chapters, comments]
+    U[Your own file] --> D
+    A --> C{Transcript}
+    C --> E[Captions]
+    C --> G[Gemini reads the video address]
+    C --> D[Sarvam listens to the audio]
+    B --> M[The model you picked]
+    E --> M
+    G --> M
+    D --> M
+    M --> R[Insights, summary, answers]
+```
 
-- HTTPS and headers: `GET /` returned HTTP `200` (`ttfb=0.897s`), `Cache-Control: no-cache, no-transform`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, and CSP. `/docs` falls back to the SPA without exposing Swagger UI.
-- Health and memory: `/api/health` returned `status="ok"`, `dev_mode=false`, `database="ok"`, `ffmpeg` available, and `yt-dlp` available (`~/.local/bin/yt-dlp`); systemd RSS sat at `117.7 MiB` out of `1536 MiB`.
-- Live Playwright and Umami: desktop (`1440x900`, `/` loaded in `3287ms`) and phone (`390x844`, `/` loaded in `1608ms`) checks passed interactive demo switching, real `/login` sign-in, all 6 Studio routes (`/app?mode=read|pace|voice|car|queue|settings`), and logout with `0` console/page/HTTP errors and `0` horizontal overflows. First-party Umami `/u/p.js` returned HTTP `200`, `/u/e` succeeded (`2xx`), and Postgres recorded the test visit.
-
-Verified in Milestone 4 (building on Milestones 1 through 3):
-
-- Backend tests and contract: `uv run pytest -v` passed 82/82 tests, adding coverage for production secret-key and user startup guards, `kural-hash-password --stdin`, Alembic `0001 -> 0003` upgrade/downgrade/re-upgrade, WebAuthn passkey register/list/login/delete with replay, expiry, duplicate (`409`), cross-user challenge rejection, zero-counter (`0 -> 0`) and monotonic concurrent `sign_count` guards, PAT scope enforcement (`read`, `ingest`, `pace`, `voice`, `admin`, with self-revocation allowed and `car_m4a` queue checks), and production SPA serving with `Cache-Control: no-cache, no-transform`, CSP, security headers, and env-gated Umami `/u/p.js` injection. `uv run ruff check .` reported 0 errors; `openapi.json` exports OpenAPI 3.1.0 with 66 paths.
-- macOS 26 Swift bridge (`native/kural-apple-bridge/`): `swift test` passed 4/4 Swift Testing tests covering constant-time bearer auth, HTTP request parsing, loopback routing, and `FoundationModelsResponder` availability probing.
-- TypeScript and builds: unified `pnpm run typecheck` and `pnpm run build` passed across `packages/shared-types`, `packages/ui`, `apps/web`, and `apps/extension`.
-- Frontend unit tests: `pnpm run test:web` passed 10/10 Vitest tests (including WebAuthn unavailable notice on `/login` and outline Passkeys enrollment controls in Settings); `pnpm run test:ext` passed 18/18 Vitest tests.
-- Unified production Playwright E2E and MV3 extension smoke: Playwright against `kural_api` serving `apps/web/dist` (`127.0.0.1:18080`, temporary SQLite DB, `$0` API spend) checked all 9 routes across `1440x900`, `768x1024`, and `390x844` (27 route-by-viewport checks) with security headers, `no-transform`, and Umami script injection verified, `0` app/page/HTTP errors, and `0` horizontal overflows (only the nginx-only `/u/p.js` script returned 404 locally without the reverse proxy). An unpacked Chrome MV3 extension smoke test loaded `apps/extension/dist` in headless Chromium at `380x760`, switched Read -> Pace -> Settings drawer, and passed with `0` console/page errors and `0` horizontal overflow (`380 / 380`). `impeccable detect --json --changed` reported `0` primary findings (4 pre-existing advisory notes).
-
-Earlier verified milestones:
-
-- Live Sarvam `saaras:v4` spike ([results](docs/research/sarvam-spike-results.md)): 3 real YouTube clips (`R3No-fFeiKs` 25 s Tanglish REST in 2.60 s with 46/46 timed words, `G320aawWnH4` 45 s Tamil Upanyasam 5-step Batch on AWS in 8.64 s with 83/83 timed words, and `kRVveygyTfw` 45 s English and Sanskrit 5-step Batch on AWS in 8.64 s with 111/111 timed words). Total estimated cost: `$0.009905`, with `0` null word timestamps across `240` words.
-- M4 Pro pacing render smoke (`G320aawWnH4` 45 s excerpt, `base_speed=1.25`, `pause_floor_ms=250`, `silence_speed=3.0`): `h264_videotoolbox` detected, `pysilero_vad` ran in `0.13 s` (`11` speech intervals), Car M4A rendered in `1.049 s` (`45,000 ms` to `35,000 ms`, `22.22%` trimmed, `287,104 bytes`, `-16.33 LUFS`).
+Gemini can read a public YouTube video from its address, so most videos need no download. When audio is needed, yt-dlp fetches it without cookies or an account. YouTube refuses that from most server addresses, and then you can set a proxy or upload the file. [deploy/README.md](deploy/README.md) has the measurements.
 
 ## Quick start
 
-Prerequisites: Node.js 22+, `pnpm` 12, Python 3.12, and `uv`.
+You need Node 22 or newer, [pnpm](https://pnpm.io), [uv](https://docs.astral.sh/uv/), ffmpeg and yt-dlp.
 
-```bash
-git clone https://github.com/sreenivasanac/kural-video-studio.git
-cd kural-video-studio
-pnpm install
-```
-
-Start the FastAPI backend in dev mode (bootstraps a local owner account at `admin@kural.local` / `kural-dev-password`):
-
-```bash
-cd backend
-uv sync
-KURAL_DEV_MODE=true uv run uvicorn kural_api.main:app --host 127.0.0.1 --port 8080
-```
-
-In a second terminal, start the web app (proxies `/api` and `/rss` to `127.0.0.1:8080`):
-
-```bash
-pnpm run dev:web
-```
-
-Open `http://localhost:5173/login`, sign in with `admin@kural.local` / `kural-dev-password`, and click **Load synthetic demo discourses** to populate the local SQLite database. Using `localhost` (instead of `127.0.0.1`) also allows local WebAuthn passkey enrollment.
-
-### Load the Chrome or Comet side panel extension
-
-```bash
-pnpm run build:ext
-```
-
-1. Open `chrome://extensions` (or Comet extensions) and enable Developer Mode.
-2. Select **Load unpacked** and choose `apps/extension/dist`.
-3. Create a scoped Personal Access Token under Studio **Settings** and paste it into the extension settings drawer.
-4. For direct local Ollama calls from the extension, allow extension origins and restart Ollama:
-
-```bash
-launchctl setenv OLLAMA_ORIGINS "chrome-extension://*,https://kural.pragnyalabs.com,http://localhost:*"
-```
-
-### Run checks
-
-```bash
-pnpm run typecheck
-pnpm run build
-pnpm run test:web
-pnpm run test:ext
-pnpm run test:backend
-cd backend && uv run ruff check . && uv run python -m kural_api.export_openapi
-```
-
-## Repo layout
-
-```text
-apps/
-  web/                React 19 + Vite + Tailwind v4 PWA (/, /login, /app, /states)
-  extension/          Slim Chrome / Comet MV3 side panel (Read + $0 live Pace)
-packages/
-  shared-types/       Zod schemas, typed API client, and synthetic sample data
-  ui/                 Shared Direction A design tokens and React UI components
-backend/
-  kural_core/         Contracts, SQLAlchemy/SQLite WAL models, FTS5, ASR, ToS-safe LLM, budget
-  kural_pacing/       Breath-safe EDL, monotonic time maps, Silero VAD, and FFmpeg/VideoToolbox renderer
-  kural_voice/        Isolated Voice and GPU lip-sync package (imports only kural_core.contracts)
-  kural_api/          FastAPI control plane, render/queue workers, daemon WS hub, SSE, HTTP 206 RSS, OpenAPI exporter
-  kural_daemon/       Local Mac M4 Pro daemon CLI, pairing, local health server, WS worker, and launchd plist
-  alembic/            Database schema migrations (0001_initial_schema, 0002_daemon_pair_tokens, 0003_webauthn_credentials)
-  scripts/            Live Sarvam Indic spike script
-  tests/              Pytest suite (82 tests)
-deploy/               Hetzner CX33 systemd unit, nginx reference config, and deploy.sh
-Dockerfile            Multi-stage container image (web SPA + FastAPI backend)
-docker-compose.yml    Single-container self-host config bound to 127.0.0.1:8080
-native/
-  kural-apple-bridge/ macOS 26 Swift FoundationModels loopback companion bridge (127.0.0.1:8743)
-docs/
-  DESIGN_PLAN.md      Full engineering specification
-  design/             Promoted Direction A prototype, states frames, and archived B/C options
-  research/           Kosha, GitHub, Indic ASR, and product architecture notes
-  screenshots/        Captures from the running M1 app and extension
-DESIGN.md             Extracted visual design system tokens and rules
-PRODUCT.md            Users, jobs, constraints, and product scope
-```
-
-## Deployment
-
-Production deployment (Milestone 4) uses a hybrid layout:
-
-- Control plane on a CPU-only Hetzner CX33 server behind Cloudflare (`kural.pragnyalabs.com`), running `kural_api` under systemd with `MemoryMax=1536M` and listening on `127.0.0.1:8080`.
-- Heavy `h264_videotoolbox` MP4 pacing renders and optional local ASR/LLM work run on a paired Apple Silicon MacBook M4 Pro daemon over Tailscale. When the Mac is asleep, 1080p MP4 jobs wait as `waiting_daemon` while audio-only Car M4A fallback can run with single concurrency on Hetzner CPU.
-- Optional serverless GPU lip-sync (`MuseTalk 1.5`) runs on Modal or RunPod only after explicit user preview and cost confirmation.
-
-Copy `.env.example` to `.env` (kept out of git, `chmod 600` on servers) and populate only the provider keys you enable.
-
-Generate an Argon2id password hash without placing the plaintext password on your command line:
-
-```bash
-(cd backend && uv run kural-hash-password)
-```
-
-For production (`KURAL_DEV_MODE=false`), set a non-default `KURAL_SECRET_KEY` of at least 32 characters and `KURAL_ADMIN_PASSWORD_HASH` before startup. Configure `KURAL_RP_ID`, `KURAL_RP_ORIGINS`, and `KURAL_CORS_ORIGINS` for your domain to enable WebAuthn passkeys.
-
-Self-host with Docker Compose:
-
-```bash
+```sh
+git clone https://github.com/sreenivasanac/lucid.git && cd lucid
+pnpm install && pnpm build
 cp .env.example .env
-# Fill KURAL_SECRET_KEY, KURAL_ADMIN_EMAIL, KURAL_ADMIN_PASSWORD_HASH (wrapped in single quotes: '$argon2id$...' so Compose keeps '$' signs), and provider keys
-docker compose up -d --build
-curl -fsS http://127.0.0.1:8080/api/health
+(cd backend && uv run lucid-hash-password)
 ```
 
-For Hetzner CX33 systemd deployment, `deploy/kural-video-studio.service`, `deploy/nginx-kural.pragnyalabs.com.conf`, and `deploy/deploy.sh` build the SPA locally, sync backend and static assets without touching `.env`, run Alembic migrations, and restart the service behind nginx.
+Put your email and the printed line in `.env`, along with at least one model key. `GEMINI_API_KEY` alone covers public YouTube videos. Then start the two processes, each in its own terminal:
 
-## Sources, credits, and license
+```sh
+cd backend && uv run lucid-api
+cd backend && uv run lucid-worker
+```
 
-Open-source projects and references that inform Kural Video Studio:
+Open http://localhost:8085 in Chrome and sign in. Safari can refuse the sign-in cookie on a plain `http://localhost` address.
 
-- `WyattBlue/auto-editor` (Unlicense), `snakers4/silero-vad` (MIT), `waywardgeek/sonic` (Apache-2.0), and `Signalsmith-Audio/signalsmith-stretch` (MIT) for silence detection and pitch-preserving time stretching.
-- `AI4Bharat/IndicConformerASR` (MIT), `udgamlabs/shruti` (Apache-2.0), and Sarvam AI `saaras:v4` API docs for Indic and code-mixed speech-to-text.
-- `TMElyralab/MuseTalk` (MIT) for opt-in lip-sync planning.
-- `steipete/summarize` (MIT) and `vantezzen/skip-silence` (MIT) as extension reference designs.
-- Licensed under the [MIT License](LICENSE).
+## Status
 
-## What data it stores or sends
+Working: everything listed above, on a computer you own.
 
-- Local SQLite database (WAL mode with FTS5) stores video metadata, transcripts, summaries, channel presets, keyterm packs, prompt templates, device module preferences, job records, hashed session/PAT/RSS tokens, and integer microdollar cost ledger entries.
-- API keys live exclusively in server or local `.env` files and are never exposed to the browser bundle or committed to git.
-- No external API request is made for sample demo playback or `$0` browser pacing. Transcripts, audio, or prompts leave your machine only when you configure and invoke an external provider (such as Sarvam, Gemini, OpenAI, Anthropic, OpenRouter, Supadata, ElevenLabs, Krisp, Fish Audio, Modal, or HeyGen).
-- Voice and GPU lip-sync jobs never send full-length media until you listen to a 30-second preview and submit an explicit signed confirmation token inside your cost cap.
+Planned: a faster MP4 with the pauses trimmed, audio for the car with a private podcast feed, dubbing with Fish Audio and Sarvam voices, playlists, and a Chrome extension. The two audio samples on the homepage were made for it; the app cannot make them yet.
+
+Known gaps:
+
+- X videos have no comments tab, because X offers no free way to read replies.
+- Private, members-only and age-restricted videos cannot be read from their address. Upload the file instead.
+- Unlisted videos are refused. Lucid only opens public links.
+- The map of speech and pauses needs the talk's audio, so a video Gemini read from its address has a plain line instead.
+- One person per installation.
+
+## Your data
+
+Videos, transcripts and answers stay in a SQLite database and a media folder on your machine. Lucid sends transcripts only to the provider whose model you picked. Audio goes to Gemini or Sarvam to be written down, whichever you have a key for, even when you picked another model. Video addresses go to YouTube, X and Gemini. Keys you save in Settings are encrypted, and the page never gets them back. YouTube comments are refreshed or deleted after 30 days.
+
+## Development
+
+```sh
+pnpm test:web && pnpm typecheck
+pnpm test:backend && (cd backend && uv run ruff check .)
+pnpm e2e      # starts Lucid on test data, without any keys
+```
+
+[PRODUCT.md](PRODUCT.md) says who it is for, [DESIGN.md](DESIGN.md) holds the visual rules, and [docs/DESIGN_PLAN.md](docs/DESIGN_PLAN.md) the full plan.
+
+## Credits
+
+Speech detection is [pysilero-vad](https://github.com/rhasspy/pysilero-vad), PO tokens come from [bgutil-ytdlp-pot-provider](https://github.com/Brainicism/bgutil-ytdlp-pot-provider), and downloads from [yt-dlp](https://github.com/yt-dlp/yt-dlp). The talks on the homepage belong to Dushyanth Sridhar, Swami Sarvapriyananda and Andrej Karpathy, and play from YouTube.
+
+MIT licence.

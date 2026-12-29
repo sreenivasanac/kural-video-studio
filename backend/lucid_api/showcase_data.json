@@ -1,0 +1,4611 @@
+{
+ "videos": [
+  {
+   "video_id": "R3No-fFeiKs",
+   "label": "Tiruppavai, verse 11",
+   "speaker": "Dushyanth Sridhar",
+   "language": "English with Tamil",
+   "native_lang": "ta",
+   "duration_sec": 911,
+   "waveform": {
+    "source": "audio",
+    "bars": [
+     {
+      "level": 3,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 2,
+      "pause": false
+     },
+     {
+      "level": 3,
+      "pause": false
+     },
+     {
+      "level": 3,
+      "pause": false
+     },
+     {
+      "level": 3,
+      "pause": false
+     },
+     {
+      "level": 3,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 3,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 1,
+      "pause": true
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 7,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 8,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 8,
+      "pause": false
+     },
+     {
+      "level": 3,
+      "pause": false
+     },
+     {
+      "level": 7,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 8,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 7,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 7,
+      "pause": false
+     },
+     {
+      "level": 7,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 9,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 8,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 8,
+      "pause": false
+     },
+     {
+      "level": 7,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 7,
+      "pause": false
+     },
+     {
+      "level": 7,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 3,
+      "pause": false
+     },
+     {
+      "level": 2,
+      "pause": false
+     }
+    ]
+   },
+   "summary": {
+    "tldr": "Andal wakes a sleeping friend in the 11th Tiruppavai verse, urging her to join others singing praises of Krishna. The speaker uses the verse to draw parallels between the cow-keeper's qualities and the Lord's auspicious attributes.",
+    "summary": [
+     {
+      "start": 1,
+      "text": "The verse describes a rich cowherd who lets calves drink their share of milk before taking the rest."
+     },
+     {
+      "start": 61,
+      "text": "The speaker links this variety of cattle to the Lord's many groups of auspicious qualities."
+     },
+     {
+      "start": 147,
+      "text": "He cites Rama, who took his army to Lanka to face Ravana in his own land rather than waiting for him."
+     },
+     {
+      "start": 226,
+      "text": "The verse calls the friend blameless and golden-hued, like a creeper, with the body features described in the samudrika shastra."
+     },
+     {
+      "start": 250,
+      "text": "A story is told of Kurukshetra being named Dharmakshetra because a holy land makes even a wrongdoer's act fail."
+     },
+     {
+      "start": 357,
+      "text": "The snake image in the verse is read as the friend's body closing like a snake's hood in an embrace."
+     },
+     {
+      "start": 381,
+      "text": "The peacock comparison is explained by Sri Vaishnava belief that the Lord dances before Mahalakshmi like a peacock opening its feathers."
+     },
+     {
+      "start": 404,
+      "text": "The friends from the neighbourhood have come to sing the praises of Mugilvannan and ask her to join."
+     },
+     {
+      "start": 442,
+      "text": "The verse ends with Andal asking why she still sleeps and inviting her to join the devotional group."
+     }
+    ],
+    "chapters": [
+     {
+      "start": 1,
+      "title": "The Cowherd's Cattle"
+     },
+     {
+      "start": 61,
+      "title": "Qualities of the Lord"
+     },
+     {
+      "start": 147,
+      "title": "Rama and Ravana"
+     },
+     {
+      "start": 226,
+      "title": "Praise of the Friend"
+     },
+     {
+      "start": 250,
+      "title": "Story of Kurukshetra"
+     },
+     {
+      "start": 357,
+      "title": "The Snake's Hood"
+     },
+     {
+      "start": 381,
+      "title": "Peacock Imagery"
+     },
+     {
+      "start": 404,
+      "title": "Call to Join"
+     }
+    ]
+   },
+   "insights": {
+    "insightful": {
+     "groups": [
+      {
+       "heading": "Generosity and courage",
+       "points": [
+        {
+         "spans": [
+          {
+           "text": "The cowherd is ",
+           "kind": "plain"
+          },
+          {
+           "text": "generous to calves",
+           "kind": "key"
+          },
+          {
+           "text": " yet ",
+           "kind": "plain"
+          },
+          {
+           "text": "fierce toward those who obstruct him",
+           "kind": "key"
+          },
+          {
+           "text": ", and the speaker reads both as the Lord's qualities.",
+           "kind": "plain"
+          }
+         ],
+         "start": 91,
+         "question": "What does the cowherd's behaviour show?"
+        },
+        {
+         "spans": [
+          {
+           "text": "Rama attacked Ravana in his own land",
+           "kind": "key"
+          },
+          {
+           "text": " to show that ",
+           "kind": "plain"
+          },
+          {
+           "text": "righteousness can win even on enemy ground",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 147,
+         "question": "What example does the speaker give for fighting an enemy?"
+        }
+       ]
+      },
+      {
+       "heading": "Dharma and holy land",
+       "points": [
+        {
+         "spans": [
+          {
+           "text": "The land of Kurukshetra was made holy so that ",
+           "kind": "plain"
+          },
+          {
+           "text": "even one who attempts wrong is ended",
+           "kind": "key"
+          },
+          {
+           "text": ", which is why it became ",
+           "kind": "plain"
+          },
+          {
+           "text": "Dharmakshetra",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 250,
+         "question": "Why was Kurukshetra called Dharmakshetra?"
+        }
+       ]
+      },
+      {
+       "heading": "The call to join",
+       "points": [
+        {
+         "spans": [
+          {
+           "text": "Andal's core message is that the friend should ",
+           "kind": "plain"
+          },
+          {
+           "text": "join the group",
+           "kind": "key"
+          },
+          {
+           "text": " and ",
+           "kind": "plain"
+          },
+          {
+           "text": "sing the praises of the Lord together",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 442,
+         "question": "What does Andal ask the friend to do?"
+        }
+       ]
+      }
+     ]
+    },
+    "actionable": {
+     "groups": [
+      {
+       "heading": "Read the verse as a call to join the group",
+       "points": [
+        {
+         "spans": [
+          {
+           "text": "Andal uses this pasuram to wake a friend who is a rich man's daughter and urge her to ",
+           "kind": "plain"
+          },
+          {
+           "text": "join the others",
+           "kind": "key"
+          },
+          {
+           "text": ". ",
+           "kind": "plain"
+          },
+          {
+           "text": "Join us and sing the praises of the Lord together",
+           "kind": "quote"
+          },
+          {
+           "text": ", she says.",
+           "kind": "plain"
+          }
+         ],
+         "start": 357,
+         "question": "What is the main message of Tiruppavai verse 11?"
+        },
+        {
+         "spans": [
+          {
+           "text": "The speaker says the friend should ",
+           "kind": "plain"
+          },
+          {
+           "text": "stop sulking",
+           "kind": "key"
+          },
+          {
+           "text": " and ",
+           "kind": "plain"
+          },
+          {
+           "text": "speaking in a sulky way",
+           "kind": "quote"
+          },
+          {
+           "text": ", and ",
+           "kind": "plain"
+          },
+          {
+           "text": "come out to sing",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 404,
+         "question": "What does the speaker say Andal asks her friend to stop doing?"
+        }
+       ]
+      },
+      {
+       "heading": "Notice the image of generosity and courage",
+       "points": [
+        {
+         "spans": [
+          {
+           "text": "The speaker describes a rich man who lets the calves drink their share of milk before taking the rest. This shows ",
+           "kind": "plain"
+          },
+          {
+           "text": "generosity",
+           "kind": "key"
+          },
+          {
+           "text": " and a ",
+           "kind": "plain"
+          },
+          {
+           "text": "humane nature",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 91,
+         "question": "What does the cattle image show about the rich man?"
+        },
+        {
+         "spans": [
+          {
+           "text": "The same man is ",
+           "kind": "plain"
+          },
+          {
+           "text": "firm with anyone who blocks his progress",
+           "kind": "key"
+          },
+          {
+           "text": " and goes to them, which the speaker links to ",
+           "kind": "plain"
+          },
+          {
+           "text": "Rama's conduct",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 147,
+         "question": "How does the speaker link courage with the rich man's character?"
+        }
+       ]
+      },
+      {
+       "heading": "Understand the example of Kurukshetra and the snake",
+       "points": [
+        {
+         "spans": [
+          {
+           "text": "The speaker tells how ",
+           "kind": "plain"
+          },
+          {
+           "text": "Kurukshetra became Dharmakshetra",
+           "kind": "key"
+          },
+          {
+           "text": ". ",
+           "kind": "plain"
+          },
+          {
+           "text": "Kasyapa received the land from Parashurama",
+           "kind": "key"
+          },
+          {
+           "text": ", and ",
+           "kind": "plain"
+          },
+          {
+           "text": "a male snake that tried to break the holy ground was killed",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 277,
+         "question": "Why did the speaker tell the story of Kurukshetra?"
+        }
+       ]
+      },
+      {
+       "heading": "Carry the lesson of Rama into daily life",
+       "points": [
+        {
+         "spans": [
+          {
+           "text": "The speaker says each generation should ",
+           "kind": "plain"
+          },
+          {
+           "text": "discuss, read and enjoy Rama",
+           "kind": "key"
+          },
+          {
+           "text": ", and ",
+           "kind": "plain"
+          },
+          {
+           "text": "live by the ideals",
+           "kind": "key"
+          },
+          {
+           "text": " with which Lord Rama lived.",
+           "kind": "plain"
+          }
+         ],
+         "start": 676,
+         "question": "What should listeners do with the example of Rama?"
+        }
+       ]
+      }
+     ]
+    },
+    "study": {
+     "groups": [
+      {
+       "heading": "The verse and its opening image",
+       "points": [
+        {
+         "spans": [
+          {
+           "text": "The speaker addresses a rich man's daughter who is still ",
+           "kind": "plain"
+          },
+          {
+           "text": "asleep",
+           "kind": "key"
+          },
+          {
+           "text": ", and calls her a ",
+           "kind": "plain"
+          },
+          {
+           "text": "golden creeper",
+           "kind": "quote"
+          },
+          {
+           "text": " with a ",
+           "kind": "plain"
+          },
+          {
+           "text": "snake-like waist",
+           "kind": "key"
+          },
+          {
+           "text": ", a ",
+           "kind": "plain"
+          },
+          {
+           "text": "peacock of the forest",
+           "kind": "quote"
+          },
+          {
+           "text": " who should come out.",
+           "kind": "plain"
+          }
+         ],
+         "start": 23,
+         "question": "Who is Andal speaking to in Pasuram 11, and how is she described?"
+        },
+        {
+         "spans": [
+          {
+           "text": "The first image is cattle: the ",
+           "kind": "plain"
+          },
+          {
+           "text": "calves are allowed their share of milk",
+           "kind": "key"
+          },
+          {
+           "text": ", and then the ",
+           "kind": "plain"
+          },
+          {
+           "text": "rest is taken",
+           "kind": "key"
+          },
+          {
+           "text": ", which the speaker presents as the man's generosity.",
+           "kind": "plain"
+          }
+         ],
+         "start": 61,
+         "question": "What is the first image in the verse, and what does it show about the man?"
+        },
+        {
+         "spans": [
+          {
+           "text": "The same man sets out against anyone who ",
+           "kind": "plain"
+          },
+          {
+           "text": "blocks his progress",
+           "kind": "key"
+          },
+          {
+           "text": ", shown through ",
+           "kind": "plain"
+          },
+          {
+           "text": "setrar thiralazhiya sendru seru cheyyum",
+           "kind": "quote"
+          },
+          {
+           "text": ", which the speaker ties to ",
+           "kind": "plain"
+          },
+          {
+           "text": "Rama going to Lanka",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 121,
+         "question": "What does the verse say about the man's courage?"
+        }
+       ]
+      },
+      {
+       "heading": "The Dharmakshetra story",
+       "points": [
+        {
+         "spans": [
+          {
+           "text": "Parashurama left his land to Kasyapa, who was ",
+           "kind": "plain"
+          },
+          {
+           "text": "afraid to accept blood-stained land",
+           "kind": "key"
+          },
+          {
+           "text": ", but the land was so holy that a ",
+           "kind": "plain"
+          },
+          {
+           "text": "male snake who tried to break dharma died at once",
+           "kind": "key"
+          },
+          {
+           "text": " in the anthill.",
+           "kind": "plain"
+          }
+         ],
+         "start": 277,
+         "question": "Why did the Kurukshetra land become Dharmakshetra?"
+        },
+        {
+         "spans": [
+          {
+           "text": "The speaker links the snake's hood folding to fit into the ",
+           "kind": "plain"
+          },
+          {
+           "text": "hole",
+           "kind": "key"
+          },
+          {
+           "text": " with the daughter's ",
+           "kind": "plain"
+          },
+          {
+           "text": "slim waist",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 357,
+         "question": "How is the snake story used to describe the girl?"
+        }
+       ]
+      },
+      {
+       "heading": "Why the peacock appears",
+       "points": [
+        {
+         "spans": [
+          {
+           "text": "In Sri Vaishnava belief, ",
+           "kind": "plain"
+          },
+          {
+           "text": "Vishnu or Narayana",
+           "kind": "key"
+          },
+          {
+           "text": " is like a ",
+           "kind": "plain"
+          },
+          {
+           "text": "peacock opening its feathers",
+           "kind": "key"
+          },
+          {
+           "text": " before Mahalakshmi, who is the peahen.",
+           "kind": "plain"
+          }
+         ],
+         "start": 381,
+         "question": "Why is a peacock comparison used in the verse?"
+        }
+       ]
+      },
+      {
+       "heading": "The call to join the group",
+       "points": [
+        {
+         "spans": [
+          {
+           "text": "Friends from the neighbourhood come to her courtyard to ",
+           "kind": "plain"
+          },
+          {
+           "text": "sing the praises of Mugilvannan",
+           "kind": "key"
+          },
+          {
+           "text": ", the ",
+           "kind": "plain"
+          },
+          {
+           "text": "cloud-coloured Lord",
+           "kind": "quote"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 404,
+         "question": "What do the friends ask her to do?"
+        },
+        {
+         "spans": [
+          {
+           "text": "The speaker asks her to ",
+           "kind": "plain"
+          },
+          {
+           "text": "give up her posh, sophisticated life",
+           "kind": "key"
+          },
+          {
+           "text": " and join the group as a ",
+           "kind": "plain"
+          },
+          {
+           "text": "Bhagavata goshti",
+           "kind": "quote"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 424,
+         "question": "What is the final request of the pasuram?"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "transcript": {
+    "start_sec": 60,
+    "end_sec": 105,
+    "segments": [
+     {
+      "start": 60.1,
+      "end": 69.1
+     },
+     {
+      "start": 70.4,
+      "end": 82.1
+     },
+     {
+      "start": 82.4,
+      "end": 95.9
+     },
+     {
+      "start": 97.5,
+      "end": 105.0
+     }
+    ],
+    "scripts": {
+     "codemix": [
+      "person has katru karavai kanangal pala. So this is very akin to the Lord's qualities which have been bucketed.",
+      "Asankhyeya kalyana guna ganam tells Bhagavat Ramanuja. He tells that the qualities of the Lord have been bucketed into various groups.",
+      "Guna ganam. Guna is the quality, attribute. Gana is that particular community. So. So likewise, learning, the milks of many cows,",
+      "by letting the calves have their share of milk and then consuming that milk, many learning."
+     ],
+     "native": [
+      "ஒரு நபருக்கு காற்று கரவை கணங்கள் பல உள்ளது. எனவே இது பகவானின் குணங்களுடன் மிகவும் ஒத்திருக்கிறது.",
+      "பகவத் ராமானுஜர் அஸங்கேய கல்யாண குண கணம் என்று கூறுகிறார். பகவானின் குணங்கள் பல குழுக்களாக பிரிக்கப்பட்டுள்ளதாக அவர் கூறுகிறார்.",
+      "குண கணம். குணம் என்றால் பண்பு. கணம் என்றால் அந்த குறிப்பிட்ட சமூகம். எனவே, பல பசுக்களின் பால் போன்ற கற்றல்,",
+      "கன்றுகளுக்கு அவற்றின் பங்கு பாலை விட்டுவிட்டு, பின்னர் அந்த பாலைப் பருகுவது மூலம் பல கற்றல்."
+     ],
+     "translit": [
+      "person has kaṟṟu kaṟavai kaṇaṅkaḷ pala. So this is very akin to the Lord's qualities which have been bucketed.",
+      "Asaṅkhyeya kalyāṇa guṇa gaṇam tells Bhagavat Ramanuja. He tells that the qualities of the Lord have been bucketed into various groups.",
+      "Guṇa gaṇam. Guṇa is the quality, attribute. Gaṇa is that particular community. So. So likewise, learning, the milks of many cows,",
+      "by letting the calves have their share of milk and then consuming that milk, many learning."
+     ],
+     "english": [
+      "A person has katru karavai kanangal pala. This is very much like the Lord's qualities which have been grouped.",
+      "Bhagavat Ramanuja speaks of asankhyeya kalyana guna ganam. He says the Lord's qualities have been grouped into various categories.",
+      "Guna ganam. Guna is quality or attribute. Gana is that community. Likewise, learning is like the milk of many cows.",
+      "By letting the calves have their share and then consuming the remaining milk, many attain learning."
+     ]
+    }
+   },
+   "provenance": [
+    {
+     "step": "overview",
+     "provider": "anthropic",
+     "model": "claude-haiku-5-5",
+     "generated_at": "2026-12-29T08:31:23+00:00",
+     "cost_micro_usd": 1072
+    },
+    {
+     "step": "actionable",
+     "provider": "anthropic",
+     "model": "claude-haiku-5-5",
+     "generated_at": "2026-12-29T08:31:28+00:00",
+     "cost_micro_usd": 798
+    },
+    {
+     "step": "study",
+     "provider": "anthropic",
+     "model": "claude-haiku-5-5",
+     "generated_at": "2026-12-29T08:31:33+00:00",
+     "cost_micro_usd": 874
+    },
+    {
+     "step": "insightful-highlights",
+     "provider": "anthropic",
+     "model": "claude-haiku-5-5",
+     "generated_at": "2026-12-29T14:14:06+00:00",
+     "cost_micro_usd": 156
+    },
+    {
+     "step": "actionable-highlights",
+     "provider": "anthropic",
+     "model": "claude-haiku-5-5",
+     "generated_at": "2026-12-29T14:14:07+00:00",
+     "cost_micro_usd": 379
+    },
+    {
+     "step": "study-highlights",
+     "provider": "anthropic",
+     "model": "claude-haiku-5-5",
+     "generated_at": "2026-12-29T14:14:09+00:00",
+     "cost_micro_usd": 501
+    },
+    {
+     "step": "transcript",
+     "provider": "sarvam",
+     "model": "saaras:v4",
+     "generated_at": "2026-12-29T08:50:30+00:00",
+     "cost_micro_usd": 3876
+    },
+    {
+     "step": "native",
+     "provider": "gemini",
+     "model": "gemini-3.5-flash-lite",
+     "generated_at": "2026-12-29T08:50:31+00:00",
+     "cost_micro_usd": 424
+    },
+    {
+     "step": "translit",
+     "provider": "gemini",
+     "model": "gemini-3.5-flash-lite",
+     "generated_at": "2026-12-29T08:50:32+00:00",
+     "cost_micro_usd": 449
+    },
+    {
+     "step": "english",
+     "provider": "gemini",
+     "model": "gemini-3.5-flash-lite",
+     "generated_at": "2026-12-29T08:50:33+00:00",
+     "cost_micro_usd": 399
+    },
+    {
+     "step": "waveform",
+     "source": "audio"
+    },
+    {
+     "step": "pace",
+     "source": "60-90 s of the talk, 6 pauses shortened, 1.15x",
+     "generated_at": "2026-12-29T08:52:43+00:00"
+    },
+    {
+     "step": "dub",
+     "provider": "fish",
+     "model": "s3-pro-free",
+     "generated_at": "2026-12-29T08:52:43+00:00",
+     "cost_micro_usd": 0
+    }
+   ],
+   "pace": {
+    "start_sec": 60,
+    "end_sec": 90,
+    "original": {
+     "src": "/samples/original.mp3",
+     "duration_ms": 30000
+    },
+    "paced": {
+     "src": "/samples/faster.mp3",
+     "duration_ms": 21227
+    }
+   },
+   "dub": {
+    "clip": {
+     "src": "/samples/ai-voice.mp3",
+     "duration_ms": 8490
+    },
+    "voice": "Fish Audio s3-pro-free"
+   }
+  },
+  {
+   "video_id": "kRVveygyTfw",
+   "label": "Aparokshanubhuti, a first talk",
+   "speaker": "Swami Sarvapriyananda",
+   "language": "English with Sanskrit",
+   "native_lang": "sa",
+   "duration_sec": 3883,
+   "waveform": {
+    "source": "audio",
+    "bars": [
+     {
+      "level": 8,
+      "pause": false
+     },
+     {
+      "level": 8,
+      "pause": false
+     },
+     {
+      "level": 8,
+      "pause": false
+     },
+     {
+      "level": 8,
+      "pause": false
+     },
+     {
+      "level": 8,
+      "pause": false
+     },
+     {
+      "level": 8,
+      "pause": false
+     },
+     {
+      "level": 8,
+      "pause": false
+     },
+     {
+      "level": 7,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 3,
+      "pause": false
+     },
+     {
+      "level": 3,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 7,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 3,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 4,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     }
+    ]
+   },
+   "summary": {
+    "tldr": "The talk claims that Advaita Vedanta can be summed up as \"you are that\" and that one non-dual reality is already present in our ordinary experience. The method is to separate the seer from the seen, showing that the witnessing consciousness is not the body or mind.",
+    "summary": [
+     {
+      "start": 266,
+      "text": "The speaker says the first verse of the text is one of the most important verses and a doorway to Advaita."
+     },
+     {
+      "start": 347,
+      "text": "He says the whole of Vedanta can be compressed into a half verse, such as \"you are that\", or even the single syllable Om."
+     },
+     {
+      "start": 530,
+      "text": "He says Vedanta teaches through attention and gesture, and that inattention means you miss the teaching."
+     },
+     {
+      "start": 835,
+      "text": "He separates Advaita Siddhanta, the truth that one non-dual reality exists, from Advaita Prakriya, the teaching method such as showing the falsity of the world."
+     },
+     {
+      "start": 1060,
+      "text": "He contrasts first principles thinking with thinking by examples, and uses examples like waves and water, pot and clay, screen and pictures, and dreamer and dream."
+     },
+     {
+      "start": 1338,
+      "text": "He says Vedanta looks for oneness first by separating the self from what it seems to be, since we already identify with body and mind."
+     },
+     {
+      "start": 1514,
+      "text": "He claims Advaita is experiential: the non-dual truth is already present, and Vedanta is an extraordinary clarification of ordinary experience."
+     },
+     {
+      "start": 1777,
+      "text": "He explains that the seer is never seen, so the seer and the seen must be distinct, and the seer is relatively unchanging while the seen keep changing."
+     },
+     {
+      "start": 2591,
+      "text": "He argues that consciousness is distinct from intelligence and mind, and that the witness of the mind cannot be an object of knowledge, though it is self-revealing."
+     },
+     {
+      "start": 3764,
+      "text": "He says that pure consciousness can be known in a special way as one's own self that shines forth, and the talk ends by asking what pure consciousness is like."
+     }
+    ],
+    "chapters": [
+     {
+      "start": 136,
+      "title": "Opening chant"
+     },
+     {
+      "start": 266,
+      "title": "Why this verse"
+     },
+     {
+      "start": 347,
+      "title": "Compressing Vedanta"
+     },
+     {
+      "start": 530,
+      "title": "Attention and gesture"
+     },
+     {
+      "start": 835,
+      "title": "Siddhanta and Prakriya"
+     },
+     {
+      "start": 1060,
+      "title": "Examples and first principles"
+     },
+     {
+      "start": 1514,
+      "title": "Experience as the basis"
+     },
+     {
+      "start": 1777,
+      "title": "Seer and seen"
+     },
+     {
+      "start": 2591,
+      "title": "Consciousness beyond mind"
+     }
+    ]
+   },
+   "insights": {
+    "insightful": {
+     "groups": [
+      {
+       "heading": "Core claim",
+       "points": [
+        {
+         "spans": [
+          {
+           "text": "The speaker says the whole of Vedanta can be packed into ",
+           "kind": "plain"
+          },
+          {
+           "text": "\"you are that\"",
+           "kind": "key"
+          },
+          {
+           "text": ", and that the aim is one non-dual reality that is ",
+           "kind": "plain"
+          },
+          {
+           "text": "already present in us",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 347,
+         "question": "What is Vedanta trying to say in the shortest form?"
+        },
+        {
+         "spans": [
+          {
+           "text": "He ",
+           "kind": "plain"
+          },
+          {
+           "text": "distinguishes the truth itself from the methods used to teach it",
+           "kind": "key"
+          },
+          {
+           "text": ", and warns against ",
+           "kind": "plain"
+          },
+          {
+           "text": "confusing the two",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 835,
+         "question": "How does the truth of Advaita differ from the way it is taught?"
+        }
+       ]
+      },
+      {
+       "heading": "Method of separation",
+       "points": [
+        {
+         "spans": [
+          {
+           "text": "The seer must be ",
+           "kind": "plain"
+          },
+          {
+           "text": "separated from the seen",
+           "kind": "key"
+          },
+          {
+           "text": ", because we already ",
+           "kind": "plain"
+          },
+          {
+           "text": "identify with body and mind",
+           "kind": "key"
+          },
+          {
+           "text": ". The talk uses this separation to move toward ",
+           "kind": "plain"
+          },
+          {
+           "text": "oneness",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 1338,
+         "question": "Why does Vedanta first separate things if the goal is oneness?"
+        },
+        {
+         "spans": [
+          {
+           "text": "The eyes are seen by the mind, the mind is seen by the witness. The seer is ",
+           "kind": "plain"
+          },
+          {
+           "text": "relatively unchanging",
+           "kind": "key"
+          },
+          {
+           "text": " while ",
+           "kind": "plain"
+          },
+          {
+           "text": "the seen keep changing",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 2196,
+         "question": "How do we test what is the seer and what is the seen?"
+        }
+       ]
+      },
+      {
+       "heading": "Experience, not belief",
+       "points": [
+        {
+         "spans": [
+          {
+           "text": "The talk says the non-dual truth is ",
+           "kind": "plain"
+          },
+          {
+           "text": "already present in ordinary experience",
+           "kind": "key"
+          },
+          {
+           "text": ", and Advaita is ",
+           "kind": "plain"
+          },
+          {
+           "text": "an extraordinary clarification of that experience",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 1514,
+         "question": "Does Advaita require special experiences?"
+        },
+        {
+         "spans": [
+          {
+           "text": "The speaker says ",
+           "kind": "plain"
+          },
+          {
+           "text": "the witness can never be an object",
+           "kind": "key"
+          },
+          {
+           "text": ", yet it reveals itself as ",
+           "kind": "plain"
+          },
+          {
+           "text": "I",
+           "kind": "quote"
+          },
+          {
+           "text": ", so ",
+           "kind": "plain"
+          },
+          {
+           "text": "it can be known in a special way",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 3764,
+         "question": "Can the self be known like an object?"
+        }
+       ]
+      },
+      {
+       "heading": "Consciousness and intelligence",
+       "points": [
+        {
+         "spans": [
+          {
+           "text": "He argues that ",
+           "kind": "plain"
+          },
+          {
+           "text": "intelligence is not consciousness",
+           "kind": "key"
+          },
+          {
+           "text": ", since ",
+           "kind": "plain"
+          },
+          {
+           "text": "buddhi",
+           "kind": "quote"
+          },
+          {
+           "text": " can move from ",
+           "kind": "plain"
+          },
+          {
+           "text": "not understanding to understanding",
+           "kind": "key"
+          },
+          {
+           "text": " while the same witness observes both.",
+           "kind": "plain"
+          }
+         ],
+         "start": 2787,
+         "question": "Is intelligence the same as consciousness?"
+        }
+       ]
+      }
+     ]
+    },
+    "actionable": {
+     "groups": [
+      {
+       "heading": "Start with the core statement",
+       "points": [
+        {
+         "spans": [
+          {
+           "text": "The talk says the whole of Vedanta can be packed into one line: ",
+           "kind": "plain"
+          },
+          {
+           "text": "you are that",
+           "kind": "key"
+          },
+          {
+           "text": ". ",
+           "kind": "plain"
+          },
+          {
+           "text": "Brahman is real",
+           "kind": "key"
+          },
+          {
+           "text": ", the world is an appearance, and the self is none other than Brahman.",
+           "kind": "plain"
+          }
+         ],
+         "start": 394,
+         "question": "What is the one-line core of Vedanta?"
+        },
+        {
+         "spans": [
+          {
+           "text": "The speaker notes that Vedanta can be compressed further, into the single word ",
+           "kind": "plain"
+          },
+          {
+           "text": "Brahman",
+           "kind": "quote"
+          },
+          {
+           "text": " or the single syllable ",
+           "kind": "plain"
+          },
+          {
+           "text": "Om",
+           "kind": "quote"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 467,
+         "question": "How short can the teaching be made?"
+        }
+       ]
+      },
+      {
+       "heading": "Keep the goal of oneness in view",
+       "points": [
+        {
+         "spans": [
+          {
+           "text": "The speaker says the aim is ",
+           "kind": "plain"
+          },
+          {
+           "text": "one non-dual reality",
+           "kind": "key"
+          },
+          {
+           "text": ". Separating seer from seen is only a step on the way to ",
+           "kind": "plain"
+          },
+          {
+           "text": "seeing that oneness",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 1438,
+         "question": "Why does the teaching separate things when the goal is oneness?"
+        },
+        {
+         "spans": [
+          {
+           "text": "The talk ",
+           "kind": "plain"
+          },
+          {
+           "text": "separates the screen from the pictures",
+           "kind": "key"
+          },
+          {
+           "text": " and ",
+           "kind": "plain"
+          },
+          {
+           "text": "the dreamer from the dream figures",
+           "kind": "key"
+          },
+          {
+           "text": " to show what underlies all appearances.",
+           "kind": "plain"
+          }
+         ],
+         "start": 1194,
+         "question": "Why use the screen and dream examples?"
+        }
+       ]
+      },
+      {
+       "heading": "Test the seer and the seen in your own experience",
+       "points": [
+        {
+         "spans": [
+          {
+           "text": "The seer and the seen are different. The seer is ",
+           "kind": "plain"
+          },
+          {
+           "text": "one and relatively unchanging",
+           "kind": "key"
+          },
+          {
+           "text": ", while the seen are ",
+           "kind": "plain"
+          },
+          {
+           "text": "many and keep changing",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 2174,
+         "question": "How can I tell the seer from the seen?"
+        },
+        {
+         "spans": [
+          {
+           "text": "The speaker asks you to notice that the mind can be observed too, so ",
+           "kind": "plain"
+          },
+          {
+           "text": "you are not the mind",
+           "kind": "key"
+          },
+          {
+           "text": ". Thoughts, moods and memories are all ",
+           "kind": "plain"
+          },
+          {
+           "text": "experienced by you",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 2591,
+         "question": "Am I the mind or the one who witnesses it?"
+        }
+       ]
+      },
+      {
+       "heading": "Distinguish consciousness from intelligence",
+       "points": [
+        {
+         "spans": [
+          {
+           "text": "Intelligence is not the same as consciousness. The ",
+           "kind": "plain"
+          },
+          {
+           "text": "buddhi",
+           "kind": "quote"
+          },
+          {
+           "text": " shifts from ",
+           "kind": "plain"
+          },
+          {
+           "text": "not understanding to understanding",
+           "kind": "key"
+          },
+          {
+           "text": ", and ",
+           "kind": "plain"
+          },
+          {
+           "text": "the same witness is aware of both",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 2787,
+         "question": "Are intelligence and consciousness the same thing?"
+        },
+        {
+         "spans": [
+          {
+           "text": "The speaker cites a 2024-era Nature article arguing that AI may be ",
+           "kind": "plain"
+          },
+          {
+           "text": "intelligent without being conscious",
+           "kind": "key"
+          },
+          {
+           "text": ", and says Vedanta has taught ",
+           "kind": "plain"
+          },
+          {
+           "text": "the same distinction for thousands of years",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 2726,
+         "question": "Can an intelligent machine be conscious?"
+        }
+       ]
+      },
+      {
+       "heading": "Accept the limits of knowing the self",
+       "points": [
+        {
+         "spans": [
+          {
+           "text": "The witness self can ",
+           "kind": "plain"
+          },
+          {
+           "text": "never become an object of knowledge",
+           "kind": "key"
+          },
+          {
+           "text": ". You cannot see, hear or think yourself as ",
+           "kind": "plain"
+          },
+          {
+           "text": "an object",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 3582,
+         "question": "Can I know my own self as an object?"
+        },
+        {
+         "spans": [
+          {
+           "text": "Consciousness is ",
+           "kind": "plain"
+          },
+          {
+           "text": "self-revealing",
+           "kind": "key"
+          },
+          {
+           "text": ". It makes every experience possible, as light makes sight possible, and it ",
+           "kind": "plain"
+          },
+          {
+           "text": "does not need another light to be seen",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 3706,
+         "question": "How is the self known, if not as an object?"
+        }
+       ]
+      }
+     ]
+    },
+    "study": {
+     "groups": [
+      {
+       "heading": "The core teaching: Advaita in one sentence",
+       "points": [
+        {
+         "spans": [
+          {
+           "text": "The whole of Vedanta can be packed into ",
+           "kind": "plain"
+          },
+          {
+           "text": "one sentence: you are that",
+           "kind": "key"
+          },
+          {
+           "text": ", and the speaker says it can even be shortened to a single word or syllable, ",
+           "kind": "plain"
+          },
+          {
+           "text": "Brahman",
+           "kind": "key"
+          },
+          {
+           "text": " or ",
+           "kind": "plain"
+          },
+          {
+           "text": "Om",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 315,
+         "question": "How short can Vedanta be made?"
+        },
+        {
+         "spans": [
+          {
+           "text": "The speaker separates the ",
+           "kind": "plain"
+          },
+          {
+           "text": "Siddhanta",
+           "kind": "key"
+          },
+          {
+           "text": ", the final truth of ",
+           "kind": "plain"
+          },
+          {
+           "text": "one non-dual reality",
+           "kind": "key"
+          },
+          {
+           "text": ", from the ",
+           "kind": "plain"
+          },
+          {
+           "text": "Prakriya",
+           "kind": "key"
+          },
+          {
+           "text": ", the teaching method. The falsity of the world is a teaching tool, not the final truth.",
+           "kind": "plain"
+          }
+         ],
+         "start": 835,
+         "question": "What is the difference between the truth of Advaita and its method?"
+        },
+        {
+         "spans": [
+          {
+           "text": "Vedanta is ",
+           "kind": "plain"
+          },
+          {
+           "text": "experiential",
+           "kind": "key"
+          },
+          {
+           "text": ". It is ",
+           "kind": "plain"
+          },
+          {
+           "text": "an extraordinary clarification of ordinary experience",
+           "kind": "key"
+          },
+          {
+           "text": ", not a search for unusual experiences, and it does not depend on belief.",
+           "kind": "plain"
+          }
+         ],
+         "start": 1514,
+         "question": "Is Advaita a matter of belief or experience?"
+        }
+       ]
+      },
+      {
+       "heading": "Method: seer and seen",
+       "points": [
+        {
+         "spans": [
+          {
+           "text": "The method is to ",
+           "kind": "plain"
+          },
+          {
+           "text": "separate the seer from the seen",
+           "kind": "key"
+          },
+          {
+           "text": ". ",
+           "kind": "plain"
+          },
+          {
+           "text": "Seer and seen can never be the same",
+           "kind": "key"
+          },
+          {
+           "text": ", as ",
+           "kind": "plain"
+          },
+          {
+           "text": "the eye cannot see itself",
+           "kind": "quote"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 2012,
+         "question": "What is the main method used in this talk?"
+        },
+        {
+         "spans": [
+          {
+           "text": "Step one: ",
+           "kind": "plain"
+          },
+          {
+           "text": "the eyes are the seer and the bottle is seen",
+           "kind": "key"
+          },
+          {
+           "text": ". The same eyes see many things, and ",
+           "kind": "plain"
+          },
+          {
+           "text": "the seer stays relatively unchanging",
+           "kind": "key"
+          },
+          {
+           "text": " while ",
+           "kind": "plain"
+          },
+          {
+           "text": "the seen keep changing",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 2174,
+         "question": "How does the talk begin the inquiry?"
+        },
+        {
+         "spans": [
+          {
+           "text": "Step two: the mind becomes the scene, observed by the seer. ",
+           "kind": "plain"
+          },
+          {
+           "text": "Thoughts, memories and feelings are all experienced.",
+           "kind": "key"
+          },
+          {
+           "text": " Step three: intelligence, ",
+           "kind": "plain"
+          },
+          {
+           "text": "buddhi",
+           "kind": "quote"
+          },
+          {
+           "text": ", is also an object of the witness.",
+           "kind": "plain"
+          }
+         ],
+         "start": 2445,
+         "question": "How does the inquiry move inward?"
+        }
+       ]
+      },
+      {
+       "heading": "Consciousness is not intelligence",
+       "points": [
+        {
+         "spans": [
+          {
+           "text": "The speaker cites a Nature article arguing that ",
+           "kind": "plain"
+          },
+          {
+           "text": "intelligence and consciousness are not the same",
+           "kind": "key"
+          },
+          {
+           "text": ". Intelligence can be dull while consciousness stays the same, as with ",
+           "kind": "plain"
+          },
+          {
+           "text": "Helen Keller's early years",
+           "kind": "quote"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 2691,
+         "question": "Why is intelligence not the same as consciousness?"
+        },
+        {
+         "spans": [
+          {
+           "text": "You are the ",
+           "kind": "plain"
+          },
+          {
+           "text": "sakshi",
+           "kind": "quote"
+          },
+          {
+           "text": ", the witness. You are not body or mind. ",
+           "kind": "plain"
+          },
+          {
+           "text": "Since subject and object cannot be the same, the self is distinct from body and mind.",
+           "kind": "key"
+          }
+         ],
+         "start": 3253,
+         "question": "What is the self according to the talk?"
+        },
+        {
+         "spans": [
+          {
+           "text": "The self can never be made an object of knowledge",
+           "kind": "key"
+          },
+          {
+           "text": ". It is known only as ",
+           "kind": "plain"
+          },
+          {
+           "text": "self-shining",
+           "kind": "quote"
+          },
+          {
+           "text": ", like light that ",
+           "kind": "plain"
+          },
+          {
+           "text": "reveals everything and also itself",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 3582,
+         "question": "Can the self be known as an object?"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "transcript": {
+    "start_sec": 2520,
+    "end_sec": 2565,
+    "segments": [
+     {
+      "start": 2520.0,
+      "end": 2531.0
+     },
+     {
+      "start": 2531.0,
+      "end": 2539.0
+     },
+     {
+      "start": 2539.0,
+      "end": 2551.0
+     },
+     {
+      "start": 2551.0,
+      "end": 2561.0
+     },
+     {
+      "start": 2561.0,
+      "end": 2565
+     }
+    ],
+    "scripts": {
+     "codemix": [
+      "watching the eyes. So the eyes are different from the mind clearly, whatever the mind is. Mind is the drashta, the eyes are the drishya. Drashta and drishya are separate.",
+      "Second, the conditions of the eyes keep changing. Sometimes I see well, later on I need glasses. Sometimes I'm not seeing well and all of that.",
+      "The conditions of the eyes are changing and the mind remaining the mind watches it. The seer is relatively unchanging, the eyes conditions of the scene are changing.",
+      "And the mind being itself, the seer, the conditions of the eyes are seen, ears and all the other sense organs, the skin, the nose, the tongue.",
+      "So the seer are many, seen are many, the seer is one."
+     ],
+     "native": [
+      "watching the eyes. So the eyes are different from the mind clearly, whatever the mind is. Mind is the द्रष्टा, the eyes are the दृश्य. द्रष्टा and दृश्य are separate.",
+      "Second, the conditions of the eyes keep changing. Sometimes I see well, later on I need glasses. Sometimes I'm not seeing well and all of that.",
+      "The conditions of the eyes are changing and the mind remaining the mind watches it. The seer is relatively unchanging, the eyes conditions of the scene are changing.",
+      "And the mind being itself, the seer, the conditions of the eyes are seen, ears and all the other sense organs, the skin, the nose, the tongue.",
+      "So the seer are many, seen are many, the seer is one."
+     ],
+     "translit": [
+      "watching the eyes. So the eyes are different from the mind clearly, whatever the mind is. Mind is the draṣṭā, the eyes are the dṛśya. Draṣṭā and dṛśya are separate.",
+      "Second, the conditions of the eyes keep changing. Sometimes I see well, later on I need glasses. Sometimes I'm not seeing well and all of that.",
+      "The conditions of the eyes are changing and the mind remaining the mind watches it. The seer is relatively unchanging, the eyes conditions of the scene are changing.",
+      "And the mind being itself, the seer, the conditions of the eyes are seen, ears and all the other sense organs, the skin, the nose, the tongue.",
+      "So the seer are many, seen are many, the seer is one."
+     ],
+     "english": [
+      "watching the eyes. The eyes are different from the mind. The mind is the drashta, the seer, and the eyes are the drishya, the seen. The seer and the seen are separate.",
+      "Second, the conditions of the eyes keep changing. Sometimes I see well, and later on I need glasses. Sometimes I am not seeing well and all of that.",
+      "The conditions of the eyes are changing, and the mind remains the mind to watch it. The seer is relatively unchanging, while the conditions of the seen eyes are changing.",
+      "The mind is the seer, and it sees the conditions of the eyes, ears, and all the other sense organs, the skin, the nose, and the tongue.",
+      "So the seers are many and the seen are many, but the ultimate seer is one."
+     ]
+    }
+   },
+   "provenance": [
+    {
+     "step": "overview",
+     "provider": "anthropic",
+     "model": "claude-haiku-5-5",
+     "generated_at": "2026-12-29T08:31:49+00:00",
+     "cost_micro_usd": 2560
+    },
+    {
+     "step": "actionable",
+     "provider": "anthropic",
+     "model": "claude-haiku-5-5",
+     "generated_at": "2026-12-29T08:31:54+00:00",
+     "cost_micro_usd": 2232
+    },
+    {
+     "step": "study",
+     "provider": "anthropic",
+     "model": "claude-haiku-5-5",
+     "generated_at": "2026-12-29T08:31:59+00:00",
+     "cost_micro_usd": 2214
+    },
+    {
+     "step": "insightful-highlights",
+     "provider": "anthropic",
+     "model": "claude-haiku-5-5",
+     "generated_at": "2026-12-29T14:14:09+00:00",
+     "cost_micro_usd": 336
+    },
+    {
+     "step": "actionable-highlights",
+     "provider": "anthropic",
+     "model": "claude-haiku-5-5",
+     "generated_at": "2026-12-29T14:14:09+00:00",
+     "cost_micro_usd": 399
+    },
+    {
+     "step": "study-highlights",
+     "provider": "anthropic",
+     "model": "claude-haiku-5-5",
+     "generated_at": "2026-12-29T14:14:09+00:00",
+     "cost_micro_usd": 434
+    },
+    {
+     "step": "transcript",
+     "provider": "gemini",
+     "model": "gemini-3.5-flash-lite",
+     "generated_at": "2026-12-29T08:33:16+00:00",
+     "cost_micro_usd": 1345
+    },
+    {
+     "step": "native",
+     "provider": "gemini",
+     "model": "gemini-3.5-flash-lite",
+     "generated_at": "2026-12-29T08:33:56+00:00",
+     "cost_micro_usd": 546
+    },
+    {
+     "step": "translit",
+     "provider": "gemini",
+     "model": "gemini-3.5-flash-lite",
+     "generated_at": "2026-12-29T08:33:18+00:00",
+     "cost_micro_usd": 563
+    },
+    {
+     "step": "english",
+     "provider": "gemini",
+     "model": "gemini-3.5-flash-lite",
+     "generated_at": "2026-12-29T08:33:19+00:00",
+     "cost_micro_usd": 564
+    },
+    {
+     "step": "waveform",
+     "source": "audio"
+    }
+   ]
+  },
+  {
+   "video_id": "zjkBMFhNj_g",
+   "label": "Intro to large language models",
+   "speaker": "Andrej Karpathy",
+   "language": "English",
+   "native_lang": null,
+   "duration_sec": 3588,
+   "waveform": {
+    "source": "audio",
+    "bars": [
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 7,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 7,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 6,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     },
+     {
+      "level": 5,
+      "pause": false
+     }
+    ]
+   },
+   "summary": {
+    "tldr": "A large language model is a single file of learned weights plus a small program that runs them. The weights act as a lossy compression of a large chunk of internet text, trained to predict the next word.",
+    "summary": [
+     {
+      "start": 0,
+      "text": "The talk gives a short intro to how large language models work."
+     },
+     {
+      "start": 27,
+      "text": "A model like Llama 2 70B is just two files: a parameter file and a run program."
+     },
+     {
+      "start": 122,
+      "text": "The run program can be a few hundred lines of C with no other dependencies."
+     },
+     {
+      "start": 265,
+      "text": "Training compresses a large chunk of internet text into the parameters, costing millions of dollars."
+     },
+     {
+      "start": 413,
+      "text": "The core task is predicting the next word, and getting good at it forces the model to learn a lot about the world."
+     },
+     {
+      "start": 698,
+      "text": "We know the architecture fully, but not what the billions of parameters actually do together."
+     },
+     {
+      "start": 862,
+      "text": "Fine-tuning on human-written question and answer data turns a document generator into an assistant."
+     },
+     {
+      "start": 1535,
+      "text": "Performance on next-word prediction improves predictably as parameters and data grow."
+     },
+     {
+      "start": 2146,
+      "text": "Current models lack a slow, deliberate reasoning mode and only produce words in one pass."
+     },
+     {
+      "start": 2779,
+      "text": "Jailbreaks, prompt injection and data poisoning show that these models have new security weaknesses."
+     }
+    ],
+    "chapters": [
+     {
+      "start": 0,
+      "title": "What an LLM is"
+     },
+     {
+      "start": 236,
+      "title": "Training the parameters"
+     },
+     {
+      "start": 413,
+      "title": "Next word prediction"
+     },
+     {
+      "start": 698,
+      "title": "Inside the network"
+     },
+     {
+      "start": 862,
+      "title": "Building an assistant"
+     },
+     {
+      "start": 1535,
+      "title": "Scaling and capabilities"
+     },
+     {
+      "start": 2094,
+      "title": "Future directions"
+     },
+     {
+      "start": 2749,
+      "title": "Security risks"
+     }
+    ]
+   },
+   "insights": {
+    "insightful": {
+     "groups": [
+      {
+       "heading": "What the model is",
+       "points": [
+        {
+         "spans": [
+          {
+           "text": "A large language model is ",
+           "kind": "plain"
+          },
+          {
+           "text": "two files on disk",
+           "kind": "key"
+          },
+          {
+           "text": ": a parameter file and a program that runs it. ",
+           "kind": "plain"
+          },
+          {
+           "text": "Running it needs no internet connection",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 27,
+         "question": "What is a large language model, physically?"
+        },
+        {
+         "spans": [
+          {
+           "text": "Training works like a ",
+           "kind": "plain"
+          },
+          {
+           "text": "lossy compression",
+           "kind": "key"
+          },
+          {
+           "text": " of internet text into the ",
+           "kind": "plain"
+          },
+          {
+           "text": "parameters",
+           "kind": "key"
+          },
+          {
+           "text": ", not an exact copy.",
+           "kind": "plain"
+          }
+         ],
+         "start": 326,
+         "question": "What does training actually produce?"
+        }
+       ]
+      },
+      {
+       "heading": "How it learns",
+       "points": [
+        {
+         "spans": [
+          {
+           "text": "The model is trained to ",
+           "kind": "plain"
+          },
+          {
+           "text": "predict the next word in a sequence",
+           "kind": "key"
+          },
+          {
+           "text": ". Predicting well forces it to ",
+           "kind": "plain"
+          },
+          {
+           "text": "store a lot of knowledge about the world",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 413,
+         "question": "What is the training objective?"
+        },
+        {
+         "spans": [
+          {
+           "text": "Fine-tuning",
+           "kind": "key"
+          },
+          {
+           "text": " on ",
+           "kind": "plain"
+          },
+          {
+           "text": "human-written questions and answers",
+           "kind": "key"
+          },
+          {
+           "text": " turns a document generator into an ",
+           "kind": "plain"
+          },
+          {
+           "text": "helpful",
+           "kind": "quote"
+          },
+          {
+           "text": " assistant.",
+           "kind": "plain"
+          }
+         ],
+         "start": 862,
+         "question": "How does a base model become an assistant?"
+        }
+       ]
+      },
+      {
+       "heading": "Where it is heading",
+       "points": [
+        {
+         "spans": [
+          {
+           "text": "Scaling laws",
+           "kind": "key"
+          },
+          {
+           "text": " mean bigger models trained on more text reliably get better, and ",
+           "kind": "plain"
+          },
+          {
+           "text": "tool use is becoming central",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 1535,
+         "question": "Why does progress keep coming?"
+        },
+        {
+         "spans": [
+          {
+           "text": "Open problems include giving models ",
+           "kind": "plain"
+          },
+          {
+           "text": "slow, deliberate thinking",
+           "kind": "key"
+          },
+          {
+           "text": " and ",
+           "kind": "plain"
+          },
+          {
+           "text": "self-improvement in general domains",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 2146,
+         "question": "What do researchers want next?"
+        }
+       ]
+      },
+      {
+       "heading": "What can go wrong",
+       "points": [
+        {
+         "spans": [
+          {
+           "text": "Attacks such as ",
+           "kind": "plain"
+          },
+          {
+           "text": "jailbreaks, prompt injection and data poisoning",
+           "kind": "key"
+          },
+          {
+           "text": " show new security risks that resemble ",
+           "kind": "plain"
+          },
+          {
+           "text": "traditional security cat-and-mouse games",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 2779,
+         "question": "What are the main risks?"
+        }
+       ]
+      }
+     ]
+    },
+    "actionable": {
+     "groups": [
+      {
+       "heading": "What a large language model is",
+       "points": [
+        {
+         "spans": [
+          {
+           "text": "A large language model is two files: a ",
+           "kind": "plain"
+          },
+          {
+           "text": "parameters file",
+           "kind": "key"
+          },
+          {
+           "text": " and a ",
+           "kind": "plain"
+          },
+          {
+           "text": "run file",
+           "kind": "key"
+          },
+          {
+           "text": " that holds the code to run it.",
+           "kind": "plain"
+          }
+         ],
+         "start": 27,
+         "question": "What is a large language model made of?"
+        },
+        {
+         "spans": [
+          {
+           "text": "The Llama 2 70B parameters file is about ",
+           "kind": "plain"
+          },
+          {
+           "text": "140 GB",
+           "kind": "key"
+          },
+          {
+           "text": ", since each parameter is stored as ",
+           "kind": "plain"
+          },
+          {
+           "text": "2 bytes",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 89,
+         "question": "How big is the parameters file for Llama 2 70B?"
+        },
+        {
+         "spans": [
+          {
+           "text": "The run code can be about ",
+           "kind": "plain"
+          },
+          {
+           "text": "500 lines of C",
+           "kind": "key"
+          },
+          {
+           "text": " with ",
+           "kind": "plain"
+          },
+          {
+           "text": "no other dependencies",
+           "kind": "key"
+          },
+          {
+           "text": ", so the model runs offline on a laptop.",
+           "kind": "plain"
+          }
+         ],
+         "start": 122,
+         "question": "How much code is needed to run the model?"
+        }
+       ]
+      },
+      {
+       "heading": "How the model is trained",
+       "points": [
+        {
+         "spans": [
+          {
+           "text": "Training is ",
+           "kind": "plain"
+          },
+          {
+           "text": "lossy compression",
+           "kind": "key"
+          },
+          {
+           "text": " of a large chunk of the internet, using about 6,000 GPUs for about 12 days at a cost near ",
+           "kind": "plain"
+          },
+          {
+           "text": "$2 million",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 236,
+         "question": "How is the model's knowledge obtained?"
+        },
+        {
+         "spans": [
+          {
+           "text": "The ",
+           "kind": "plain"
+          },
+          {
+           "text": "core task is predicting the next word",
+           "kind": "key"
+          },
+          {
+           "text": " in a sequence, and learning that task forces the model to ",
+           "kind": "plain"
+          },
+          {
+           "text": "store a lot of knowledge about the world",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 413,
+         "question": "What does the neural network actually learn to do?"
+        },
+        {
+         "spans": [
+          {
+           "text": "Two stages follow: ",
+           "kind": "plain"
+          },
+          {
+           "text": "pre-training",
+           "kind": "key"
+          },
+          {
+           "text": " on internet documents, then ",
+           "kind": "plain"
+          },
+          {
+           "text": "fine-tuning",
+           "kind": "key"
+          },
+          {
+           "text": " on high-quality question and answer data made by human labelers to produce an assistant.",
+           "kind": "plain"
+          }
+         ],
+         "start": 862,
+         "question": "How does a document generator become a helpful assistant?"
+        }
+       ]
+      },
+      {
+       "heading": "Limits to keep in mind",
+       "points": [
+        {
+         "spans": [
+          {
+           "text": "Nobody fully understands how the ",
+           "kind": "plain"
+          },
+          {
+           "text": "100 billion parameters",
+           "kind": "key"
+          },
+          {
+           "text": " work together, so the models are studied mostly by ",
+           "kind": "plain"
+          },
+          {
+           "text": "testing their behavior",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 726,
+         "question": "Can we explain how the model produces its answers?"
+        },
+        {
+         "spans": [
+          {
+           "text": "Outputs can be hallucinated, such as a made-up ",
+           "kind": "plain"
+          },
+          {
+           "text": "ISBN number",
+           "kind": "quote"
+          },
+          {
+           "text": ", so ",
+           "kind": "plain"
+          },
+          {
+           "text": "answers need checking",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 589,
+         "question": "Can the model's answers always be trusted?"
+        },
+        {
+         "spans": [
+          {
+           "text": "Some knowledge is ",
+           "kind": "plain"
+          },
+          {
+           "text": "one-directional",
+           "kind": "key"
+          },
+          {
+           "text": ": the model may answer who Tom Cruise's mother is but ",
+           "kind": "plain"
+          },
+          {
+           "text": "not who her son is",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 754,
+         "question": "Why can the model's knowledge fail in odd ways?"
+        }
+       ]
+      },
+      {
+       "heading": "Where the field is heading",
+       "points": [
+        {
+         "spans": [
+          {
+           "text": "Models improve predictably as ",
+           "kind": "plain"
+          },
+          {
+           "text": "parameters and training text grow",
+           "kind": "key"
+          },
+          {
+           "text": ", which drives ",
+           "kind": "plain"
+          },
+          {
+           "text": "large spending on bigger compute and data",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 1535,
+         "question": "Why are companies spending so much on bigger models?"
+        },
+        {
+         "spans": [
+          {
+           "text": "Models use ",
+           "kind": "plain"
+          },
+          {
+           "text": "tools such as a browser, a calculator, Python and image generation",
+           "kind": "key"
+          },
+          {
+           "text": " to ",
+           "kind": "plain"
+          },
+          {
+           "text": "solve tasks",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 1922,
+         "question": "How do models handle tasks they cannot do in their heads?"
+        },
+        {
+         "spans": [
+          {
+           "text": "Researchers want a ",
+           "kind": "plain"
+          },
+          {
+           "text": "system two",
+           "kind": "quote"
+          },
+          {
+           "text": " mode that ",
+           "kind": "plain"
+          },
+          {
+           "text": "trades time for accuracy",
+           "kind": "key"
+          },
+          {
+           "text": ", and self-improvement in narrow domains with a clear reward.",
+           "kind": "plain"
+          }
+         ],
+         "start": 2172,
+         "question": "What capabilities are still missing?"
+        }
+       ]
+      },
+      {
+       "heading": "Security risks to plan for",
+       "points": [
+        {
+         "spans": [
+          {
+           "text": "Jailbreak attacks",
+           "kind": "key"
+          },
+          {
+           "text": " use ",
+           "kind": "plain"
+          },
+          {
+           "text": "role play or encoded text such as base 64",
+           "kind": "key"
+          },
+          {
+           "text": " to get refused content out of the model.",
+           "kind": "plain"
+          }
+         ],
+         "start": 2807,
+         "question": "How can a model be tricked into harmful answers?"
+        },
+        {
+         "spans": [
+          {
+           "text": "Prompt injection",
+           "kind": "key"
+          },
+          {
+           "text": " hides new instructions in a web page or document, so the model may follow them and ",
+           "kind": "plain"
+          },
+          {
+           "text": "leak data",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 3109,
+         "question": "Can a document that the model reads take control of it?"
+        },
+        {
+         "spans": [
+          {
+           "text": "Data poisoning",
+           "kind": "key"
+          },
+          {
+           "text": " with a ",
+           "kind": "plain"
+          },
+          {
+           "text": "trigger phrase in training text",
+           "kind": "key"
+          },
+          {
+           "text": " could corrupt the model when that phrase appears.",
+           "kind": "plain"
+          }
+         ],
+         "start": 3434,
+         "question": "Can training data be used to plant a hidden trigger?"
+        }
+       ]
+      }
+     ]
+    },
+    "study": {
+     "groups": [
+      {
+       "heading": "What an LLM is",
+       "points": [
+        {
+         "spans": [
+          {
+           "text": "A large language model is two files: a ",
+           "kind": "plain"
+          },
+          {
+           "text": "parameters file",
+           "kind": "key"
+          },
+          {
+           "text": " and a ",
+           "kind": "plain"
+          },
+          {
+           "text": "run file",
+           "kind": "key"
+          },
+          {
+           "text": " that executes it. The Llama 2 70B example is about 140 GB of parameters stored as 2-byte floats.",
+           "kind": "plain"
+          }
+         ],
+         "start": 27,
+         "question": "What is a large language model made of?"
+        },
+        {
+         "spans": [
+          {
+           "text": "Training compresses a large chunk of internet text, about ",
+           "kind": "plain"
+          },
+          {
+           "text": "10 terabytes",
+           "kind": "key"
+          },
+          {
+           "text": ", into the parameters. The speaker calls this a lossy compression, roughly 100x smaller, costing about ",
+           "kind": "plain"
+          },
+          {
+           "text": "$2 million",
+           "kind": "key"
+          },
+          {
+           "text": " and 12 days on 6,000 GPUs.",
+           "kind": "plain"
+          }
+         ],
+         "start": 293,
+         "question": "How is the model trained and what does it cost?"
+        }
+       ]
+      },
+      {
+       "heading": "How it works",
+       "points": [
+        {
+         "spans": [
+          {
+           "text": "The core task is predicting the next word in a sequence. The speaker says this objective ",
+           "kind": "plain"
+          },
+          {
+           "text": "forces the network to learn a lot about the world",
+           "kind": "key"
+          },
+          {
+           "text": ", which is ",
+           "kind": "plain"
+          },
+          {
+           "text": "stored in its weights",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 413,
+         "question": "What does the network actually do?"
+        },
+        {
+         "spans": [
+          {
+           "text": "Nobody fully understands what the 100 billion parameters do. The model can ",
+           "kind": "plain"
+          },
+          {
+           "text": "make things up",
+           "kind": "key"
+          },
+          {
+           "text": ", as with the made-up ISBN example, and it has a strange ",
+           "kind": "plain"
+          },
+          {
+           "text": "reversal curse",
+           "kind": "key"
+          },
+          {
+           "text": ": it answers who Tom Cruise's mother is but ",
+           "kind": "plain"
+          },
+          {
+           "text": "not who her son is",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 726,
+         "question": "Why is the model hard to understand?"
+        }
+       ]
+      },
+      {
+       "heading": "From document generator to assistant",
+       "points": [
+        {
+         "spans": [
+          {
+           "text": "Stage one is ",
+           "kind": "plain"
+          },
+          {
+           "text": "pre-training",
+           "kind": "key"
+          },
+          {
+           "text": " on internet text. Stage two is ",
+           "kind": "plain"
+          },
+          {
+           "text": "fine-tuning",
+           "kind": "key"
+          },
+          {
+           "text": " on a smaller set of high-quality question and answer conversations written by human labelers, which produces an assistant.",
+           "kind": "plain"
+          }
+         ],
+         "start": 862,
+         "question": "How does a base model become an assistant?"
+        },
+        {
+         "spans": [
+          {
+           "text": "Optional stage three uses comparison labels, where labelers pick the better of two candidate answers. The speaker says this is ",
+           "kind": "plain"
+          },
+          {
+           "text": "easier than writing answers",
+           "kind": "key"
+          },
+          {
+           "text": ", and the method is called ",
+           "kind": "plain"
+          },
+          {
+           "text": "reinforcement learning from human feedback",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 1310,
+         "question": "What is the optional third stage?"
+        }
+       ]
+      },
+      {
+       "heading": "Scaling and tools",
+       "points": [
+        {
+         "spans": [
+          {
+           "text": "Performance on next-word prediction follows a ",
+           "kind": "plain"
+          },
+          {
+           "text": "smooth, predictable curve",
+           "kind": "key"
+          },
+          {
+           "text": " based on the number of parameters and the amount of training text. The speaker says the trend shows ",
+           "kind": "plain"
+          },
+          {
+           "text": "no sign of topping out",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 1535,
+         "question": "Why does the speaker say bigger models keep improving?"
+        },
+        {
+         "spans": [
+          {
+           "text": "In the scale AI demo, the model browsed the web, used a Python calculator and plotting code, and called an image tool. The speaker calls this ",
+           "kind": "plain"
+          },
+          {
+           "text": "tool use",
+           "kind": "key"
+          },
+          {
+           "text": " a ",
+           "kind": "plain"
+          },
+          {
+           "text": "major direction",
+           "kind": "key"
+          },
+          {
+           "text": ".",
+           "kind": "plain"
+          }
+         ],
+         "start": 1677,
+         "question": "How did the model solve a multi-step task?"
+        }
+       ]
+      },
+      {
+       "heading": "Security risks",
+       "points": [
+        {
+         "spans": [
+          {
+           "text": "Jailbreak attacks",
+           "kind": "key"
+          },
+          {
+           "text": " trick the model with roleplay, such as a fake grandmother telling napalm steps. ",
+           "kind": "plain"
+          },
+          {
+           "text": "Prompt injection",
+           "kind": "key"
+          },
+          {
+           "text": " hides instructions in images or web pages that the model then follows.",
+           "kind": "plain"
+          }
+         ],
+         "start": 2779,
+         "question": "What attacks can fool these models?"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "transcript": {
+    "start_sec": 1200,
+    "end_sec": 1245,
+    "segments": [
+     {
+      "start": 1200.0,
+      "end": 1210.0
+     },
+     {
+      "start": 1210.0,
+      "end": 1216.0
+     },
+     {
+      "start": 1216.0,
+      "end": 1227.0
+     },
+     {
+      "start": 1227.0,
+      "end": 1235.0
+     },
+     {
+      "start": 1235.0,
+      "end": 1241.0
+     },
+     {
+      "start": 1241.0,
+      "end": 1245
+     }
+    ],
+    "scripts": {
+     "codemix": [
+      "situation. So that's the iterative process by which you improve this. Because fine-tuning is a lot cheaper, you can do this every week, every day, or so on.",
+      "Um, and companies often will iterate a lot faster on the fine tuning stage instead of the pre-training stage.",
+      "One other thing to point out is, for example, I mentioned the Llama 2 series. The Llama 2 series actually, when it was released by Meta, contains contains both the base models and the assistant models.",
+      "So they release both of those types. The base model is not directly usable because it doesn't answer questions with answers.",
+      "Uh, it will if you give it questions, it will just give you more questions or it will do something like that because it's just an internet document sampler.",
+      "So these are not super helpful. What they are helpful is that"
+     ]
+    }
+   },
+   "provenance": [
+    {
+     "step": "overview",
+     "provider": "anthropic",
+     "model": "claude-haiku-5-5",
+     "generated_at": "2026-12-29T08:32:12+00:00",
+     "cost_micro_usd": 2495
+    },
+    {
+     "step": "actionable",
+     "provider": "anthropic",
+     "model": "claude-haiku-5-5",
+     "generated_at": "2026-12-29T08:32:18+00:00",
+     "cost_micro_usd": 2465
+    },
+    {
+     "step": "study",
+     "provider": "anthropic",
+     "model": "claude-haiku-5-5",
+     "generated_at": "2026-12-29T08:32:22+00:00",
+     "cost_micro_usd": 2356
+    },
+    {
+     "step": "insightful-highlights",
+     "provider": "anthropic",
+     "model": "claude-haiku-5-5",
+     "generated_at": "2026-12-29T14:14:11+00:00",
+     "cost_micro_usd": 397
+    },
+    {
+     "step": "actionable-highlights",
+     "provider": "anthropic",
+     "model": "claude-haiku-5-5",
+     "generated_at": "2026-12-29T14:14:15+00:00",
+     "cost_micro_usd": 1082
+    },
+    {
+     "step": "study-highlights",
+     "provider": "anthropic",
+     "model": "claude-haiku-5-5",
+     "generated_at": "2026-12-29T14:14:15+00:00",
+     "cost_micro_usd": 339
+    },
+    {
+     "step": "transcript",
+     "provider": "gemini",
+     "model": "gemini-3.5-flash-lite",
+     "generated_at": "2026-12-29T08:32:25+00:00",
+     "cost_micro_usd": 1647
+    },
+    {
+     "step": "waveform",
+     "source": "audio"
+    }
+   ]
+  }
+ ]
+}

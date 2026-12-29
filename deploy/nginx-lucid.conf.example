@@ -1,0 +1,63 @@
+# Lucid behind nginx. Replace lucid.example.com, then `sudo nginx -t` before every reload.
+#
+# $remote_addr must already be the visitor. Behind Cloudflare that takes a realip file
+# (set_real_ip_from <Cloudflare ranges>; real_ip_header CF-Connecting-IP;), because the
+# login limit counts attempts per address.
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name lucid.example.com;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name lucid.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/lucid.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/lucid.example.com/privkey.pem;
+
+    # Uploads arrive in pieces of up to 20 MB, below Cloudflare's 100 MB request limit.
+    client_max_body_size 25m;
+
+    # First-party Umami: serves /u/p.js and /u/e from this domain, which the page's script policy allows.
+    include snippets/umami-first-party.conf;
+
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    # Set, never appended: a visitor must not be able to supply their own address.
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header Connection "";
+
+    # Live job progress. Buffering or compression would hold events back; the app sends a
+    # heartbeat every 25 s, inside Cloudflare's 100 s limit.
+    location = /api/events/stream {
+        proxy_pass http://127.0.0.1:8085;
+        proxy_buffering off;
+        proxy_cache off;
+        gzip off;
+        proxy_read_timeout 1h;
+        # The app already sends "Cache-Control: no-cache, no-transform"; a second one would be redundant.
+    }
+
+    location /api/uploads/ {
+        proxy_pass http://127.0.0.1:8085;
+        proxy_request_buffering off;
+        proxy_read_timeout 90s;
+    }
+
+    # Audio and video by byte range. Without the 0, nginx copies whole files to its temp folder.
+    location /api/artifacts/ {
+        proxy_pass http://127.0.0.1:8085;
+        proxy_max_temp_file_size 0;
+    }
+
+    location / {
+        proxy_pass http://127.0.0.1:8085;
+        proxy_read_timeout 90s;
+    }
+}

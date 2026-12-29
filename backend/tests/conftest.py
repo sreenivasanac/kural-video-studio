@@ -1,77 +1,162 @@
-"""Shared pytest fixtures for Kural Video Studio backend tests."""
+"""Shared fixtures. Tests never read the real .env and never touch the network."""
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+import base64
+import os
+import socket
 from pathlib import Path
 
 import pytest
-import pytest_asyncio
-from httpx import ASGITransport, AsyncClient
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
-from kural_api.deps import DEV_DEFAULT_PASSWORD, bootstrap_owner_user
-from kural_api.main import create_app
-from kural_core.config import AppSettings
-from kural_core.db import create_engine_and_sessionmaker, init_db
-from kural_core.seed import seed_builtin_data
+os.environ["LUCID_ENV_FILE"] = "/nonexistent/.env"
+
+from lucid_core import config, db
+from lucid_core.config import PROVIDER_ENV
+
+
+@pytest.fixture(autouse=True)
+def _no_network(monkeypatch, request):
+    """Any real socket connection fails the test, unless it is marked live."""
+    if request.node.get_closest_marker("live"):
+        return
+
+    def refuse(self, address):
+        raise AssertionError(f"Test tried to open a network connection to {address}")
+
+    monkeypatch.setattr(socket.socket, "connect", refuse)
+
+
+@pytest.fixture(autouse=True)
+def settings(monkeypatch, tmp_path: Path):
+    for name in PROVIDER_ENV.values():
+        monkeypatch.delenv(name, raising=False)
+    env = {
+        "LUCID_DB_PATH": str(tmp_path / "lucid.db"),
+        "LUCID_MEDIA_DIR": str(tmp_path / "media"),
+        "LUCID_WEB_DIST_DIR": str(tmp_path / "dist"),
+        "LUCID_SESSION_SECRET": "s" * 64,
+        "LUCID_VAULT_KEY": base64.b64encode(b"k" * 32).decode(),
+        "LUCID_DISK_FREE_FLOOR_GB": "0",
+    }
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    config.get_settings.cache_clear()
+    db.get_engine.cache_clear()
+    yield config.get_settings()
+    config.get_settings.cache_clear()
+    db.get_engine.cache_clear()
 
 
 @pytest.fixture
-def test_settings(tmp_path: Path) -> AppSettings:
-    db_file = tmp_path / "test_kural.db"
-    media_dir = tmp_path / "media_cache"
-    return AppSettings(
-        _env_file=None,  # type: ignore[call-arg]
-        kural_secret_key="test-secret-key-for-kural-pytest",
-        kural_admin_email="admin@kural.local",
-        kural_admin_password_hash="",
-        kural_db_url=f"sqlite+aiosqlite:///{db_file}",
-        kural_media_dir=str(media_dir),
-        kural_dev_mode=True,
-        kural_auto_render_download=False,
-        kural_auto_queue_worker=False,
-        kural_auto_voice_worker=False,
-    )
+def database(settings):
+    db.migrate()
 
 
-@pytest_asyncio.fixture
-async def db_engine_and_session(
-    test_settings: AppSettings,
-) -> AsyncIterator[tuple[AsyncEngine, async_sessionmaker[AsyncSession]]]:
-    engine, session_factory = create_engine_and_sessionmaker(test_settings.kural_db_url)
-    await init_db(engine)
-    async with session_factory() as session:
-        await seed_builtin_data(session)
-        await bootstrap_owner_user(session, test_settings)
-    yield engine, session_factory
-    await engine.dispose()
+@pytest.fixture
+def user(database):
+    from lucid_core.models import User
+
+    with db.write_session() as session:
+        row = User(email="owner@example.test", password_hash="x")
+        session.add(row)
+    return row
 
 
-@pytest_asyncio.fixture
-async def db_session(
-    db_engine_and_session: tuple[AsyncEngine, async_sessionmaker[AsyncSession]],
-) -> AsyncIterator[AsyncSession]:
-    _engine, session_factory = db_engine_and_session
-    async with session_factory() as session:
-        yield session
+PASSWORD = "correct horse battery"
+OWNER = "owner@example.test"
 
 
-@pytest_asyncio.fixture
-async def api_client(test_settings: AppSettings) -> AsyncIterator[AsyncClient]:
-    app = create_app(test_settings)
-    # Manually run lifespan initialization so AsyncClient hits an initialized DB.
-    async with app.router.lifespan_context(app):
-        transport = ASGITransport(app=app)
-        async with AsyncClient(transport=transport, base_url="http://testserver") as client:
-            yield client
+@pytest.fixture
+def make_client(monkeypatch):
+    """Start the real app (migrations and owner bootstrap included) with extra settings."""
+    from contextlib import ExitStack
+
+    from fastapi.testclient import TestClient
+
+    stack = ExitStack()
+
+    def start(**env: str) -> TestClient:
+        from lucid_api.main import create_app
+
+        for name, value in env.items():
+            monkeypatch.setenv(name, value)
+        config.get_settings.cache_clear()
+        origin = config.get_settings().public_origin
+        client = TestClient(create_app(), base_url="https://testserver", headers={"Origin": origin})
+        return stack.enter_context(client)
+
+    with stack:
+        yield start
 
 
-@pytest_asyncio.fixture
-async def authed_client(api_client: AsyncClient) -> AsyncClient:
-    resp = await api_client.post(
-        "/api/auth/login",
-        json={"email": "admin@kural.local", "password": DEV_DEFAULT_PASSWORD},
-    )
-    assert resp.status_code == 200, resp.text
-    return api_client
+@pytest.fixture(scope="session")
+def owner_env():
+    from lucid_api.security import hash_password
+
+    return {"LUCID_ADMIN_EMAIL": OWNER, "LUCID_ADMIN_PASSWORD_HASH": hash_password(PASSWORD)}
+
+
+@pytest.fixture
+def anon(make_client, owner_env):
+    return make_client(**owner_env)
+
+
+@pytest.fixture
+def api(anon):
+    """A signed-in client that sends the CSRF header."""
+    reply = anon.post("/api/auth/login", json={"email": OWNER, "password": PASSWORD})
+    assert reply.status_code == 200, reply.text
+    anon.headers["X-CSRF-Token"] = reply.json()["csrf_token"]
+    return anon
+
+
+@pytest.fixture
+def web(monkeypatch):
+    """All of Lucid's outgoing HTTP goes to this fake."""
+    import httpx
+    from fakes import FakeWeb
+
+    from lucid_core import http
+
+    fake = FakeWeb()
+    monkeypatch.setattr(http, "transport", httpx.MockTransport(fake))
+    return fake
+
+
+@pytest.fixture(scope="session")
+def clips(tmp_path_factory) -> dict[str, Path]:
+    """Real little media files: a 6 s MP4 with sound, a 6 s silent-video MP4 and a 40 s MP3."""
+    import subprocess
+
+    folder = tmp_path_factory.mktemp("clips")
+    tone, picture = "sine=frequency=300:duration={}", "testsrc=size=160x90:rate=10:duration=6"
+    make = {
+        "video.mp4": ["-f", "lavfi", "-i", picture, "-f", "lavfi", "-i", tone.format(6), "-pix_fmt",
+                      "yuv420p", "-c:v", "libx264", "-c:a", "aac", "-movflags", "+faststart"],
+        "mute.mp4": ["-f", "lavfi", "-i", picture, "-pix_fmt", "yuv420p", "-c:v", "libx264"],
+        "talk.mp3": ["-f", "lavfi", "-i", tone.format(40)],
+    }  # fmt: skip
+    for name, args in make.items():
+        subprocess.run(["ffmpeg", "-v", "error", "-y", *args, str(folder / name)], check=True)
+    return {Path(name).stem: folder / name for name in make}
+
+
+@pytest.fixture
+def keys(monkeypatch):
+    """Server keys for every provider the pipeline uses."""
+    for name in ("GEMINI_API_KEY", "SARVAM_API_KEY", "YOUTUBE_API_KEY"):
+        monkeypatch.setenv(name, f"test-{name.lower()}")
+    return monkeypatch
+
+
+@pytest.fixture
+def work():
+    """Run the real worker step until the queue is empty."""
+    from lucid_worker.__main__ import work_once
+
+    def run(worker_id="worker-1"):
+        while work_once(worker_id):
+            pass
+
+    return run

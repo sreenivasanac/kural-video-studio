@@ -3,62 +3,52 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "kural-video-studio-backend"
-version = "0.1.0"
-description = "Kural Video Studio Python 3.12 backend (Core, Pacing, Voice, Daemon, API)"
+name = "lucid-backend"
+version = "2.0.0"
+description = "Lucid API, worker and core library"
 requires-python = ">=3.12"
 dependencies = [
-    "fastapi>=0.115.0",
-    "uvicorn[standard]>=0.34.0",
-    "sqlalchemy[asyncio]>=2.0.36",
-    "aiosqlite>=0.20.0",
-    "alembic>=1.14.0",
-    "pydantic>=2.10.0",
-    "pydantic-settings>=2.7.0",
-    "httpx>=0.28.0",
-    "argon2-cffi>=23.1.0",
-    "python-ulid>=3.0.0",
-    "jinja2>=3.1.4",
-    "pysilero-vad>=3.4.1",
-    "websockets>=17.4",
-    "python-multipart>=0.0.37",
-    "webauthn>=2.2.0",
+    "alembic>=1.20.1",
+    "anthropic>=2.25.0",
+    "argon2-cffi>=25.1.0",
+    "cryptography>=51.0.1",
+    "fastapi>=0.170.1",
+    "httpx>=0.29.0",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+    "sqlalchemy>=2.1.10",
+    "uvicorn[standard]>=0.58.0",
+    "webauthn>=3.1.0",
 ]
 
 [dependency-groups]
 dev = [
-    "pytest>=8.3.0",
-    "pytest-asyncio>=0.25.0",
-    "respx>=0.22.0",
-    "ruff>=0.8.0",
+    "hypothesis>=6.100",
+    "pysilero-vad>=3.4.1", # only the one-off showcase audio script
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
 ]
 
 [project.scripts]
-kural-api = "kural_api.main:run"
-kural-daemon = "kural_daemon.cli:main"
-kural-export-openapi = "kural_api.export_openapi:main"
-kural-hash-password = "kural_api.cli_auth:main"
+lucid-api = "lucid_api.main:run"
+lucid-worker = "lucid_worker.__main__:main"
+lucid-hash-password = "lucid_api.cli_auth:main"
+lucid-export-openapi = "lucid_api.export_openapi:main"
 
 [tool.hatch.build.targets.wheel]
-packages = [
-    "kural_core",
-    "kural_pacing",
-    "kural_voice",
-    "kural_daemon",
-    "kural_api",
-]
+packages = ["lucid_core", "lucid_api", "lucid_worker"]
 
 [tool.pytest.ini_options]
-asyncio_mode = "auto"
 testpaths = ["tests"]
-filterwarnings = [
-    "ignore::DeprecationWarning",
-]
+markers = ["live: calls paid or public external services; runs only with LUCID_LIVE=1"]
 
 [tool.ruff]
 target-version = "py312"
 line-length = 100
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "SIM"]
-ignore = ["E501", "B008"]
+select = ["E", "F", "I", "UP", "B", "SIM", "S"]
+ignore = ["E501", "B008", "S101", "S603", "S607", "S608"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]

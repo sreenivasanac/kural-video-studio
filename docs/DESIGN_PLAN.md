@@ -1,848 +1,412 @@
-# Kural Video Studio — Engineering Design Plan
+# Lucid v2 — Greenfield Design Plan
 
-**Product:** Kural Video Studio (`kural-video-studio`, MIT open-source)
-**Domain:** `kural.pragnyalabs.com` (public landing page at `/`, login-gated Studio at `/app`)
-**Status:** Architecture & Implementation Plan (v1) · Date: 2026-12-26
-**Source of Truth:** [PRODUCT.md](../PRODUCT.md), [research-and-options.md](research/research-and-options.md), [product-architecture-evaluation.md](research/product-architecture-evaluation.md)
+**Version:** 4 (Phase 0 approved — `B · Midnight Cine` Dark/Light + Fish Audio & Sarvam primary) · **Date:** 2026-12-28 · **Status:** Approved — entering Phase 1  
+**Repository:** `sreenivasanac/lucid` (MIT, public; v1 preserved at git tag `v1-archive` / `5b28038`)  
+**Target & Phase 1 Staging Domain:** `https://lucid.pragnyalabs.com` (`127.0.0.1:8085`; live v1 at `https://kural.pragnyalabs.com` on `127.0.0.1:8080` stays untouched until Phase 1 passes owner review & CodeRabbit Verify and owner approves cutover)
 
 ---
 
-## 1. Monorepo Architecture & Package Boundaries
+## 1. Requirements & Functional Verification Plan
 
-Kural Video Studio uses a **single monorepo, single subdomain, single shared media/transcript pipeline**, split cleanly across a `pnpm` TypeScript frontend workspace and a `uv` Python 3.12 backend workspace.
+Every `MUST` requirement blocks phase completion and names a **real entry point** (never a mock or in-memory double) plus its concrete **proof artifact**. Requirement IDs stay fixed across plan revisions.
 
-### 1.1 Directory Layout
+### Phase 1 — Greenfield Foundation, Showcase Landing & Core Ingestion Studio (`R1`–`R10`, `R24`)
+- **R1 (`MUST`)** — Greenfield rewrite keeping `v1-archive` (`5b28038`) intact, archiving stale v1 `DESIGN.md` / `.impeccable/design.json` / old surface brief (not deleting history), and leaving live v1 (`kural.pragnyalabs.com`, port `8080`, `kural-video-studio.service`) untouched.
+- **R2 (`MUST`)** — Pre-login homepage (`/`) with plain-English 3-second explanation (zero dev jargon), **real embedded public YouTube player** (`R3No-fFeiKs`, `kRVveygyTfw`, `zjkBMFhNj_g` switcher), clickable `Watch on YouTube ↗` link, interactive showcase (Insights, Timestamped Summary, Top Comments, 4-script Transcript, Natural Pace A/B, and clearly labeled AI-converted Accent Dub sample without GPU lip-sync), and honest CTAs (`Sign in to paste any URL` leading to `/login` with `"invite-only, or self-host"` note; `Extension coming soon` / install instructions until Phase 3 Chrome Web Store vs unpacked release).
+- **R3 (`MUST`)** — Auth & security: Argon2id password login with rate limiting + WebAuthn passkeys (exact RP ID `lucid.pragnyalabs.com`, exact HTTPS origin, single-use expiring challenges) + scoped/expiring/revocable PATs + `Secure` host-only `HttpOnly` `SameSite=Lax` cookies + CSRF protection on mutations + separate `LUCID_SESSION_SECRET` and versioned `LUCID_VAULT_KEY` (AES-256-GCM only) + `Cache-Control: no-transform` on HTML responses.
+- **R4 (`MUST`)** — Signed-in Studio (`/app`, `/app/v/:id?tab=insights|summary|comments|transcript`): prominent **"Paste any YouTube or X URL"** bar, real player (YouTube iframe with `referrerpolicy` for YouTube; **fetched media in Lucid `<video>` for X** with embed fallback + plain-text timestamps if fetch fails) + clickable source link, URL-synced active tab/video/filters, and clean drawers/routes for Car Listen, Batch Queue/Presets, and Settings.
+- **R5 (`MUST`)** — Real ingestion pipeline (Phase 1 Step 0 validates Hetzner fetch **first**):
+  - **YouTube:** oEmbed + YouTube Data API v3 (`videos.list`, `commentThreads.list`; 30-day TTL refresh/prune job) + Gemini native YouTube URL (public videos only, clipped/agentic windows for long talks, free tier `8 hr/day`, `~100 tok/s` static) + `$0/mo` Hetzner localhost Cloudflare WARP SOCKS5 (`127.0.0.1:40000`, **fail-closed proxy-mode installer with 5-min auto-disconnect rollback**) + isolated unprivileged native Deno `bgutil-ytdlp-pot-provider 2.0.2` (`127.0.0.1:4416`, fixes `GHSA-qpv9-8xfj-xx9m` fixed in `2.0.0`) + Deno JS runtime for unauthenticated `yt-dlp` (`--ignore-config --no-cookies --no-cookies-from-browser`, sanitized env, zero personal or anonymous cookies sent over WARP) + optional `LUCID_YTDLP_PROXY_URL` slot.
+  - **X/Twitter:** Direct `yt-dlp` fetch (with optional fallback proxy) into Lucid `<video>`; handle deleted, protected, multi-video, and non-video posts cleanly; show `"Comments aren't available for X videos"`.
+  - **Resumable Direct Upload Fallback:** `POST /api/uploads/init`, `PUT /api/uploads/{id}/chunk/{n}` (`<= 20 MB` chunks under Cloudflare `100 MB` cap), `POST /api/uploads/{id}/complete` with server-generated filenames, isolated staging, `ffprobe`/magic MIME validation, duration/resolution caps, SHA-256 checksum, disk reservation (`>= 2 GB` free floor), expiry & cleanup.
+  - **Zero Surprise Spend:** Estimate shown before any paid ingest exceeding `LUCID_CONFIRM_COST_THRESHOLD_USD` (`$0.25`) and enforced against `LUCID_MONTHLY_COST_CAP_USD` (`$15.00`).
+- **R6 (`MUST`)** — **Single-pass** Indic code-mix ASR (`Sarvam saaras:v4` `codemix` REST `<= 30 s` / 5-step Batch `> 30 s` with channel keyterms) + Gemini captionless transcript fallback (timestamps clearly labeled approximate). Other scripts (`Native`, `Translit`, `English`) are derived **lazily via cheap LLM text conversion** on tab open — never paying Sarvam multiple times. Hide script switcher on non-Indic videos. In-transcript search + clickable timestamped paragraphs.
+- **R7 (`MUST`)** — Eightify-grade 4-tab companion (`packages/companion-ui` shared with Extension):
+  - **Segmented 4-icon bar** with active pill + hover/focus tooltips (`Insights`, `Timestamped Summary`, `Top Comments`, `Transcript`) + copy, share, and tune icons at right. Pace & Dub live as **actions under the player**, not extra tabs crowding the 4-tab bar.
+  - **Insights:** working `Insightful`/`Actionable`/`Study`, `List`/`Prose`/`Q&A`, `Detailed`/`Concise` dropdowns + grouped headings + `2–4` inline highlighted key phrases per bullet (returned as structured spans, no emoji chrome, at most one muted Lucide icon per row).
+  - **Timestamped Summary:** bold TL;DR lead + clickable blue timestamps (`seekTo` landing within `<= 1.5 s` on YouTube iframe and Lucid `<video>`, plain-text fallback on non-seekable embeds).
+  - **Top Comments:** muted `TLDR` prefix on AI viewer consensus + real YouTube comments with author, avatar, and like count (hidden/explained cleanly when comments are disabled, empty, or X source).
+- **R8 (`MUST`)** — Inline model picker + strictly ToS-safe BYOK encrypted credential store (`Gemini`, `OpenAI`, `Anthropic`, `Sarvam`, `ElevenLabs`) + deployment-aware local/subscription router gated by `LUCID_DEPLOYMENT_MODE=hosted|local` (`/api/settings/models` returns `{ available, reason }`):
+  - **Hosted (`lucid.pragnyalabs.com`):** BYOK yes; `Ollama`/`LM Studio` only via admin-allowlisted private/Tailscale URL (zero shell interpolation, SSRF-blocked arbitrary `localhost`); `claude` CLI **disabled**; `Sign in with ChatGPT` **disabled** until OpenAI approves remotely hosted integration and grants inference scopes.
+  - **Local self-host:** All BYOK + `Ollama`/`LM Studio` + unmodified local `claude` CLI + official `Sign in with ChatGPT` (dynamic client registration; no static client ID required). Zero Antigravity OAuth wrapping.
+- **R9 (`SHOULD`)** — Grounded transcript Q&A with clickable timestamp citations (`[mm:ss]` seeks active player).
+- **R10 (`MUST`)** — Phase 1 Gate: `cr-review --deep --agent`, CodeRabbit Verify run on `sreenivasanac/lucid`, real browser proof pack (including `R24` accessibility), and Sreenivasan's explicit approval before Phase 2 starts.
 
+### Phase 2 — Natural Faster Video, Car M4A, Private RSS, Settings & Car Listen (`R11`–`R16`, `R23`, `R24`)
+- **R11 (`MUST`)** — Honest **Live Natural Pace** capability per surface (never promise WebAudio reading across a cross-origin YouTube iframe):
+
+  | Surface | What Actually Works | UI Wording |
+  | --- | --- | --- |
+  | YouTube iframe in Studio | `getAvailablePlaybackRates()` rates + `seekTo` skipping long pauses (`>= 1.5 s`, tuned in spike) once a word-timing or VAD map exists | `"Skips long pauses"` (before map: `"Analyze to enable"`) |
+  | Direct `<video>` (upload, cached media, fetched X) | Full live pitch-preserving speed ramp across silence gaps using precomputed VAD map | `"Natural Pace"` |
+  | Extension on `youtube.com` / `x.com` (Phase 3) | Full control over the page's own `<video>` element, reacting right after silence starts | `"Natural Pace"` |
+  | X embed fallback | None (blockquote embed has no seek/rate API) | Offer cached file or `"Render Faster MP4"` |
+  | Rendered Faster MP4 | Exact silence cuts and any target speed | `"Render Faster MP4"` |
+
+- **R12 (`MUST`)** — One-click **"Render Faster MP4"** inside isolated `lucid-worker.service` (`MemoryMax=1280M`, `MAX_CONCURRENT_FFMPEG_RENDERS=1`): defaults to 720p, **chunked renders for long `>= 2 hr` lectures**, disk-space reservation before accepting, ETA readout, FFmpeg executable capability probe (`-/filter_complex` on macOS FFmpeg `9.1` vs `-filter_complex_script` on Hetzner FFmpeg `6.1.1`), per-chunk timeline alignment (not just end-duration rescaling!) measuring decoded A/V + transcript marker drift `<= 20 ms` at interior & end checkpoints, Original vs Faster A/B player, and HTTP `206` byte-range streaming.
+- **R13 (`MUST`)** — Two-pass **`-16.0 ± 1.0 LUFS` Car M4A** export (64 kbps AAC-LC, pass-one `loudnorm=print_format=json` values fed into pass two on the identical paced timeline, true peak `<= -1.0 dBTP`, embedded chapter markers) + **Private Podcast RSS** unified strictly at `/rss/{token}.xml` and `/rss/{token}/media/{artifact_id}.m4a` (no session cookies needed by podcast apps; encrypted token for copy + SHA-256 hash for lookup; nginx `location ^~ /rss/ { access_log off; }`; rotation revokes both feed and enclosure URLs; active feed episodes pinned from LRU eviction or pruned from XML on eviction).
+- **R14 (`MUST`)** — Dedicated mobile **Car Listen** mode (`/app/car`) with `>= 48 px` touch targets (`-15 s`, Play/Pause, `+30 s`, speed toggle, Original/Dub toggle), Media Session API lock-screen controls, live synchronized transcript line, and offline PWA audio cache.
+- **R15 (`SHOULD`)** — Layer-1 one-tap presets (`Quick Summary`, `Vedanta / Tamil Discourse`, `Natural Fast 1.35x`, `Car Audio`) + Layer-2 per-video contextual drawer (`videos.overrides_json`: pause floor `0.15–0.50 s`, breath padding, base speed, silence speed, chapter range).
+- **R23 (`MUST`)** — Layer-3 **Settings & Module Hub** (`/app/settings`): `user_settings` table + `videos.overrides_json` with explicit precedence (**video override → channel preset → global default**), custom summary prompt templates, cost caps (`confirm_threshold`, `per_job_cap`, `monthly_cap`), and per-device module visibility toggles (`localStorage` per browser + synced defaults).
+- **R16 (`MUST`)** — Phase 2 Gate: `cr-review --deep --agent`, CodeRabbit Verify run, real media proof pack (including `R24` accessibility), and Sreenivasan's explicit approval before Phase 3 starts.
+
+### Phase 3 — Audio-Track Accent Dubbing, Batch Queue, Chrome Extension & Live Deploy (`R17`–`R22`, `R24`)
+- **R17 (`MUST`)** — Audio-track **Accent Dubbing & Natural Re-Voicing** synced onto the video (real provider audio only — **never** robotic browser `window.speechSynthesis`!; **explicitly NO GPU lip-sync / Modal toggle**):
+  - **Primary Owner-Selected Voice Providers (locked 2026-12-28, both keys ready in `.env`):**
+    1. **Fish Audio `s3-pro`** (`$15/1M UTF-8 bytes ≈ $0.77–$0.87/hr`, `s3-pro-free` `$0` smoke, 2M+ voices, 10 s instant cloning, 68 langs, `[bracket]` emotion/pacing tags; clearly labeled **"AI voice"** when re-voicing).
+    2. **Sarvam AI** (`bulbul:v4-flash` `200+` personas `₹2/1k chars ≈ $1.40/hr`, `bulbul:v3` `37` CER-rated Indian voices: `mani`, `priya`, `ishita`, `ratan`, `shubh`, `ashutosh`, `anand`, `kabir`; and **Sarvam Dubbing API** `POST /dubbing/jobs`, `editor_flow: false`, `₹40/min`, voice-cloned Indic translation).
+  - **Optional BYOK Provider Slots (not primary defaults):** ElevenLabs Voice Changer v2 (`eleven_voice_changer_v2`, `$0.12/min`, `<= 4.5 min` chunks, built-in **Infinity voices** replacing retiring `George` expiring Dec 31, 2026) + `eleven_v4`/`eleven_v4_turbo`, Gemini `3.8-flash-tts`/`3.8-flash-lite-tts` (`GET /v1beta/voices` 2,000+ accent library), and Cartesia Sonic 3.6 (`~$2.20–$3.00/hr`, 44 langs).
+- **R18 (`MUST`)** — Mandatory **backend-enforced, atomic real preview + explicit dollar cost confirmation gate** + per-job (`$5.00` default — ~41 min ElevenLabs VC v2; `1 hr` = `$7.20`, `2 hr` = `$14.40`) & monthly (`$15.00`) caps in **integer micro-USD**:
+  - Button discloses **real provider preview price** upfront (`$0.00` on Fish `s3-pro-free`, `~$0.01` on Gemini/Fish/Sarvam, `~$0.06` on 30 s ElevenLabs VC v2).
+  - Over-cap full talks display an explicit `"Over your $5.00 job cap — select chapters, switch to a lower-cost voice (Fish/Gemini/Sarvam), or raise cap"` state.
+  - `dub_previews` binds `(user_id, video_id, source_sha256, provider, model_id, voice_id, canonical_settings_hash, preview_artifact_id, estimated_micro_usd, expires_at)`.
+  - `POST /api/videos/{id}/dub/render` atomically consumes inside one SQLite `BEGIN IMMEDIATE` transaction (`UPDATE dub_previews SET consumed_at=? WHERE id=? AND user_id=? AND consumed_at IS NULL AND expires_at > ?`), verifies `confirmed_max_micro_usd >= live_estimated_micro_usd`, creates exactly one idempotent `jobs` row, enforces cumulative chunk spend limits, and records partial-failure charges. Replays, concurrent double-clicks, expired, or altered settings return HTTP `409`.
+- **R19 (`MUST`)** — Playlist / Channel **Batch Queue** (with mandatory **batch total cost confirmation** before queuing paid ingests, concurrency `1`, pause/cancel/retry, SSE updates) + Saved **Channel Presets** & custom keyterm glossaries (`VAISHNAVA_TAMIL_TERMS`, `ADVAITA_VEDANTA_TERMS` with native-script aliases).
+- **R20 (`MUST`)** — Responsive **`320–500 px`** Chrome / Comet MV3 Extension (`apps/extension`, reusing `packages/companion-ui`): side panel beside YouTube & X mirroring the 4-icon bar + `$0` live Natural Pace on the page `<video>` + `"Open in Lucid ↗"` + PAT pairing & explicit allowed origins + YouTube SPA navigation handling.
+- **R21 (`MUST`)** — Live production deploy to **`https://lucid.pragnyalabs.com`** on Hetzner CX33 (`lucid-api.service` `127.0.0.1:8085` `MemoryMax=512M`, `lucid-worker.service` `MemoryMax=1280M`, isolated `bgutil-pot.service` `127.0.0.1:4416` `MemoryMax=384M`, `warp-svc` proxy-only `127.0.0.1:40000`, `4 GB` LRU cache with `2 GB` free floor, nginx + Umami + `/rss/` `access_log off` + `Cache-Control: no-transform`), leaving `kural.pragnyalabs.com` untouched until owner approves cutover.
+- **R22 (`MUST`)** — Phase 3 Gate: `cr-review --deep --agent`, CodeRabbit Verify run, live production E2E verification (including `R24`), README/memory sync, and Sreenivasan's final approval.
+
+### Cross-Phase Accessibility Requirement
+- **R24 (`MUST`, every phase)** — WCAG AA accessibility verified per phase across **both Dark and Light modes**: automated `axe-core` pass (0 critical/serious violations), keyboard-only pass opening every menu/dialog/tab, `role="tablist"` with accessible labels on icon tabs, AA contrast check on inline highlights & blue timestamps in **both** themes, `lang="ta"`, `lang="hi"`, `lang="sa"` attributes on native-script runs, `200%` zoom without clipping, and `prefers-reduced-motion` support.
+
+### Verification Matrix
+
+| R# | Phase | Priority | Flow Kind | Real Entry Point | Proof Artifact | Pass Criterion |
+| --- | --- | --- | --- | --- | --- | --- |
+| R1 | P1 | MUST | Git/Infra | `git rev-parse v1-archive` & `curl -sI https://kural.pragnyalabs.com` | CLI output | Tag = `5b28038`; stale Kural design files archived; v1 returns `200` |
+| R2 | P1 | MUST | Interactive UI | Browser `GET /` (unauthenticated) | `1440x900` & `390x844` PNGs + `<=20 s` MP4 + 2x3 sheet | Real YT iframe reaches **playing** state & `currentTime` advances (not Error 153); CTAs work; zero jargon; 0 console errors |
+| R3 | P1 | MUST | Auth/Security | Login, WebAuthn passkey, PAT denial, cookie headers, rate limit | Pytest output + `curl -sI` dump | Argon2id ok, 401 unauth, PAT scope denial (`403`), CSRF block, `Secure`/`HttpOnly`/`no-transform` headers verified; secrets never echoed |
+| R4 | P1 | MUST | Interactive UI | `/app` paste YT + X URLs → `/app/v/:id?tab=...` | `1440x900` & `390x844` PNGs + `<=20 s` MP4 + 2x3 sheet | Real YT iframe & fetched X `<video>` + clickable source link; reload restores URL tab/filters |
+| R5 | P1 Step 0 + P1 | MUST | External API + CLI | Hetzner WARP/`bgutil` 10-video stress test (`>=2 hr` talk) + `POST /api/videos/ingest` (public YT, unlisted/restricted fallback, X, resumable upload) | Trace/binding check + 10-video log + `<$0.05` smokes + interrupted/malformed/low-disk upload tests | `warp=on`, loopback-only IPv4/IPv6, zero cookies, `>=8/10` incl. `>=2 hr` download (else fallback documented); resumable upload validates & cleans staging |
+| R6 | P1 | MUST | External API + UI | `POST /api/videos/{id}/transcribe` (`R3No-fFeiKs` 25 s REST + `>30 s` Batch) + lazy script tabs | Live smoke JSON (`~$0.006`) + PNGs of all 4 scripts + non-Indic video PNG | 0 null words; single paid ASR pass; all 4 scripts render Unicode cleanly; switcher hidden on English-only |
+| R7 | P1 | MUST | Interactive UI | Dropdowns, blue timestamp click (YT + X), Comments tab, restricted-source UI states | `<=20 s` MP4 + 2x3 sheet + JSON snippet | 4-icon bar + tooltips + structured highlights; click seeks player within `<= 1.5 s`; real YT comments + `TLDR`; X shows comments-unavailable note |
+| R8 | P1 | MUST | Security + UI | Settings BYOK save + real hosted vs local provider invocation | Pytest AES-GCM roundtrip + `/api/settings/models` JSON + real LLM call log | Hosted disables `claude` CLI/arbitrary localhost; secrets encrypted with `LUCID_VAULT_KEY` & never echoed; real call succeeds |
+| R9 | P1 | SHOULD | API + UI | `POST /api/videos/{id}/ask` | JSON + seek clip | Cites real `[mm:ss]` timestamp from stored transcript |
+| R10 | P1 | MUST | Review Gate | `cr-review --deep --agent` + `coderabbit verify` + owner | Review summary + Verify report + approval note | Zero unresolved Critical/Major; Verify passes; owner approves |
+| R11 | P2 | MUST | Interactive Media | Gap skipping on each row of surface matrix | Measured rate/seek log + `<=20 s` MP4 per available surface | YouTube iframe skips `>=1.5 s` pauses post-analysis; direct `<video>` ramps smoothly; X embed shows fallback wording |
+| R12 | P2 | MUST | Audio/Video Render | `POST /api/videos/{id}/pace/render` (short + `>=2 hr` 720p chunked) | Real `.mp4` + `ffprobe` + decoded interior/end A/V & transcript offset measurements + HTTP `206` headers | Valid H.264/AAC MP4; interior & end drift `<= 20 ms`; `206`, `Content-Range`, suffix range, `416`, `HEAD` pass |
+| R13 | P2 | MUST | Audio + RSS | Car M4A render + cookie-less `/rss/{token}.xml` & enclosure fetch + podcast app | Real `.m4a` + `loudnorm=print_format=json` output + `ffprobe` + curl `206` through Cloudflare + podcast app screenshot | `-16.0 ± 1.0 LUFS`, TP `<= -1.0 dBTP`, chapters accurate, cookie-less `206` works, rotation returns `404` on feed & enclosure |
+| R14 | P2 | MUST | Mobile UI | Real phone `/app/car` + airplane-mode reload | `390x844` PNG + phone lock-screen photo/video + DOM target check | Controls `>= 48 px`, Media Session works, offline cached audio plays after reload |
+| R15 | P2 | SHOULD | Interactive UI | Layer-1 preset + Layer-2 drawer slider override | PNG + persisted `overrides_json` diff | Reload keeps override without mutating global defaults |
+| R23 | P2 | MUST | Interactive UI | `/app/settings` module toggle + prompt template + precedence test | Pytest precedence matrix + desktop/mobile PNG | Video → channel preset → global precedence holds; per-device modules persist |
+| R16 | P2 | MUST | Review Gate | `cr-review --deep --agent` + `coderabbit verify` + owner | Review summary + Verify report + approval note | Zero unresolved Critical/Major; Verify passes; owner approves |
+| R17 | P3 | MUST | External API + Media | Real previews & chunked renders across approved voice providers (`ElevenLabs VC v2` Infinity voice 15 s smoke `~$0.03`, `Fish s3-pro-free` `$0`, `Gemini 3.8-flash-tts`, `Sarvam bulbul:v4-flash/v3` + `Sarvam Dub`) | Real `.mp3`/`.mp4` + `ffprobe` + interior seam/drift report + UI PNG | Real provider audio (never `speechSynthesis`); chunk seams `<= 20 ms` drift; TTS labeled "AI voice"; Infinity IDs (no retiring George); zero lip-sync strings/code |
+| R18 | P3 | MUST | Security/Cost Gate | Concurrent double-confirm, replay, expired, altered-settings, over-cap tests | Pytest concurrency output + live `409` → `200` curl + UI PNG | Exactly 1 paid job created on concurrent confirm; cap blocks `$7.20` 1-hr dub under `$5` default |
+| R19 | P3 | MUST | Async Queue + UI | 2-video playlist with channel preset + batch confirmation + pause/cancel/retry | SSE log + `/app/queue` PNG + persisted glossary JSON | Batch total confirmed before run; sequential (`1`); restart recovery works |
+| R20 | P3 | MUST | Browser Extension | Unpacked `apps/extension/dist` in **Chrome AND Comet** on YouTube (SPA nav) & X | `1440x900` PNGs (both browsers, `320–500 px` width) + PAT pairing check | 4-icon bar + Live Pace on page `<video>` + `"Open in Lucid ↗"` work; 0 errors |
+| R21 | P3 | MUST | Live Production | `https://lucid.pragnyalabs.com` + Hetzner health + restart recovery + range via Cloudflare | `curl -sI`, WARP `trace`, `bgutil /ping`, `ss -tlnp`, live media playback PNG, `systemctl status` | `200 OK`, TLS valid, loopback-only bindings, worker isolated, `kural` untouched |
+| R22 | P3 | MUST | Review Gate | `cr-review --deep --agent` + `coderabbit verify` + owner | Final report + Verify report + updated `knowledge.md` | Zero unresolved Critical/Major; Verify passes; owner approves |
+| R24 | P1–P3 | MUST | Accessibility | axe-core + keyboard-only pass + `200%` zoom + Tamil/Devanagari `lang` check (Dark & Light) | axe JSON + focus-ring PNGs (both themes) | 0 critical/serious axe violations; full keyboard flow; AA contrast in both Dark and Light modes |
+
+---
+
+## 2. External Access, API Keys & Software Required
+
+All 6 third-party API keys are **already stored** in `/Users/sreenivasanac/SoftwareProjects/lucid/.env` (`chmod 600`; key names only, never print values).
+
+| Item | Kind | Status Today | Needed For | Notes |
+| --- | --- | --- | --- | --- |
+| `SARVAM_API_KEY` | `env` | Ready in `.env` | P1–P3 test/deploy | `saaras:v4` single-pass `codemix` ASR + `bulbul:v3` AI-voice dub |
+| `GEMINI_API_KEY` | `env` | Ready in `.env` | P1–P3 test/deploy | Native YouTube URL (public only, 8 hr/day free tier), Insights/Summary/TL;DR, lazy script conversion |
+| `YOUTUBE_API_KEY` | `env` | Ready in `.env` | P1 test/deploy | YouTube Data API v3 (`10k` units/day free; rotate by `2027-03-28`; 30-day cache TTL) |
+| `OPENAI_API_KEY` | `env` | Ready in `.env` | P1 BYOK/test | Project-scoped service account (rotate by `2027-03-28`) |
+| `ANTHROPIC_API_KEY` | `env` | Ready in `.env` | P1 BYOK/test | Optional Claude summarization/Q&A |
+| `ELEVENLABS_API_KEY` | `env` | Ready in `.env` (valid on `/v1/models`; lacks `voices_read`) | P3 test/deploy | Voice Changer v2 (`$0.12/min`, 5-min chunks) & Eleven v4/v4 Turbo with built-in **Infinity voices** (replaces retiring `George`) |
+| `FISH_API_KEY` | `env` | **Ready in `.env`** (filed from locker 2026-12-28) | P3 primary | Fish Audio `s3-pro` (`~$0.77–$0.87/hr`, `s3-pro-free` `$0` smoke, 2M+ voices, 10 s cloning) |
+| `CARTESIA_API_KEY` | `env` | Optional empty BYOK slot | Optional P3 | Cartesia Sonic 3.6 (`~$2.20–$3.00/hr`, #1 Voice Arena conversational model) |
+| `LUCID_SESSION_SECRET` | `env` | Generate at deploy | P1 build / P3 deploy | 32+ byte CSPRNG hex for session/CSRF signing (separate from vault key!) |
+| `LUCID_VAULT_KEY` | `env` | Generate at deploy | P1 build / P3 deploy | Versioned 32-byte AES-256-GCM key (`LUCID_VAULT_KEYS_JSON` supports rotation/re-encryption) |
+| `LUCID_ADMIN_EMAIL` / `LUCID_ADMIN_PASSWORD_HASH` | `env` | Owner sets at deploy | P1 staging / P3 deploy | Argon2id hash of admin passphrase (`12+ chars`) |
+| `LUCID_DEPLOYMENT_MODE` | `env` | Set per env | P1–P3 | `hosted` on Hetzner (`lucid.pragnyalabs.com`); `local` for self-host |
+| `LUCID_UMAMI_WEBSITE_ID` | `env` | Create in Umami at P3 | P3 deploy | First-party `/u/p.js` analytics on `lucid.pragnyalabs.com` |
+| `LUCID_YTDLP_PROXY_URL` | `env` | Optional empty slot | Optional fallback | Paid ISP proxy URL if WARP fails Step 0 stress test or throttles |
+| `LUCID_OLLAMA_ALLOWLIST` | `env` | Optional empty slot | Optional hosted | Admin-configured private/Tailscale Ollama base URLs on hosted deployments |
+| `ffmpeg`, `ffprobe`, `yt-dlp`, `deno`, `uv`, `node`, `pnpm` | `binary` | Ready on Mac | P1–P3 build/test | Local: FFmpeg `9.1`, `yt-dlp 2026.12.12`, Deno `2.9.10`, Node `24.18.0`, pnpm `12.18.0`, uv `0.6.12` |
+| `cloudflare-warp`, `deno`, `bgutil-ytdlp-pot-provider 2.0.2` | `binary`/`service` | **Phase 1 Step 0** (owner OK first!) | P1 Step 0 / P3 deploy | Localhost only: WARP SOCKS5 `127.0.0.1:40000`, isolated `bgutil` `127.0.0.1:4416` |
+| `coderabbit` CLI + Verify | `cli_auth` | Ready & enrolled | P1–P3 gates | `sreenivasanac/lucid` same numeric repo ID; Carrots approved 2026-12-28 |
+
+Not needed for v2: Modal GPU tokens (GPU lip-sync excluded), Supadata API, static `OPENAI_SIWC_CLIENT_ID` for local open-source SIWC (uses dynamic registration), mandatory MacBook background daemon.
+
+```json
+[
+  {"name": "Sarvam API", "kind": "env", "envVar": "SARVAM_API_KEY", "binary": null, "cli": null, "whereToGet": "Already in .env", "provisioner": "user_locker", "requiredFor": "test"},
+  {"name": "Gemini API", "kind": "env", "envVar": "GEMINI_API_KEY", "binary": null, "cli": null, "whereToGet": "Already in .env", "provisioner": "user_locker", "requiredFor": "test"},
+  {"name": "YouTube Data API v3", "kind": "env", "envVar": "YOUTUBE_API_KEY", "binary": null, "cli": null, "whereToGet": "Already in .env (GCP gen-lang-client-0898600528)", "provisioner": "user_locker", "requiredFor": "test"},
+  {"name": "OpenAI API", "kind": "env", "envVar": "OPENAI_API_KEY", "binary": null, "cli": null, "whereToGet": "Already in .env", "provisioner": "user_locker", "requiredFor": "optional"},
+  {"name": "Anthropic API", "kind": "env", "envVar": "ANTHROPIC_API_KEY", "binary": null, "cli": null, "whereToGet": "Already in .env", "provisioner": "user_locker", "requiredFor": "optional"},
+  {"name": "ElevenLabs API", "kind": "env", "envVar": "ELEVENLABS_API_KEY", "binary": null, "cli": null, "whereToGet": "Already in .env (built-in Infinity catalog fallback; lacks voices_read)", "provisioner": "user_locker", "requiredFor": "test"},
+  {"name": "Fish Audio API", "kind": "env", "envVar": "FISH_API_KEY", "binary": null, "cli": null, "whereToGet": "Already in .env (filed from ~/.locker/keys.txt 2026-12-28)", "provisioner": "user_locker", "requiredFor": "test"},
+  {"name": "Cartesia API", "kind": "env", "envVar": "CARTESIA_API_KEY", "binary": null, "cli": null, "whereToGet": "Optional BYOK slot (play.cartesia.ai)", "provisioner": "user_locker", "requiredFor": "optional"},
+  {"name": "Lucid Session Secret", "kind": "env", "envVar": "LUCID_SESSION_SECRET", "binary": null, "cli": null, "whereToGet": "openssl rand -hex 32", "provisioner": "auto_cli", "requiredFor": "deploy"},
+  {"name": "Lucid Vault Key (AES-256-GCM)", "kind": "env", "envVar": "LUCID_VAULT_KEY", "binary": null, "cli": null, "whereToGet": "openssl rand -base64 32 (separate from session secret)", "provisioner": "auto_cli", "requiredFor": "deploy"},
+  {"name": "Admin Password Hash (12+ chars)", "kind": "env", "envVar": "LUCID_ADMIN_PASSWORD_HASH", "binary": null, "cli": null, "whereToGet": "Owner supplies 12+ char passphrase hashed via argon2id CLI", "provisioner": "user_locker", "requiredFor": "deploy"},
+  {"name": "Optional Paid Proxy URL", "kind": "env", "envVar": "LUCID_YTDLP_PROXY_URL", "binary": null, "cli": null, "whereToGet": "Leave empty unless WARP fails Step 0 stress test", "provisioner": "user_locker", "requiredFor": "optional"},
+  {"name": "FFmpeg & FFprobe", "kind": "binary", "envVar": null, "binary": "ffmpeg", "cli": null, "whereToGet": "Homebrew (local 9.1) / apt (Hetzner 6.1.1)", "provisioner": "auto_cli", "requiredFor": "build"},
+  {"name": "Deno runtime (Hetzner)", "kind": "binary", "envVar": null, "binary": "deno", "cli": null, "whereToGet": "Official Deno binary installed in Phase 1 Step 0", "provisioner": "auto_cli", "requiredFor": "test"},
+  {"name": "Cloudflare WARP proxy-mode (Hetzner)", "kind": "service", "envVar": null, "binary": "warp-cli", "cli": "warp-cli", "whereToGet": "pkg.cloudflareclient.com APT repo — owner confirms before install; fail-closed proxy mode + rollback timer", "provisioner": "auto_cli", "requiredFor": "test"},
+  {"name": "bgutil PO Token HTTP server (Hetzner)", "kind": "service", "envVar": null, "binary": null, "cli": "deno", "whereToGet": "Brainicism/bgutil-ytdlp-pot-provider v2.0.2 isolated unprivileged systemd on 127.0.0.1:4416", "provisioner": "auto_cli", "requiredFor": "test"},
+  {"name": "CodeRabbit Verify", "kind": "cli_auth", "envVar": null, "binary": "coderabbit", "cli": "coderabbit", "whereToGet": "Already authenticated & enrolled on sreenivasanac/lucid", "provisioner": "auto_cli", "requiredFor": "test"}
+]
+```
+
+---
+
+## 3. Approach, Scope & Versions Checked
+
+### Key Design Decisions
+- **Greenfield `lucid_*` rewrite inside `sreenivasanac/lucid` (`v1-archive` preserved):** Eliminates v1 placeholder players, fake demo ingest, and unused GPU lip-sync/daemon complexity. *Rejected:* incremental patch on `kural_*`.
+- **Shared `packages/companion-ui` + split `lucid-api` / `lucid-worker` services:** Web and Extension share the exact Eightify 4-tab components so they never drift. Splitting FFmpeg into `lucid-worker.service` (`MemoryMax=1280M`) ensures a heavy render OOM never crashes `lucid-api.service` (`MemoryMax=512M`). *Rejected:* duplicated UI or running FFmpeg inside the API process.
+- **SQLite WAL on Hetzner CX33:** Zero extra daemon RAM on a shared 8 GB VPS, `BEGIN IMMEDIATE` atomic preview-gate transactions, clean Alembic migrations. *Rejected:* dedicated Postgres container.
+- **Phase 1 Step 0 fail-closed WARP + isolated native Deno `bgutil-pot.service` (`v2.0.2`):** Proves Hetzner download reliability before building Phase 1 against it. Pins `2.0.2` (`GHSA-qpv9-8xfj-xx9m` fixed in `2.0.0`). *Rejected:* waiting until Phase 3 to test WARP's 10 s local proxy request limit / UDP-HTTP3 behavior, or using Docker bridge without `--net=host`.
+- **Single paid ASR pass + lazy script derivation:** Runs Sarvam `saaras:v4` `codemix` once per video; generates `Native`, `Translit`, and `English` on demand from the stored transcript via cheap LLM text conversion. *Rejected:* running separate paid Sarvam passes per script mode.
+- **Gemini 3.x / Helium over deprecated 2.5:** `gemini-2.5-flash` / `pro` deprecated Nov 2, 2026 (auto-routed Dec 1). Uses `gemini-3.5-flash-lite`, `gemini-3.8-flash`, or `gemini-helium` in clipped/agentic windows for long talks.
+- **Runtime FFmpeg capability probe & chunked per-segment timeline alignment:** Probes `-/filter_complex` (FFmpeg `9.1`) vs `-filter_complex_script` (Hetzner `6.1.1`) via executable smoke test; aligns video/audio durations per chunk instead of rescaling only end-duration transcript anchors.
+- **Integer micro-USD for all pricing & caps:** Eliminates floating-point rounding drift in cost gates and cumulative chunk accounting.
+- **Keep TypeScript `^5.8.3` in Phase 1:** Registry latest is `7.1.2`, while Vite/Vitest/shadcn ecosystems are stabilizing around TS 5.x/6.x.
+- **Strict zero-personal-cookie rule over WARP:** Enforce `--ignore-config --no-cookies --no-cookies-from-browser` and sanitized subprocess env whenever routing through `127.0.0.1:40000`. (Explicitly blocks all cookies — personal and anonymous — over WARP unless the owner approves otherwise.)
+- **Audio-track Accent Dub ONLY (no GPU lip-sync):** Cuts cost and removes Modal tokens/cold starts.
+
+### Out of Scope for v2
+- GPU lip-sync (`MuseTalk`, `HeyGen`, Modal tokens)
+- Paid `Supadata` API dependency
+- Mandatory MacBook background daemon over Tailscale
+- Obsidian/Kosha one-click export (deferred past Phase 3)
+- Multi-tenant billing / Stripe / public SaaS sign-ups (invite-only personal + MIT self-host)
+
+### Checked Package & API Versions (2026-12-28)
+
+| Layer | Package / API | Latest Checked (2026-12-28) | Planned Pin / Policy |
+| --- | --- | --- | --- |
+| Node / PM | `node` / `pnpm` | `24.18.0` / `12.18.0` | `>=22` / `pnpm@12.18.0` |
+| Web UI | `react` / `react-router` | `19.3.1` / `8.5.5` | `^19.3.0` / `^7.6` or `^8.5` (verify compat in P1) |
+| Bundler | `vite` / `vitest` | `8.4.6` / `5.1.2` | `^8.4.0` (else `^6.3.5` if plugin mismatch) |
+| Styling / UI | `tailwindcss` / `@tailwindcss/vite` / `@base-ui/react` / `lucide-react` / `motion` / `sonner` | `4.3.5` / `4.3.5` / `1.10.0` / `1.96.0` / `15.0.3` / `2.0.8` | Latest stable minor; `shadcn/ui` on Base UI |
+| TS | `typescript` | `7.1.2` (registry latest) | `^5.8.3` (ecosystem-safe) |
+| Python | `python` / `uv` | `3.12` / `0.6.12` | `>=3.12` / `uv` |
+| API / DB | `fastapi` / `uvicorn` / `sqlalchemy` / `aiosqlite` / `alembic` / `pydantic` / `httpx` | `0.170.1` / `0.58.0` / `2.1.10` / `0.22.1` / `1.20.1` / `2.14.4` / `0.29.0` | Latest compatible minor locked in `uv.lock` |
+| Auth | `argon2-cffi` / `webauthn` / `cryptography` | `webauthn 3.1.0` | `argon2-cffi>=23.1`, `webauthn>=3.1`, AES-256-GCM |
+| AI / Media | `google-genai` / `anthropic` / `openai` / `pysilero-vad` | `3.12.0` / `2.25.0` / `3.76.1` / `3.4.1` | Latest locked in `uv.lock` |
+| Fetch / POT | `yt-dlp` / `bgutil-ytdlp-pot-provider` / `deno` | `2026.12.12` / `2.0.2` / `2.9.10` (local) | Pin `bgutil` `2.0.2` (`GHSA-qpv9-8xfj-xx9m` fixed in `2.0.0`) |
+| FFmpeg | Local macOS / Hetzner Ubuntu 24.04 | `9.1` / `6.1.1` | Executable capability probe (`-/filter_complex` vs `-filter_complex_script`) |
+| Gemini API | `gemini-3.5-flash-lite` / `gemini-3.8-flash` / `gemini-helium` | Active (2.5 deprecated Nov 2, 2026) | `3.5-flash-lite`: `$0.30/$2.50`/1M (`~$0.11/hr` static video); `3.8-flash`: `$0.75/$3.75` through Dec 31, 2026 (`$1.50/$7.50` Jan 1, 2027, `~$0.27→$0.54/hr` static); public YT URLs only, free tier `8 hr/day`, `1M` ctx `~3 hr` low-res |
+| YouTube API | YouTube Data API v3 | Active | `10,000` units/day free; 30-day cache retention limit |
+| Sarvam | `saaras:v4` / `bulbul:v4-flash` / `bulbul:v3` / Dub | Checked Dec 28, 2026 | ASR `~$0.31/hr`; `bulbul:v4-flash` `200+` personas `₹2/1k chars (~$1.40/hr)`; `bulbul:v3` `37` CER-rated voices `₹3/1k chars`; Dub `₹40/min` (`editor_flow: false`) |
+| ElevenLabs | `eleven_voice_changer_v2` / `eleven_v4` / `eleven_v4_turbo` | Live `/v1/models` `200 OK` Dec 28, 2026 | VC v2 **`$0.12/min`**, **max 5 min/req**; `v4`/`v4_turbo` `$0.04–$0.08/1k chars`; **legacy Default voices incl. `George` retire Dec 31, 2026 → Infinity voices** |
+| Gemini TTS | `gemini-3.8-flash-tts` / `gemini-3.8-flash-lite-tts` | Live `/v1beta/voices` & `/models` `200 OK` Dec 28, 2026 | 30 studio + 2,000+ Extended Voice Library (132 langs); `$0.81/hr` through Dec 31, 2026 → `$1.62/hr` Jan 1, 2027 |
+| Fish Audio | `s3-pro` / `s3-pro-free` (`s1` retires Dec 31, 2026) | Docs checked Dec 28, 2026 | `$15/1M UTF-8 bytes (~$0.77–$0.87/hr)`; tied #1 Speech Arena, 95.8% #1 pronunciation accuracy, 68 langs, 2M+ voices, 10 s cloning; `s3-pro-free` `$0` dev tier |
+| Cartesia | `sonic-3.6` (optional BYOK) | Docs checked Dec 28, 2026 | `~$0.037–$0.05/1k chars (~$2.20–$3.00/hr)`, 44 langs; OpenAI `tts-1`/`gpt-4o-mini-tts` **excluded (shut down Jan 6, 2027)** |
+| Cloudflare | Proxy read timeout | `125 s` documented | Keep `100 s` conservative design budget (`25 s` SSE heartbeat) |
+
+---
+
+## 4. Technical Design & Must Not Break
+
+### Repo Layout After Phase 1–3 Rewrite
 ```text
-kural-video-studio/
-├── pnpm-workspace.yaml              # Includes apps/*, packages/*, plus pnpm 11 allowBuilds
-├── package.json                     # Root workspace scripts (dev, build, lint, typecheck, test)
-├── docker-compose.yml               # One-command self-host stack for MIT open-source users
+lucid/
+├── PRODUCT.md
+├── DESIGN.md                        # Fresh v2 system (v1 DESIGN.md archived in P1)
+├── docs/
+│   ├── DESIGN_PLAN.md
+│   ├── design/prototypes/           # Phase 0 HTML prototypes
+│   └── research/                    # Carried-forward spike measurements
 ├── apps/
-│   ├── web/                         # React 19 + Vite + Tailwind v4 + shadcn/ui (Base UI) + Motion PWA
-│   │   ├── src/
-│   │   │   ├── routes/
-│   │   │   │   ├── landing/         # Public '/' landing page + static interactive demo (no API spend)
-│   │   │   │   └── app/             # Login-gated '/app' (Read / Pace / Voice / Queue / Settings)
-│   │   │   ├── workers/             # Silero VAD ONNX Web Worker & AudioWorklet processor
-│   │   │   └── pwa/                 # Service worker, manifest, Web Share Target (YT/X mobile share)
-│   │   └── vite.config.ts
-│   └── extension/                   # Slim Chrome / Comet MV3 Extension (Read + $0 Live Pace only)
-│       ├── manifest.json            # side_panel, activeTab, storage, scripting; minimal host perms
-│       └── src/
-│           ├── background/          # Service worker: auth token, local daemon / cloud routing
-│           ├── content/             # YouTube/X caption capture + live WebAudio/VAD pacing bridge
-│           ├── sidepanel/           # Slim Read + Live Pace UI + "Open in Studio ↗" handoff
-│           └── offscreen/           # Optional offscreen ONNX runtime fallback if page CSP blocks WASM
+│   ├── web/                         # React 19 + Vite + Tailwind 4 + shadcn/ui (Base UI) PWA
+│   └── extension/                   # Responsive 320–500px Chrome/Comet MV3 side panel
 ├── packages/
-│   ├── ui/                          # Shared Base UI / shadcn components, transcript & pacing widgets
-│   └── shared-types/                # Canonical TS types + Zod schemas (generated from OpenAPI)
+│   ├── companion-ui/                # Shared Eightify 4-tab bar, Insights, Summary, Comments, Transcript
+│   └── shared-types/                # OpenAPI-generated TS client & shared schemas
 ├── backend/
-│   ├── pyproject.toml               # uv workspace root (Python 3.12+)
-│   ├── alembic/                     # Schema migrations (SQLite WAL default, Postgres compatible)
-│   ├── kural_core/                  # Ingestion, ASR router, ToS-safe LLM router, DB, config, queue, RSS
-│   ├── kural_pacing/                # Silero VAD, auto-editor/FFmpeg EDL, sonic/signalsmith, MP4/M4A
-│   ├── kural_voice/                 # Decoupled Accent & GPU Lip-Sync studio (zero-rewrite splittable)
-│   ├── kural_daemon/                # Local Mac M4 Pro runner (Tailscale/localhost, yt-dlp, local AI, renders)
-│   └── kural_api/                   # FastAPI control plane, auth, SSE/polling, Compute Router, static SPA
-├── native/
-│   └── kural-apple-bridge/          # Optional Swift package (macOS 26 Foundation Models / MLX local HTTP)
-├── fixtures/                        # Real Hinglish/Tanglish/Sanskrit/English test audio & expected outputs
-└── docs/
-    ├── DESIGN_PLAN.md               # This document
-    └── DESIGN.md                    # Visual tokens, typography & motion grammar (locked after prototypes)
+│   ├── pyproject.toml / uv.lock
+│   ├── alembic/
+│   ├── lucid_core/                  # Platform parsers, ingest router, isolated yt-dlp/WARP/bgutil, YT API v3, Sarvam, Gemini, deployment-aware LLM router, AES-GCM vault
+│   ├── lucid_pacing/                # pysilero-vad planner, FFmpeg capability probe, chunked timeline aligner, MP4 & 2-pass -16 LUFS Car M4A
+│   ├── lucid_voice/                 # Multi-provider voice router: ElevenLabs VC v2 (Infinity voices, <=4.5 min chunker) + v4/v4_turbo, Fish s3-pro, Gemini 3.8 TTS, Sarvam bulbul:v4-flash/v3 + Dub, optional Cartesia; atomic preview gate & micro-USD tracker (NO lip-sync)
+│   ├── lucid_api/                   # FastAPI routes, auth/passkeys/PATs, uploads, durable jobs, /rss/{token}* routes, SSE heartbeat bus, SPA mount
+│   ├── lucid_worker/                # Separate worker loop consuming SQLite jobs (1 FFmpeg at a time)
+│   └── tests/                       # Unit + integration + concurrency + contract tests
+└── deploy/
+    ├── lucid-api.service            # systemd (127.0.0.1:8085, MemoryMax=512M)
+    ├── lucid-worker.service         # systemd (MemoryMax=1280M, restart-safe job recovery)
+    ├── bgutil-pot.service           # systemd unprivileged user, read-only code, 127.0.0.1:4416, MemoryMax=384M
+    ├── setup-warp-proxy.sh          # Fail-closed proxy-mode-first installer with 5-min auto-disconnect rollback
+    └── nginx-lucid.conf.example     # /u/ Umami, ^~ /rss/ access_log off, SSE buffering off, no-transform
 ```
 
-### 1.2 Strict Package Boundary Graph (Zero-Rewrite `kural_voice` Split)
-
-```mermaid
-flowchart LR
-    WEB["apps/web (PWA)"] --> TYPES["packages/shared-types"]
-    WEB --> UI["packages/ui"]
-    EXT["apps/extension (MV3)"] --> TYPES
-    EXT --> UI
-
-    WEB --> API["backend/kural_api"]
-    EXT --> API
-    EXT -. "localhost:8742" .-> DAEMON["backend/kural_daemon (M4 Pro)"]
-    API <-->|"Tailscale / Outbound WS"| DAEMON
-
-    API --> CORE["backend/kural_core"]
-    API --> PACING["backend/kural_pacing"]
-    API --> VOICE["backend/kural_voice"]
-
-    DAEMON --> CORE
-    DAEMON --> PACING
-    DAEMON -. "127.0.0.1 HTTP" .-> SWIFT["native/kural-apple-bridge"]
-
-    PACING --> CONTRACTS["kural_core.contracts"]
-    VOICE --> CONTRACTS
-    CORE --> CONTRACTS
-```
-
-**Isolation Invariants (enforced by CI import-linter):**
-1. **`kural_voice` imports ONLY `kural_core.contracts`** (`MediaRef`, `TranscriptContract`, `CostEstimate`, `CostLedgerPort`, `StoragePort`, `JobStatusPort`). It **never** imports SQLAlchemy models, `kural_pacing`, or `kural_api` internals.
-2. `kural_voice` exposes its own `APIRouter` (`create_voice_router(deps: VoiceServiceDeps)`) plus standalone FastAPI factory (`create_standalone_app()`). Today it mounts inside `kural_api` at `/api/voice/*`; if Voice ever splits to `voice.pragnyalabs.com`, only the dependency adapter swaps from in-process SQLite repo to HTTP/Postgres client — **zero rewrite**.
-3. **Contract single source of truth:** Backend Pydantic v2 schemas export `openapi.json`; `pnpm --filter @kural/shared-types codegen` regenerates TS types and Zod validators so `apps/web`, `apps/extension`, and `backend/*` never drift.
-4. **Extension slimness rule:** `apps/extension` imports **only** `Read` and `Live Pace` UI components from `packages/ui`. Heavy render queues, Voice sliders, and GPU lip-sync controls live exclusively in `apps/web` behind `"Open in Studio ↗"`.
-
----
-
-## 2. Data Schema (SQLite WAL with Clean Postgres Upgrade Path)
-
-### 2.1 Storage & Portability Conventions
-
-- **Default Engine:** SQLite 3 with `aiosqlite` + SQLAlchemy 2.0 async + Alembic migrations.
-- **Required SQLite Pragmas (set on every connection):**
-  ```sql
-  PRAGMA journal_mode = WAL;
-  PRAGMA synchronous = NORMAL;
-  PRAGMA foreign_keys = ON;
-  PRAGMA busy_timeout = 5000;
-  PRAGMA temp_store = MEMORY;
-  ```
-- **Postgres Upgrade Rules:**
-  - All primary keys are **ULID/UUIDv7 strings** (`CHAR(26)` / `VARCHAR(36)`), generated in application code — no SQLite `AUTOINCREMENT` assumptions.
-  - All monetary values stored as **64-bit integer microdollars** (`1 USD = 1_000_000 micros`) to avoid floating-point drift.
-  - All timestamps stored as **UTC ISO-8601** (`DateTime(timezone=True)` in SQLAlchemy).
-  - Structured columns use SQLAlchemy `JSON().with_variant(JSONB(), "postgresql")`.
-  - Full-text search uses SQLite FTS5 (`transcript_segments_fts` via triggers) abstracted behind a `TranscriptSearchRepo` interface so Postgres switches cleanly to `tsvector` + GIN index.
-
-### 2.2 Core Tables (12 Domain Tables + Supporting System Tables)
-
-#### 1. `videos`
-Canonical record for every ingested YouTube or X video ("Ingest once, reuse everywhere").
-
-| Column | Type / Constraints | Purpose |
-|---|---|---|
-| `id` | `TEXT PK` (ULID) | Internal video ID |
-| `source_platform` | `TEXT NOT NULL CHECK (IN ('youtube','x','upload'))` | Origin platform |
-| `source_id` | `TEXT NOT NULL` | YouTube `videoId` or X `tweetId` |
-| `source_url` | `TEXT NOT NULL` | Canonical watch URL |
-| `title` | `TEXT NOT NULL` | Video title / tweet excerpt |
-| `channel_id` | `TEXT` | YouTube channel ID or X handle |
-| `channel_name` | `TEXT` | Display creator name |
-| `duration_sec` | `INTEGER` | Media duration in seconds |
-| `thumbnail_url` | `TEXT` | Cached thumbnail path or URL |
-| `detected_langs_json` | `JSON` | e.g. `[{"lang":"ta-IN","ratio":0.45},{"lang":"en-IN","ratio":0.55}]` |
-| `media_cache_json` | `JSON` | Local/server paths, codecs, byte sizes, SHA-256, `cache_host` (`daemon`/`server`) |
-| `matched_preset_id` | `TEXT FK -> channel_presets(id) ON DELETE SET NULL` | Auto-matched preset |
-| `overrides_json` | `JSON NOT NULL DEFAULT '{}'` | Layer 2 per-video settings overrides |
-| `status` | `TEXT NOT NULL` | `pending`, `ingesting`, `ready`, `error` |
-| `created_at` / `updated_at` | `TIMESTAMP NOT NULL` | Audit timestamps |
-
-- **Indexes:** `UNIQUE(source_platform, source_id)`, `INDEX(channel_id)`, `INDEX(created_at DESC)`.
-
-#### 2. `transcripts`
-Versioned transcripts per video (a video can have free `captions` AND a higher-accuracy `sarvam:saaras:v4` `codemix` transcript).
-
-| Column | Type / Constraints | Purpose |
-|---|---|---|
-| `id` | `TEXT PK` | Transcript ID |
-| `video_id` | `TEXT NOT NULL FK -> videos(id) ON DELETE CASCADE` | Parent video |
-| `provider` | `TEXT NOT NULL` | `captions`, `sarvam:saaras:v4`, `gemini-3.5-flash`, `indicconformer`, `shruti`, `kapture-v3` |
-| `mode` | `TEXT NOT NULL` | `codemix`, `transcribe`, `translate`, `translit`, `verbatim` |
-| `language_code` | `TEXT` | Primary language or `unknown` |
-| `keyterm_pack_id` | `TEXT FK -> keyterm_packs(id) ON DELETE SET NULL` | Glossary used during ASR |
-| `timestamp_granularity` | `TEXT NOT NULL CHECK (IN ('word','chunk','interpolated'))` | Explicit word vs chunk contract |
-| `diarized` | `BOOLEAN NOT NULL DEFAULT FALSE` | Speaker labels present |
-| `is_active` | `BOOLEAN NOT NULL DEFAULT TRUE` | Active transcript shown in Read/Pace/Voice |
-| `cost_usd_micros` | `BIGINT NOT NULL DEFAULT 0` | Actual ASR spend |
-| `metadata_json` | `JSON` | Provider job ID, latency ms, confidence stats |
-| `created_at` | `TIMESTAMP NOT NULL` | Creation timestamp |
-
-- **Indexes:** `INDEX(video_id, is_active)`, `INDEX(provider)`.
-
-#### 3. `transcript_segments` (+ `transcript_segments_fts`)
-Timed utterances with optional multi-script representations and word-level timing payload.
-
-| Column | Type / Constraints | Purpose |
-|---|---|---|
-| `id` | `TEXT PK` | Segment ID |
-| `transcript_id` | `TEXT NOT NULL FK -> transcripts(id) ON DELETE CASCADE` | Parent transcript |
-| `seq` | `INTEGER NOT NULL` | 0-based order |
-| `start_ms` | `INTEGER NOT NULL` | Segment start (ms) |
-| `end_ms` | `INTEGER NOT NULL CHECK (end_ms >= start_ms)` | Segment end (ms) |
-| `speaker` | `TEXT` | Speaker label (`S1`, `Dushyanth Sridhar`, etc.) |
-| `text_codemix` | `TEXT NOT NULL` | Canonical code-mixed text |
-| `text_native` | `TEXT` | Pure native script (Devanagari/Tamil) if generated |
-| `text_translit` | `TEXT` | Latin transliteration if generated |
-| `text_english` | `TEXT` | English translation if generated |
-| `words_json` | `JSON` | `[{"w":"Advaita","s":1240,"e":1780,"c":0.97}]` (nullable if `chunk`) |
-| `avg_confidence` | `REAL` | Mean ASR confidence `0.0..1.0` |
-
-- **Indexes:** `UNIQUE(transcript_id, seq)`, `INDEX(transcript_id, start_ms)`.
-- **FTS5 Virtual Table:** `transcript_segments_fts(text_codemix, text_native, text_translit, text_english, content='transcript_segments')`.
-
-#### 4. `summaries`
-Structured AI insights, chapters, and Q&A artifacts bound to a specific transcript and prompt template.
-
-| Column | Type / Constraints | Purpose |
-|---|---|---|
-| `id` | `TEXT PK` | Summary ID |
-| `video_id` | `TEXT NOT NULL FK -> videos(id) ON DELETE CASCADE` | Parent video |
-| `transcript_id` | `TEXT NOT NULL FK -> transcripts(id) ON DELETE CASCADE` | Source transcript |
-| `prompt_template_id` | `TEXT FK -> prompt_templates(id) ON DELETE SET NULL` | Template used |
-| `llm_provider` | `TEXT NOT NULL` | `openai_byok`, `openai_siwc`, `anthropic_byok`, `claude_cli`, `gemini`, `ollama`, `lmstudio`, `apple_fm` |
-| `llm_model` | `TEXT NOT NULL` | Exact model identifier |
-| `content_md` | `TEXT NOT NULL` | Rendered Markdown summary |
-| `structured_json` | `JSON` | Parsed chapters (`[{title, start_ms, end_ms, takeaways}]`), quotes, glossary terms |
-| `input_tokens` / `output_tokens` | `INTEGER` | Token accounting |
-| `cost_usd_micros` | `BIGINT NOT NULL DEFAULT 0` | Actual LLM spend |
-| `latency_ms` | `INTEGER` | End-to-end generation time |
-| `created_at` | `TIMESTAMP NOT NULL` | Creation timestamp |
-
-- **Indexes:** `INDEX(video_id, created_at DESC)`, `INDEX(transcript_id)`.
-
-#### 5. `channel_presets`
-Auto-applied Layer 1/3 recipes per creator/channel or topic pattern.
-
-| Column | Type / Constraints | Purpose |
-|---|---|---|
-| `id` | `TEXT PK` | Preset ID |
-| `name` | `TEXT NOT NULL UNIQUE` | e.g., `Vedanta / Swami Sarvapriyananda`, `Tamil / Dushyanth Sridhar` |
-| `match_rules_json` | `JSON NOT NULL` | `{"channel_ids":[...],"channel_handles":[...],"title_regex":null}` |
-| `asr_provider_chain_json` | `JSON NOT NULL` | Ordered ASR fallback list + mode (`codemix`) |
-| `keyterm_pack_id` | `TEXT FK -> keyterm_packs(id) ON DELETE SET NULL` | Default glossary pack |
-| `prompt_template_id` | `TEXT FK -> prompt_templates(id) ON DELETE SET NULL` | Default summary template |
-| `pacing_preset_json` | `JSON NOT NULL` | Default pause floor, breath pad, target speed, adaptive curve |
-| `auto_car_export` | `BOOLEAN NOT NULL DEFAULT FALSE` | Auto-build Car M4A + add to RSS |
-| `priority` | `INTEGER NOT NULL DEFAULT 100` | Tie-breaker when multiple rules match |
-| `is_builtin` | `BOOLEAN NOT NULL DEFAULT FALSE` | Seeded preset vs user-defined |
-| `updated_at` | `TIMESTAMP NOT NULL` | Last modified |
-
-- **Indexes:** `INDEX(priority ASC)`.
-
-#### 6. `keyterm_packs`
-Reusable domain glossaries (up to 50 terms per Sarvam `saaras:v4` request, also injected into LLM cleanup/summary prompts).
-
-| Column | Type / Constraints | Purpose |
-|---|---|---|
-| `id` | `TEXT PK` | Pack ID |
-| `name` | `TEXT NOT NULL UNIQUE` | e.g., `Advaita Vedanta`, `Vaishnava / Tamil Pasurams`, `AI Systems` |
-| `language_tags_json` | `JSON NOT NULL` | e.g. `["sa-IN","ta-IN","en-IN"]` |
-| `terms_json` | `JSON NOT NULL` | Ordered array of `{term, script_hint, aliases[]}` (top 50 sent to Sarvam) |
-| `description` | `TEXT` | User notes |
-| `updated_at` | `TIMESTAMP NOT NULL` | Last modified |
-
-#### 7. `prompt_templates`
-Customizable structured summary & Q&A templates.
-
-| Column | Type / Constraints | Purpose |
-|---|---|---|
-| `id` | `TEXT PK` | Template ID |
-| `name` | `TEXT NOT NULL UNIQUE` | e.g., `Discourse Study Notes`, `Executive Brief`, `Quote & Verse Extractor` |
-| `kind` | `TEXT NOT NULL CHECK (IN ('summary','chapters','qa','cleanup'))` | Prompt role |
-| `system_prompt` | `TEXT NOT NULL` | System instructions |
-| `user_prompt_template` | `TEXT NOT NULL` | Jinja2/Mustache vars: `{{transcript}}`, `{{keyterms}}`, `{{title}}`, `{{duration}}` |
-| `output_schema_json` | `JSON` | Optional JSON schema for structured UI sections |
-| `preferred_llm_json` | `JSON` | Optional provider/model override |
-| `is_default` | `BOOLEAN NOT NULL DEFAULT FALSE` | Default template for its `kind` |
-| `updated_at` | `TIMESTAMP NOT NULL` | Last modified |
-
-#### 8. `render_jobs`
-Async jobs for Pace Tier B/C exports (Pause-Cut MP4, Car M4A, Private RSS items).
-
-| Column | Type / Constraints | Purpose |
-|---|---|---|
-| `id` | `TEXT PK` | Job ID |
-| `video_id` | `TEXT NOT NULL FK -> videos(id) ON DELETE CASCADE` | Target video |
-| `transcript_id` | `TEXT FK -> transcripts(id) ON DELETE SET NULL` | Timestamps used for guardrails/curve |
-| `job_type` | `TEXT NOT NULL CHECK (IN ('pace_mp4','car_m4a','rss_publish'))` | Render target |
-| `compute_target` | `TEXT NOT NULL CHECK (IN ('local_daemon','hetzner_cpu'))` | Where job executed |
-| `params_json` | `JSON NOT NULL` | Snapshot of pacing parameters + chapter range |
-| `status` | `TEXT NOT NULL` | `queued`, `waiting_daemon`, `running`, `completed`, `failed`, `cancelled` |
-| `progress_pct` | `INTEGER NOT NULL DEFAULT 0` | `0..100` |
-| `output_path` | `TEXT` | Relative asset path in media store |
-| `output_duration_sec` | `INTEGER` | Compressed duration after pause/tempo pacing |
-| `output_bytes` | `BIGINT` | File size |
-| `time_map_json` | `JSON` | Piecewise `(orig_ms -> paced_ms)` remap for synced transcript seek |
-| `in_rss_feed` | `BOOLEAN NOT NULL DEFAULT FALSE` | Exposed in private podcast RSS |
-| `error_message` | `TEXT` | Failure detail |
-| `created_at` / `completed_at` | `TIMESTAMP` | Lifecycle timestamps |
-
-- **Indexes:** `INDEX(video_id, created_at DESC)`, `INDEX(status)`, `INDEX(in_rss_feed, completed_at DESC)`.
-
-#### 9. `voice_jobs`
-Accent conversion & opt-in GPU lip-sync jobs with **mandatory server-enforced preview & cost confirmation**.
-
-| Column | Type / Constraints | Purpose |
-|---|---|---|
-| `id` | `TEXT PK` | Voice job ID |
-| `video_id` | `TEXT NOT NULL FK -> videos(id) ON DELETE CASCADE` | Target video |
-| `transcript_id` | `TEXT FK -> transcripts(id) ON DELETE SET NULL` | Reference transcript |
-| `audio_provider` | `TEXT NOT NULL` | `elevenlabs_vc_v2`, `krisp_ac`, `sarvam_dub`, `fish_s2_pro` |
-| `lipsync_provider` | `TEXT` | `NULL` (audio-only), `musetalk_1_5`, `heygen` |
-| `range_start_ms` / `range_end_ms` | `INTEGER NOT NULL` | Full video or selected chapter subset |
-| `params_json` | `JSON NOT NULL` | Accent/Melody/Cadence sliders, target accent, GPU options |
-| `status` | `TEXT NOT NULL` | `preview_running`, `awaiting_confirmation`, `confirmed_queued`, `running`, `completed`, `failed`, `cancelled` |
-| `preview_start_ms` / `preview_duration_sec` | `INTEGER NOT NULL DEFAULT 30` | Mandatory 30 s preview window |
-| `preview_asset_path` | `TEXT` | Generated 30 s sample audio/video |
-| `estimated_cost_micros` | `BIGINT NOT NULL` | Upper-bound full-run estimate locked at preview |
-| `confirmation_token_hash` | `TEXT` | SHA-256 of one-time confirmation token |
-| `confirmation_expires_at` | `TIMESTAMP` | 15-minute expiry |
-| `confirmed_at` | `TIMESTAMP` | Non-null required before full execution |
-| `actual_cost_micros` | `BIGINT NOT NULL DEFAULT 0` | Reconciled spend |
-| `output_asset_path` | `TEXT` | Final audio/video output |
-| `error_message` | `TEXT` | Failure detail |
-| `created_at` / `completed_at` | `TIMESTAMP` | Lifecycle timestamps |
-
-- **Indexes:** `INDEX(video_id, created_at DESC)`, `INDEX(status)`.
-- **Constraint:** `CHECK (status NOT IN ('confirmed_queued','running','completed') OR (preview_asset_path IS NOT NULL AND confirmed_at IS NOT NULL))`.
-
-#### 10. `cost_ledger`
-Append-only spend ledger powering the `<$15/mo` budget alerts, daily caps, and cost reports.
-
-| Column | Type / Constraints | Purpose |
-|---|---|---|
-| `id` | `TEXT PK` | Ledger entry ID |
-| `video_id` | `TEXT FK -> videos(id) ON DELETE SET NULL` | Associated video |
-| `batch_queue_id` | `TEXT FK -> batch_queues(id) ON DELETE SET NULL` | Associated batch if any |
-| `category` | `TEXT NOT NULL CHECK (IN ('ingest','asr','llm','voice_audio','voice_lipsync','gpu'))` | Spend category |
-| `provider` | `TEXT NOT NULL` | e.g., `sarvam:saaras:v4`, `supadata`, `gemini`, `elevenlabs_vc_v2`, `modal_musetalk` |
-| `units_consumed` | `REAL NOT NULL` | Minutes, tokens, credits, or GPU seconds |
-| `unit_type` | `TEXT NOT NULL` | `audio_sec`, `tokens`, `credits`, `gpu_sec` |
-| `estimated_cost_micros` | `BIGINT NOT NULL` | Pre-run estimate |
-| `actual_cost_micros` | `BIGINT NOT NULL` | Post-run billed cost |
-| `is_preview` | `BOOLEAN NOT NULL DEFAULT FALSE` | Distinguishes 30 s sample preview cost |
-| `created_at` | `TIMESTAMP NOT NULL` | Ledger timestamp |
-
-- **Indexes:** `INDEX(created_at DESC)`, `INDEX(category, created_at)`, `INDEX(video_id)`, `INDEX(batch_queue_id)`.
-
-#### 11. `batch_queues` (+ `batch_queue_items`)
-Playlist, channel, and multi-URL batch processor with pause/resume, backoff, and hard budget caps.
-
-| Table & Column | Type / Constraints | Purpose |
-|---|---|---|
-| **`batch_queues.id`** | `TEXT PK` | Queue ID |
-| `name` | `TEXT NOT NULL` | Playlist/channel title or user label |
-| `source_type` | `TEXT NOT NULL CHECK (IN ('playlist','channel','url_list'))` | Source kind |
-| `source_url` | `TEXT` | Playlist or channel URL |
-| `preset_id` | `TEXT FK -> channel_presets(id) ON DELETE SET NULL` | Applied preset |
-| `pipeline_stages_json` | `JSON NOT NULL` | e.g. `["ingest","asr","summary","car_m4a"]` |
-| `status` | `TEXT NOT NULL` | `queued`, `running`, `paused`, `completed`, `partial_failed`, `cancelled` |
-| `concurrency` | `INTEGER NOT NULL DEFAULT 1` | Max parallel items |
-| `max_item_cost_micros` | `BIGINT NOT NULL` | Per-item hard cap |
-| `max_total_cost_micros` | `BIGINT NOT NULL` | Queue-wide hard cap |
-| `spent_cost_micros` | `BIGINT NOT NULL DEFAULT 0` | Running queue spend |
-| `created_at` / `updated_at` | `TIMESTAMP NOT NULL` | Lifecycle timestamps |
-| **`batch_queue_items.id`** | `TEXT PK` | Item ID |
-| `queue_id` | `TEXT NOT NULL FK -> batch_queues(id) ON DELETE CASCADE` | Parent queue |
-| `video_id` | `TEXT FK -> videos(id) ON DELETE SET NULL` | Resolved video once ingested |
-| `source_url` | `TEXT NOT NULL` | Item URL |
-| `position` | `INTEGER NOT NULL` | Queue order |
-| `status` | `TEXT NOT NULL` | `pending`, `running`, `done`, `failed`, `skipped_budget`, `cancelled` |
-| `attempt_count` | `INTEGER NOT NULL DEFAULT 0` | Retry counter (max 3) |
-| `next_retry_at` | `TIMESTAMP` | Backoff wake time |
-| `estimated_cost_micros` | `BIGINT NOT NULL DEFAULT 0` | Pre-stage estimate |
-| `actual_cost_micros` | `BIGINT NOT NULL DEFAULT 0` | Reconciled item spend |
-| `last_error` | `TEXT` | Error summary |
-
-- **Indexes:** `INDEX(batch_queues.status)`, `UNIQUE(batch_queue_items.queue_id, position)`, `INDEX(batch_queue_items.status, next_retry_at)`.
-
-#### 12. `device_module_prefs`
-Per-device UI module visibility and defaults (e.g., hide Voice/Lip-Sync on desktop extension; prioritize Car Audio on mobile PWA).
-
-| Column | Type / Constraints | Purpose |
-|---|---|---|
-| `id` | `TEXT PK` | Record ID |
-| `device_profile` | `TEXT NOT NULL UNIQUE CHECK (IN ('extension_desktop','web_desktop','pwa_mobile'))` | Device class |
-| `enabled_modules_json` | `JSON NOT NULL` | `{"read":true,"live_pace":true,"render_pace":true,"car_audio":true,"voice_accent":false,"voice_lipsync":false,"batch_queue":true}` |
-| `default_tab` | `TEXT NOT NULL DEFAULT 'read'` | Initial workspace tab |
-| `compact_density` | `BOOLEAN NOT NULL DEFAULT FALSE` | Layout density toggle |
-| `updated_at` | `TIMESTAMP NOT NULL` | Last updated |
-
-**Supporting System Tables (minimal, omitted from domain count):** `users` (single owner or multi-user self-host, Argon2id hash, RSS secret token hash), `sessions` (opaque session ID hash, expiry, device label), `paired_daemons` (Tailscale hostname, public key / HMAC secret hash, last heartbeat, capabilities JSON), `global_settings` (singleton JSON blob for Layer 3 defaults).
-
----
-
-## 3. Ingestion & Batch Queue Pipeline
-
-### 3.1 Three-Tier Ingestion Waterfall (Defeating YouTube Cloud IP Blocks)
-
-Because YouTube aggressively blocks datacenter IPs (`youtube-transcript-api` and `yt-dlp` on Hetzner fail with HTTP 429 / bot checks), ingestion always prefers **browser-origin** and **residential Mac** paths before touching a paid cloud API:
+### Platform-Specific Ingestion Architecture
 
 ```mermaid
 flowchart TD
-    URL["User submits YouTube / X URL"] --> CACHE{"Cached in videos?"}
-    CACHE -->|Yes| REUSE["Reuse cached media & transcript ($0)"]
-    CACHE -->|No| T1{"Tier 1: From Chrome/Comet Extension?"}
-    T1 -->|Yes| CAP["Extract YT ytInitialPlayerResponse json3<br/>or X HLS/WebVTT directly in tab ($0)"]
-    CAP -->|Clean captions & no audio needed| DONE1["Store transcript (captions)"]
-    CAP -->|Need audio for Indic ASR/Pace/Voice| T2
-    T1 -->|No (Mobile PWA / URL paste)| T2{"Tier 2: Local M4 Pro Daemon online?"}
-    T2 -->|Yes| YTDLP["Local M4 Pro yt-dlp (residential IP, $0)<br/>Extract metadata + subs + M4A/MP4"]
-    YTDLP --> DONE2["Cache on M4 Pro + sync metadata/transcript"]
-    T2 -->|No (Mac asleep / Cloud Only)| T3{"Tier 3: Budget allows Supadata fallback?"}
-    T3 -->|Yes| SUPA["Supadata API (YT & X)<br/>1 cr native caption / 2 cr/min AI"]
-    T3 -->|No| WAIT["Queue as waiting_daemon until Mac wakes"]
+    U["User submits URL or Upload"] --> S{"Platform"}
+    S -- "YouTube" --> YT1["oEmbed + Data API v3 (videos.list + commentThreads.list; 30d TTL)"]
+    YT1 --> YT2{"Public & captions available?"}
+    YT2 -- "Captionless & public" --> G["Gemini native YouTube URL (clipped/agentic window; <=8h/d free tier)"]
+    YT2 -- "Unlisted / private / age-gated / removed" --> UF["Authorized direct upload or source-only error state"]
+    YT2 -- "Need raw audio/video (Sarvam, Pace MP4, Car M4A, Dub)" --> W["Isolated unprivileged yt-dlp (--ignore-config --no-cookies --no-cookies-from-browser --http-chunk-size) via socks5h://127.0.0.1:40000 + bgutil 127.0.0.1:4416"]
+    W -- "Fails / throttled" --> P["Optional LUCID_YTDLP_PROXY_URL"]
+    P -- "Unset / blocked" --> UF
+    S -- "X / Twitter" --> X1["Direct yt-dlp fetch -> Lucid <video> player (comments unavailable)"]
+    X1 -- "Protected / deleted / non-video / blocked" --> X2["Fallback embed (plain-text timestamps) or explicit error state"]
+    S -- "Upload" --> UP["Resumable chunked upload (init / chunk <=20MB / complete) -> ffprobe validate -> staging"]
 ```
 
-**Platform-Specific Details:**
-- **YouTube (Extension Tier 1):** Content script reads `ytInitialPlayerResponse.captions.playerCaptionsTracklistRenderer.captionTracks` (prefers manual track over auto-generated; requests `&fmt=json3` to preserve per-word `tOffsetMs` timings whenever YouTube provides them). Zero extra API keys, zero IP block.
-- **X / Twitter (Extension Tier 1 & Local Tier 2):** Content script captures tweet video metadata and `.vtt` caption URL if present; for uncaptioned X videos (the common case), `kural_daemon` runs `yt-dlp` locally to pull the highest bitrate MP4/M4A stream.
-- **Media Normalization & Disk Quota:** Downloaded audio is cached in its native compressed form (`m4a`/`opus`) for Pace/Voice and lazily decoded to 16 kHz mono PCM WAV only when an ASR engine requires it (deleted after ASR completes). LRU cache manager enforces configurable disk limits (`20 GB` default on M4 Pro, `10 GB` on Hetzner CX33), pinning active RSS enclosures and starred videos.
+### Fail-Closed Hetzner WARP + `bgutil` Rules (Phase 1 Step 0 — Owner Approval First)
+1. **Explicit owner approval** before running `setup-warp-proxy.sh` on Hetzner (SSH is Tailscale-only; routing mistakes require Hetzner console recovery).
+2. **Script MUST fail closed:**
+   - Detect existing `warp-cli` registration before calling `registration new`.
+   - Snapshot `ip route`, `ip -6 route`, and `/etc/resolv.conf`.
+   - Run `warp-cli --accept-tos mode proxy` and `warp-cli --accept-tos proxy port 40000`.
+   - Programmatically assert `warp-cli settings` contains `WarpProxy on port 40000` (exit non-zero otherwise — never just a comment!).
+   - Arm a 5-minute automatic rollback timer (`systemd-run --on-active=5m /usr/bin/warp-cli disconnect`) **before** calling `warp-cli --accept-tos connect`.
+   - After connecting, assert `warp=on` via `curl -fsS -x socks5h://127.0.0.1:40000 https://www.cloudflare.com/cdn-cgi/trace`, unchanged routes/DNS, loopback-only IPv4/IPv6 listeners (`127.0.0.1`/`::1` on `40000` and `4416` — fail startup if `0.0.0.0` or `[::]` appears), and a fresh second SSH session succeeds — only then cancel the rollback timer.
+3. **Isolated `bgutil-pot.service`:** Dedicated unprivileged user (or `DynamicUser=yes`), zero app `.env` secrets, read-only code directory, restricted `ReadWritePaths=`, `NoNewPrivileges=true`, `ProtectSystem=strict`, `MemoryMax=384M`, pinned `v2.0.2`.
+4. **Sanitized `yt-dlp` subprocess:** `--ignore-config --no-cookies --no-cookies-from-browser`, minimal env (`PATH`, `HOME=/tmp/ytdlp-empty`), zero inherited credentials, zero caller-supplied auth headers.
+5. **Phase 1 Step 0 Result (measured 2026-12-28 — fallback triggered per plan):**
+   - Installed & verified loopback-only on Hetzner CX33: `warp-svc` (`127.0.0.1:40000`, `warp=on`, `colo=HEL`, `loc=FI`, routes/DNS unchanged, second SSH confirmed, rollback cancelled), `/usr/local/bin/deno` (`2.9.10`), isolated `bgutil-pot.service` v2.0.2 (`127.0.0.1:4416`, `DynamicUser=yes`, `/get_pot` returns valid PO tokens), plugin in `/home/agent/.config/yt-dlp/plugins` (requires `--plugin-dirs` when `HOME` is isolated and `--no-cookies-from-browser`, NOT `--cookies-from-browser ""`).
+   - **Result:** Unauthenticated zero-cookie `yt-dlp` hit `Sign in to confirm you're not a bot` on **0/10** attempts from Hetzner direct, WARP Helsinki IPv6, and WARP Helsinki IPv4 across `default`/`web`/`ios`/`android`/`android_vr`/`web_creator`/`mweb` before the PO token step. Residential MacBook IP (`--no-cookies --no-cookies-from-browser`) succeeded immediately (`R3No-fFeiKs | 911`).
+   - **Adopted fallback (per plan threshold `< 8/10`):** Primary Hetzner reading/summarizing uses **Gemini native YouTube URL** (zero download, zero bot blocks) + YouTube Data API v3; raw audio/video download tries `LUCID_YTDLP_PROXY_URL` (optional residential/ISP proxy slot) → local/WARP `bgutil` `yt-dlp` (works directly on residential self-hosts) → **resumable direct upload fallback**.
 
-### 3.2 Playlist & Channel Batch Queue Engine
+### Database Schema (SQLite WAL, Alembic)
+- `users` (`id`, `email`, `password_hash`, `role`, `created_at`)
+- `sessions` (`id`, `user_id`, `token_hash`, `csrf_token_hash`, `expires_at`, `user_agent`)
+- `passkeys` (`id`, `user_id`, `credential_id`, `public_key`, `sign_count`, `name`)
+- `passkey_challenges` (`id`, `challenge`, `purpose`, `expires_at`, `consumed_at`) — single-use expiring challenges
+- `api_tokens` (`id`, `user_id`, `token_hash`, `scopes`, `label`, `expires_at`, `last_used_at`, `revoked_at`)
+- `provider_credentials` (`id`, `user_id`, `provider`, `key_version`, `ciphertext`, `nonce`, `key_hint`, `updated_at`) — AES-256-GCM under `LUCID_VAULT_KEY`
+- `user_settings` (`user_id`, `default_asr`, `default_llm`, `pacing_json`, `prompt_templates_json`, `confirm_threshold_micro_usd`, `per_job_cap_micro_usd`, `monthly_cap_micro_usd`, `updated_at`)
+- `channel_presets` (`id`, `user_id`, `name`, `channel_handle_pattern`, `asr_provider`, `llm_model`, `keyterms_json`, `pacing_json`, `default_script`, `prompt_template`)
+- `videos` (`id`, `user_id`, `source_url`, `source_sha256`, `platform`, `external_id`, `title`, `channel_name`, `duration_sec`, `thumbnail_url`, `metadata_expires_at`, `overrides_json`, `ingest_status`, `ingest_error`, `created_at`)
+- `upload_sessions` (`id`, `user_id`, `server_filename`, `expected_size`, `received_bytes`, `sha256`, `status`, `expires_at`, `created_at`)
+- `transcripts` (`id`, `video_id`, `provider`, `language_code`, `timestamps_approx`, `scripts_json`, `words_json`, `created_at`)
+- `analyses` (`id`, `video_id`, `kind`, `style`, `format`, `depth`, `model_id`, `payload_json`, `cost_micro_usd`, `created_at`)
+- `comments_cache` (`video_id`, `comments_json`, `total_count`, `fetched_at`, `expires_at`) — 30-day YouTube TTL prune/refresh
+- `media_artifacts` (`id`, `video_id`, `kind`, `file_path`, `sha256`, `size_bytes`, `duration_ms`, `lufs`, `true_peak_dbtp`, `time_map_json`, `pinned`, `last_accessed_at`, `created_at`)
+- `dub_previews` (`id`, `user_id`, `video_id`, `source_sha256`, `provider`, `model_id`, `voice_id`, `canonical_settings_hash`, `preview_artifact_id`, `start_ms`, `duration_ms`, `estimated_micro_usd`, `expires_at`, `consumed_at`, `job_id`)
+- `jobs` (`id`, `user_id`, `video_id`, `batch_id`, `idempotency_key`, `kind`, `status`, `progress_pct`, `eta_sec`, `stage_label`, `error_message`, `estimated_micro_usd`, `actual_micro_usd`, `cancel_requested`, `created_at`, `updated_at`)
+- `usage_ledger` (`id`, `user_id`, `job_id`, `provider`, `amount_micro_usd`, `month_ym`, `created_at`) — enforces monthly cap
+- `rss_feeds` (`id`, `user_id`, `token_hash`, `token_ciphertext`, `label`, `enabled`, `created_at`, `rotated_at`)
 
-- **Expansion:**
-  - YouTube playlist/channel URLs resolved via `yt-dlp --flat-playlist --dump-json` (on M4 Pro daemon) or YouTube Data / RSS feed (`https://www.youtube.com/feeds/videos.xml?channel_id=...` — works reliably even from Hetzner without API keys for the latest 15 videos!).
-  - Supports `max_items` (default 20), `published_after` filter, and duplicate skipping against `videos(source_platform, source_id)`.
-- **Execution Loop:**
-  - Async worker loop inside `kural_api` (and delegated compute steps on `kural_daemon`) claims `pending` items in `position` order while `queue.status == 'running'`.
-  - **Pause / Resume:** `POST /api/queues/{id}/pause` stops claiming new items immediately (in-flight item finishes its current stage cleanly to avoid corrupt files); `resume` continues from the next pending item.
-  - **Retry Backoff:** Transient errors (HTTP 429, 5xx, network timeout, Tailscale blip) retry up to 3 times with exponential backoff + jitter: `15 s → 45 s → 180 s`. Permanent errors (HTTP 404, private/deleted video, unsupported DRM) fail fast (`attempt_count = 3`).
-  - **Hard Per-Item & Per-Queue Cost Guard:** Before every metered step (`supadata`, `sarvam`, paid `llm`), `BudgetGuard.check_and_reserve()` computes the upper-bound estimate from `duration_sec`. If `item_est > queue.max_item_cost_micros` or `queue.spent_cost_micros + item_est > queue.max_total_cost_micros`, the item is marked `skipped_budget` (with exact reason and dollar figure) and the queue never overspends.
+### REST, RSS & SSE Endpoints
+- **Auth:** `POST /api/auth/login` (rate-limited), `POST /api/auth/logout`, `GET /api/auth/me`, WebAuthn `/api/auth/passkey/*`, PATs `/api/auth/tokens`
+- **Public showcase:** `GET /api/showcase` (curated pre-generated sample data for the 3 public YouTube IDs; zero secrets, read-only)
+- **Videos & Analysis:** `POST /api/videos/ingest` (`202` + `job_id`), `POST /api/videos/estimate`, `GET /api/videos`, `GET /api/videos/{id}`, `PATCH /api/videos/{id}/overrides`, `DELETE /api/videos/{id}`, `POST /api/videos/{id}/transcribe` (`202`), `POST /api/videos/{id}/analyze`, `POST /api/videos/{id}/comments/refresh`, `POST /api/videos/{id}/ask`
+- **Resumable Uploads:** `POST /api/uploads/init`, `PUT /api/uploads/{id}/chunk/{n}`, `POST /api/uploads/{id}/complete`, `DELETE /api/uploads/{id}`
+- **Durable Jobs & SSE:** `GET /api/jobs`, `GET /api/jobs/{id}`, `POST /api/jobs/{id}/cancel`, `POST /api/jobs/{id}/retry`, `GET /api/events/stream` (`25 s` heartbeat + `Last-Event-ID`)
+- **Media, Pacing & Private RSS (unified path):** `POST /api/videos/{id}/pace/render` (`202`), `GET /api/artifacts/{id}/stream` (session-auth HTTP `206`, `Content-Range`, suffix ranges, `416`, `HEAD`), **`GET /rss/{token}.xml`**, **`GET /rss/{token}/media/{artifact_id}.m4a`** (cookie-less token-auth HTTP `206`, nginx `access_log off`), `POST /api/rss/rotate`
+- **Accent Dub (atomic preview gate):** `POST /api/videos/{id}/dub/estimate`, `POST /api/videos/{id}/dub/preview` (`202`), `POST /api/videos/{id}/dub/render` (`202` on valid atomic consumption, `409` on replay/expired/altered/over-cap)
+- **Batch, Presets & Settings:** `/api/queue/*` (requires batch total confirmation), `/api/presets/*`, `/api/settings`, `/api/settings/providers`, `/api/settings/models` (returns `{ available, reason }`), `/api/health` (DB, worker heartbeat, FFmpeg mode, WARP loopback, `bgutil /ping` — zero secrets)
+
+### Config, Constants & Safety Limits
+- `LUCID_BIND_PORT=8085` (verified free on Hetzner alongside `4416` & `40000`; `8080` and `8090` occupied)
+- `LUCID_DEPLOYMENT_MODE=hosted` (Hetzner) | `local` (self-host)
+- `MAX_CONCURRENT_FFMPEG_RENDERS=1` (`lucid-worker.service` `MemoryMax=1280M`; `lucid-api.service` `MemoryMax=512M`)
+- `LUCID_MEDIA_CACHE_MAX_GB=4` with **`LUCID_DISK_FREE_FLOOR_GB=2`** (reserve space before accepting jobs; never evict active or RSS-pinned artifacts; Hetzner currently has `19 GiB` free / `3.5 GiB` RAM available — recheck pre-deploy)
+- `LUCID_UPLOAD_CHUNK_MAX_MB=20`, `LUCID_UPLOAD_MAX_MB=500`, `LUCID_UPLOAD_MAX_HOURS=4`
+- `LUCID_CONFIRM_COST_THRESHOLD_MICRO_USD=250000` (`$0.25`), `LUCID_MAX_JOB_COST_MICRO_USD=5000000` (`$5.00`), `LUCID_MONTHLY_COST_CAP_MICRO_USD=15000000` (`$15.00`)
+- `LUCID_DUB_PREVIEW_SEC=30`, `LUCID_DUB_PREVIEW_TTL_MIN=30`, `LUCID_DUB_CHUNK_MAX_SEC=270` (`4.5 min`)
+- `LUCID_COMMENTS_TTL_DAYS=30` (YouTube API policy)
+- HTML responses always send `Cache-Control: no-transform`; `/rss/` sets `Cache-Control: private, no-store` and `access_log off`.
+
+### Must Not Break
+- Git tag `v1-archive` points at commit `5b28038` (never force-push/move/delete).
+- Live `https://kural.pragnyalabs.com` (`kural-video-studio.service`, `127.0.0.1:8080`) remains untouched until Phase 1 passes owner review & CodeRabbit Verify and owner approves cutover.
+- Existing Hetzner apps, Docker containers, Tailscale (`100.105.162.30`), SSH port 22, nginx sites (`sudo nginx -t` before every `sudo systemctl reload nginx`), and `umami` (`:3031` Tailscale-only).
 
 ---
 
-## 4. Pluggable ASR Router (Indic Code-Mixed First)
+## 5. UI Scope
 
-### 4.1 Provider Matrix & Routing Policy
+| Surface | Route / Size | Core Purpose |
+| --- | --- | --- |
+| Public Homepage | `/` (`1440 px` & `390 px`) | 3-second plain-English pitch + real embedded YouTube video beside interactive 4-icon bar + Pace A/B + AI-converted Accent Dub sample + honest CTAs |
+| Signed-in Studio | `/app` & `/app/v/:id?tab=insights\|summary\|comments\|transcript` | Paste YT/X URL bar, real player (YT iframe or X `<video>`) + clickable source link, `packages/companion-ui` 4-icon bar, inline model picker, Pace & Dub actions under player |
+| Car Listen | `/app/car` (`390 px` first) | Glanceable commute player (`>= 48 px` targets), Media Session, live synced transcript line, offline cache, Private RSS copy |
+| Queue & Presets | `/app/queue` | Playlist/channel batch queue with total cost confirmation + saved channel presets & keyterm glossaries |
+| Settings | `/app/settings` | BYOK keys (encrypted), hosted/local availability with reasons, prompt templates, cost caps, per-device module toggles |
+| Chrome/Comet MV3 Sidebar | `320–500 px` responsive | Shared `packages/companion-ui` 4-icon bar + `$0` live Natural Pace on page `<video>` + `"Open in Lucid ↗"` |
 
-Every ASR engine implements `ASRProvider`:
-```python
-class ASRProvider(Protocol):
-    id: str
-    supports_keyterms: bool
-    supports_diarization: bool
-    max_sync_duration_sec: int
-    def estimate_cost_micros(self, duration_sec: int, opts: ASROptions) -> int: ...
-    async def transcribe(self, audio: MediaRef, opts: ASROptions) -> TranscriptDraft: ...
-```
+**Required States Across Every Surface:**
+- Single layout-matched skeleton on loading (never stacked, never flashing empty first)
+- Calm empty state with one clear next action; duplicate-URL detection
+- Embedding disabled (`101`/`150`) → cached player or `"Watch on YouTube ↗"` fallback
+- Private, unlisted, live, age-restricted, deleted, or non-video posts (explicit plain-English state + authorized upload offer)
+- Comments disabled/empty, and X videos (`"Comments aren't available for X videos"`)
+- API quota exhausted, missing/rejected BYOK key, no speech detected, over-cap dub (`"Over your $5.00 job cap"`)
+- Session expired, offline PWA playback, job interrupted by restart (retryable)
+- Non-Indic video (4-script switcher hidden)
+- SSE progress + ETA, disabled states explaining why, keyboard/focus rings, `prefers-reduced-motion`, worst-case Indic/English strings (`break-ui`), `390 px` (0px overflow) and `1440 px`
 
-| Provider ID | Strength & Role | Mode / Capabilities | Cost | Where It Runs |
-|---|---|---|---|---|
-| `captions` | Instant $0 baseline for clean English & manually captioned talks | Native / auto YT & X captions (`json3` / `vtt`) | **$0** | Browser tab / `yt-dlp` |
-| `sarvam:saaras:v4` | **Primary Indic code-mix** (Tamil/Tanglish, Hindi/Hinglish, Sanskrit `sa-IN`, Indian English) | **5 modes** (`transcribe`, `translate`, `verbatim`, `translit`, `codemix`); up to **50 `keyterms`**; REST `≤ 30 s`, Batch API `≤ 2 hr` w/ diarization | ~₹0.49/min (~$0.31/hr); ~₹0.59/min (~$0.37/hr) diarized | Cloud API |
-| `gemini-3.5-flash` / `gemini-3-pro` | Multimodal ASR when **slides, whiteboards, or code** matter, or secondary multilingual fallback | Audio + sampled scene-change keyframes; native Hindi/Tamil/Sanskrit understanding | Token-based (~$0.05–$0.25/hr on Flash) | Cloud API (`GEMINI_API_KEY`) |
-| `indicconformer` | Best **$0 offline** Indic model (AI4Bharat 600M, MIT, 22 languages incl. Hindi/Tamil/Sanskrit) | High Hindi/Indic accuracy; outputs English words in native script (optional local LLM codemix pass) | **$0** | Local M4 Pro Daemon |
-| `shruti` | Ultra-light (~30 MB, Apache-2.0) offline/browser draft ASR (`Hinglish`, `Tamil-En`, `Sanskrit-En`) | Fast offline fallback; higher Tamil WER (~38.5% FLEURS) — clearly labeled *Offline Draft* | **$0** | Local M4 Pro / Browser ONNX |
-| `kapture-v3` | Budget Indic cloud ASR plugin (FonadaLabs, 10 Indian langs + English) | Segment timestamps; behind opt-in flag pending Tanglish/Sanskrit fixture validation | ~$0.06/hr | Cloud API |
-
-### 4.2 Routing & Optional `Kikiwake` Pre-Router
-
-1. **Channel Preset Match:** If the video matches a `channel_preset` (e.g., Dushyanth Sridhar or Swami Sarvapriyananda), use its exact `asr_provider_chain` and inject its `keyterm_pack` (top 50 terms).
-2. **Optional `Kikiwake` 1.5 s Language Router (Local M4 Pro, ~19 ms/window):** When no preset matches and `auto_language_route` is enabled, Silero VAD selects 3 speech windows (at 10%, 40%, 70% of duration, 1.5 s each) and runs `haku-kikiwake`.
-   - Pure English (`en > 0.90`) + clean native captions available → **`captions` ($0)**.
-   - Mixed Indic/English or Sanskrit detected → promote **`sarvam:saaras:v4` (`mode="codemix"`)** (or local `indicconformer` if compute policy is `local_only`).
-3. **Long Audio Chunking (> 2 hr):** Sarvam Batch API accepts up to 2 hours per file. For lectures > 115 min, `kural_core` splits audio on the lowest-energy Silero VAD silence within `110–115 min`, transcribes chunks in parallel, and stitches offsets seamlessly.
-4. **Script Switcher Without Re-Billing:** `sarvam:saaras:v4` runs once in `codemix`. If the user clicks `Native`, `Translit`, or `English` in the Read UI, a fast low-cost LLM (or local Ollama / Gemini Flash) transforms segments lazily by chapter and caches results in `transcript_segments.text_{native,translit,english}` — never re-running paid ASR.
-
-### 4.3 Explicit Handling of Word- vs. Chunk-Level Timestamp Discrepancy
-
-Research flagged a discrepancy between Sarvam's product page and API docs regarding word- vs. chunk-level timestamps on `saaras:v4`, and `Kapture V3`, Gemini, and some WebVTT captions emit chunk-level timestamps only. Kural treats timestamp granularity as a **first-class typed contract**:
-
-- **`word`:** Provider returned exact word spans (`words_json` populated). Used directly by Read highlighting, Pace Tier B word-boundary guardrails, and Pace Tier C syllable-rate curve.
-- **`chunk`:** Provider returned utterance/segment spans only (`start_ms`, `end_ms`). Read mode works cleanly at sentence/utterance granularity.
-- **`interpolated` (Forced Alignment / Acoustic Recovery):** Whenever Pace Tier C (syllable-rate adaptive speed) or Filler Trimming runs on a `chunk`-only transcript:
-  1. **If local M4 Pro daemon is online:** Run lightweight local CTC forced alignment (`IndicConformer` / `wav2vec2` frame posteriors) or Silero VAD speech-island alignment inside each chunk to recover sub-second speech vs. pause distribution.
-  2. **If cloud/CPU-only:** Compute acoustic syllable-nucleus density (RMS envelope peaks in 300–3000 Hz speech band) combined with character-length proportional mapping inside active VAD regions.
-  - Persist `timestamp_granularity = "interpolated"` so the UI transparently badges *"Adaptive cadence (acoustic estimate)"* and disables word-exact filler cutting (preventing clipped Tamil/Sanskrit words).
+**Locked Visual Direction (`B · Midnight Cine` + Dark / Light Mode Toggle):**
+- **Dark mode (default):** Deep slate-indigo `#090d16` ground, `#101726` studio panels, `#172238` active surfaces, `#22324f` hairlines, `#edf2fa` primary ink, `#8da1be` secondary ink, jade-teal inline highlights (`rgba(45, 212, 191, 0.16)` / `#99f6e4`), champagne-gold Tamil/Sanskrit quotes (`#fbbf24`), electric cyan timestamps (`#38bdf8`), luminous cyan-teal primary CTA (`#22d3ee` / `#06131c` ink).
+- **Light mode (toggleable in header + Settings, persisted):** Crisp daylight-adapted slate-paper variant keeping the exact same `56 px` left icon rail, interactive silence-cut waveform & chapter scrubber, and typography (`Sora`, `Public Sans`, `Fira Code`, `Noto Sans Tamil`, `Noto Sans Devanagari`), tuned for WCAG AA contrast on highlights, quotes, timestamps, and Car Listen daylight readability.
+- Exact light/dark tokens and component maps will be formalized in `DESIGN.md` at the start of Phase 1.
 
 ---
 
-## 5. Strictly ToS-Safe LLM Router
+## 6. Test Strategy, Review Focus & Rollout
 
-### 5.1 Non-Negotiable ToS Policy
-
-> **Hard Invariant:** Kural Video Studio **explicitly prohibits** wrapping Google Antigravity (`agy -p`, Antigravity OAuth), harvesting or spoofing Anthropic Claude consumer session tokens (`~/.claude` extraction, `CLIProxyAPI`), or any reverse-engineered consumer OAuth proxy. Every provider must use a documented, vendor-sanctioned integration path. This invariant is enforced via a static provider allowlist (`ALLOWED_LLM_PROVIDERS`) and a CI security test that fails on prohibited binaries/endpoints.
-
-### 5.2 Sanctioned Provider Adapters
-
-| Provider ID | Auth / Mechanism | Where It Runs | Cost / Limits | Setup & Notes |
-|---|---|---|---|---|
-| `openai_byok` | Standard `OPENAI_API_KEY` | Cloud / Local | Pay-as-you-go | Scoped project key (`kural-llm-yyyymmdd`) |
-| `anthropic_byok` | Standard `ANTHROPIC_API_KEY` (incl. Claude Max/Ultra/Team monthly Console API credits) | Cloud / Local | Pay-as-you-go / monthly credit pool | Official Anthropic SDK |
-| `gemini_byok` | `GEMINI_API_KEY` (Google AI Studio paid zero-training tier) | Cloud / Local | Low token cost; 1M context fits 3-hr talks in 1 shot | Preferred single-pass long-lecture summarizer |
-| `openrouter_byok` | `OPENROUTER_API_KEY` | Cloud / Local | Pay-as-you-go | Any OpenAI-compatible model |
-| `openai_siwc` | **Official *Sign in with ChatGPT* (SIWC)** OAuth 2.0 + PKCE ("plan usage" for open-source & locally hosted apps, sanctioned Sep 2026) | Local Daemon / User's Self-Hosted Instance | Included in user's ChatGPT Plus/Pro weekly cap | Tokens stored encrypted in OS Keychain / local encrypted store; UI links directly to ChatGPT Settings → Usage cap |
-| `claude_cli` | **Unmodified local `claude -p`** subprocess (`claude -p --output-format stream-json --no-session-persistence`) using user's own `claude auth login` | **Local M4 Pro Daemon ONLY** | Included in user's Claude Pro/Max plan | `asyncio.create_subprocess_exec` (no shell); never reads credential files; never exposed to other users |
-| `ollama` | Local HTTP `http://127.0.0.1:11434` | Local M4 Pro / Extension direct | **$0** | Guided CORS setup + live probe in Settings |
-| `lmstudio` | Local OpenAI-compatible `http://127.0.0.1:1234/v1` | Local M4 Pro / Extension direct | **$0** | Guided **Enable CORS** toggle check in Settings |
-| `apple_fm` / `mlx_local` | Lightweight local Swift companion (`kural-apple-bridge` on `127.0.0.1:8743`, per-launch bearer secret) calling macOS 26 `FoundationModels` / `mlx-lm` | Local M4 Pro (macOS 26.7.6) | **$0** | Bridges browser/extension & Python daemon to Apple Silicon native models |
-
-### 5.3 Local CORS & Companion Setup UX (Built Into Settings Hub)
-
-- **Ollama:** Settings displays a one-click copy command and live status indicator (`Connected` / `CORS Blocked` / `Offline`):
-  ```bash
-  launchctl setenv OLLAMA_ORIGINS "chrome-extension://*,https://kural.pragnyalabs.com,http://localhost:*"
-  # Restart Ollama app, then click "Test Connection"
-  ```
-- **LM Studio:** Settings probes `GET http://127.0.0.1:1234/v1/models`; on CORS failure displays exact steps: *LM Studio → Developer tab → Start Server → Enable CORS*.
-- **Apple Foundation Models / MLX:** `kural_daemon` manages the `kural-apple-bridge` child process automatically on macOS 26+ and proxies requests cleanly to the Web PWA / Extension over the authenticated daemon channel.
-
-### 5.4 Long-Lecture Context Strategy
-
-- **Single-pass path (context ≥ 64k — Gemini, OpenAI, Anthropic):** Sends full timestamped transcript + `keyterms` glossary + selected `prompt_template` in one call, requesting structured JSON/Markdown with clickable `[HH:MM:SS]` anchors.
-- **Map-Reduce path (small local Ollama / LM Studio / Apple FM models with 4k–32k context):** Splits transcript on natural silence/topic boundaries into ~12-minute overlapping windows (15 s overlap), maps per-chunk structured notes, and reduces into unified chapters + takeaways + quotes.
+- **Test-First (`tdd`):** Platform URL parsers, ingest fallback router, isolated `--no-cookies` WARP guard, silence-segment planner & per-chunk timeline aligner, `loudnorm` JSON parser, **concurrent atomic dub preview-gate consumption (`BEGIN IMMEDIATE`)**, integer micro-USD cost caps, BYOK AES-256-GCM versioned vault/rotation, resumable upload validator, and RSS XML/token rotation.
+- **No-Network CI Suite:** `cd backend && uv run pytest -v`, `uv run ruff check`, `pnpm -r typecheck`, `pnpm -r test`, `pnpm build`.
+- **Real Browser & Device E2E:** Playwright at `1440x900`, `768x1024`, `390x844`, axe-core (`R24`), keyboard-only pass, slow-3G phone check, real Chrome + Comet MV3 extension test on YouTube SPA navigation & X, real phone Car Listen airplane-mode + lock-screen check, `impeccable detect`.
+- **Live Paid Smoke Budget (explicit per-phase approval):**
+  - P1: `R3No-fFeiKs` 25 s Sarvam REST (`~$0.0022`) + `>30 s` Batch slice (`~$0.004`) + Gemini native YouTube URL summary (`~$0.01–$0.03`) + YouTube Data API v3 (`$0`) → **`<$0.05` total**.
+  - P2: Local FFmpeg/Silero VAD MP4 & `-16 LUFS` Car M4A render → **`$0`**.
+  - P3: **15 s** ElevenLabs Voice Changer v2 smoke (`~$0.03` at `$0.12/min`; production UI defaults to 30 s preview at `~$0.06`, disclosed upfront on the button) + short Sarvam Dub `bulbul:v3` smoke (`<$0.01`) → **`<$0.05` smoke** (explicitly ask owner OK if running a 30 s `$0.06` live preview check).
+- **Review Focus (Top 3 Non-Obvious Failure Modes):**
+  1. **WARP proxy-mode lockout, cookie leak & `bgutil` exposure:** Fail-closed settings check + 5-min rollback timer; unprivileged `bgutil-pot.service` loopback-only IPv4/IPv6; sanitized cookie-less `yt-dlp`.
+  2. **Per-chunk A/V & transcript drift + FFmpeg `6.1.1` vs `9.1` flags + long-lecture memory:** Executable capability probe; decoded interior/end marker checks `<= 20 ms`; isolated `lucid-worker.service` (`MemoryMax=1280M`) + 720p chunking.
+  3. **Atomic dub gate races, RSS cookie-less playback & honest platform limits:** `BEGIN IMMEDIATE` single-use preview consumption; unified `/rss/{token}*` routes with nginx `access_log off`; honest YouTube iframe pacing (`R11`) and X `<video>` playback.
+- **Rollout & Cost Estimate:**
+  - Phase 1 Step 0 (WARP/`bgutil` 10-video stress test, owner OK first) → Phase 1 → Verify → Owner Gate → Phase 2 → Verify → Owner Gate → Phase 3 → Live Deploy `https://lucid.pragnyalabs.com` → Verify → Owner Cutover Gate for `kural.pragnyalabs.com`.
+  - **Estimated Running Cost:** `$0/mo` marginal infra (existing Hetzner CX33 + free WARP + free `bgutil` + free 10k/day YouTube API + Cloudflare). Variable BYOK: `~$0.31/hr` Sarvam single-pass ASR, `~$0.11/hr` Gemini `3.5-flash-lite` static (`~$0.27→$0.54/hr` on `3.8-flash` from Jan 1, 2027 — less with agentic/clipped windows), `$0.12/min` ElevenLabs VC v2 (`$0.06` per 30 s preview, `$7.20/hr`, gated behind `$5.00` job / `$15.00` monthly caps).
 
 ---
 
-## 6. Three-Tier Natural Pacing Pipeline
+## 7. Risks & Build Order
 
-Core thesis: **Honest cadence over naive 2x speed.** Never cut pauses to `0.00 s` (which destroys rhetorical pacing in discourses), preserve `0.15–0.40 s` natural breaths, and smooth all transitions.
-
-```mermaid
-flowchart LR
-    A["Cached Audio/Video +<br/>Transcript Timestamps"] --> TA["Tier A: Live Browser ($0)<br/>Silero VAD ONNX + AudioWorklet<br/>Smooth playbackRate ramp"]
-    A --> TB["Tier B: Rendered Pause-Cut ($0 Local)<br/>Silero VAD -> Breath-Padded EDL<br/>FFmpeg/auto-editor + sonic/signalsmith<br/>MP4 + Car M4A + Private RSS"]
-    TB --> TC["Tier C: Adaptive Cadence Curve<br/>Rolling syllable rate r(t)<br/>Slow parts faster, fast parts calm<br/>Exact orig_ms <-> paced_ms map"]
-```
-
-### 6.1 Tier A — Live Browser Smart Pacing ($0, Extension + Web PWA)
-
-- **Signal Chain:** `<video>`/`<audio>` → `MediaElementAudioSourceNode` → `AudioWorkletNode` (250 ms lookahead ring buffer, 16 kHz downsample) → Web Worker running **Silero VAD v5 ONNX** (`onnxruntime-web` WASM SIMD, ~2 MB, < 2 ms per 32 ms frame).
-- **3-State Cadence Controller:**
-  1. `SPEECH`: Plays at `base_speed` (default `1.20x`, range `0.85x–1.75x`), `media.preservesPitch = true`.
-  2. `BREATH_HOLD`: When speech drops below VAD threshold (`0.50`), holds `base_speed` for `pause_floor_ms` (default `220 ms`, configurable `150–400 ms`) so natural breaths and comma pauses remain intact.
-  3. `SILENCE_RAMP`: If silence continues past `pause_floor_ms`, smoothly ramps `playbackRate` over `80 ms` up to `silence_speed` (default `2.6x`, range `1.5x–4.0x`). The instant speech onset is detected in the lookahead buffer, ramps down over `40 ms` so initial consonants of Tamil/Sanskrit/English words are never swallowed.
-- **CORS/DRM Fallback:** If a page's video stream is DRM-protected or cross-origin tainted (preventing `MediaElementAudioSourceNode` capture), Tier A automatically degrades to **Timeline Map Pacing**: uses cached backend Silero VAD / transcript pause intervals to schedule `video.playbackRate` ramps via `requestAnimationFrame` with zero audio distortion.
-
-### 6.2 Tier B — Rendered Pause-Cut MP4, Car M4A & Private RSS ($0 Local M4 Pro)
-
-1. **VAD Speech-Island Extraction (`kural_pacing.vad`):**
-   - Extract 16 kHz mono WAV via `ffmpeg`.
-   - Run local `silero-vad` ONNX (CPU on M4 Pro processes 1 hr of audio in **~6–10 seconds**). Unlike raw dB silence thresholds, Silero VAD accurately separates speech from background tambura drone, room reverb, or audience murmur.
-2. **Breath-Safe Edit Decision List (`kural_pacing.edl`):**
-   - Merge speech islands separated by `< pause_floor_s` (`0.15–0.40 s`, default `0.22 s`).
-   - For silences `> pause_floor_s`: keep `breath_pad_s` (`0.08 s`) before/after speech and compress or trim only the excess dead air (either hard-cut to `pause_floor_s` or speed-compress silence at `3.0x` so background ambiance never drops abruptly to digital zero!).
-   - Optional **Filler Trimming** (off by default for Indic/Sanskrit discourses; enabled only when `timestamp_granularity == "word"` and confidence ≥ `0.85`).
-3. **Pitch-Safe Audio Time-Stretch & Micro-Crossfades (`kural_pacing.stretch`):**
-   - **Speech-only default:** `sonic` (Apache-2.0) — crisp formants up to 2.0× with minimal metallic ringing.
-   - **Music/Tambura-present mode:** `signalsmith-stretch` (MIT) — phase-coherent spectral stretch that keeps background tanpura/bhajans in tune without warble.
-   - Splice all cuts with **15 ms triangular micro-crossfades** (`acrossfade=d=0.015:c1=tri:c2=tri`) to eliminate click/pop transients.
-4. **Deliverables & Timeline Remapping:**
-   - **Car M4A:** AAC-LC 96–128 kbps (~45–55 MB/hr), EBU R128 loudness normalized to **`-16 LUFS`** (`ffmpeg loudnorm` two-pass) for noisy car cabins, embedded thumbnail cover art, and **remapped MP4/M4A chapter markers**.
-   - **Paced MP4:** Hardware-accelerated H.264 via Apple VideoToolbox (`-c:v h264_videotoolbox -b:v ...`) on M4 Pro (5–10× real-time), using `auto-editor` or exact FFmpeg `trim`/`setpts` filtergraph synchronized with the audio EDL.
-   - **Private Podcast RSS Feed:** `GET /rss/{secret_token}/feed.xml` serves valid RSS 2.0 + iTunes tags pointing to `/rss/{secret_token}/media/{render_job_id}.m4a` with full HTTP `206 Partial Content` (`Accept-Ranges: bytes`) support for Apple Podcasts, Overcast, Pocket Casts, and CarPlay.
-
-### 6.3 Tier C — Syllable-Rate-Adaptive Speed Curve
-
-Naive constant `1.5x` makes slow contemplative speakers tolerable but turns rapid Sanskrit verse recitations or fast English tangents into unintelligible chipmunk speech. Tier C equalizes perceived cadence:
-
-1. **Compute Local Speech Rate $r(t)$:** Over a sliding `2.0 s` speech-only window, count syllables per second using word timestamps (syllable estimator supporting Latin + Devanagari/Tamil *akshara* vowel-nucleus counting) — or acoustic envelope syllable-nucleus peaks when `timestamp_granularity == "interpolated"`.
-2. **Compute Clamped Target Curve:**
-   $$s_{\text{raw}}(t) = \operatorname{clamp}\!\left(\frac{R_{\text{target}}}{r(t)},\; s_{\min},\; s_{\max}\right)$$
-   Defaults: $R_{\text{target}} = 5.2\text{ syl/s}$ (user slider `4.0–6.5`), $s_{\min} = 0.95\text{x}$, $s_{\max} = 1.65\text{x}$.
-3. **Temporal Smoothing:** Apply a zero-phase Gaussian / EMA smoothing filter ($\tau = 1.2\text{ s}$, max rate-of-change `0.15x / sec`) so the listener never hears sudden gear shifts.
-4. **Time-Varying Render & Sync Map:** Quantize curve into `0.5 s` control frames fed into `signalsmith-stretch` / `sonic` streaming API, emitting an exact monotonic piecewise-linear mapping `time_map_json = [[orig_ms, paced_ms], ...]` saved on `render_jobs` so clicking any transcript word seeks to the exact remapped timestamp (`≤ 50 ms` drift).
+1. **Phase 1 (~L) — Riskiest first:**
+   - **Step 0 (owner OK first):** Fail-closed Hetzner WARP proxy + unprivileged Deno `bgutil-pot v2.0.2` + 10-video download test (`>= 2 hr` lecture, `--http-chunk-size` vs 10 s proxy limit).
+   - Repo archive cleanup (keeping `v1-archive`) & greenfield scaffold (`packages/companion-ui`, `lucid-api`, `lucid-worker`) → auth/versioned vault/deployment-mode router → resumable uploads + platform ingest + single-pass Sarvam + Gemini URL → Landing & Studio UI → `R24` axe/keyboard → P1 CodeRabbit + Verify + Owner Gate.
+2. **Phase 2 (~M):**
+   - Chunked VAD planner & per-chunk A/V aligner (TDD) → FFmpeg 6.1.1/9.1 MP4 + two-pass `loudnorm` `-16 LUFS` Car M4A → unified `/rss/{token}*` cookie-less `206` → surface-honest `R11` Live Natural Pace → `R14` Car Listen + `R23` Settings/Modules → `R24` → P2 CodeRabbit + Verify + Owner Gate.
+3. **Phase 3 (~M–L):**
+   - Atomic `BEGIN IMMEDIATE` preview gate & micro-USD ledger (TDD) → ElevenLabs VC v2 (`<=4.5 min` chunker) + Sarvam Dub `"AI voice"` → Batch Queue (total cost confirm) & Channel Presets → Chrome + Comet responsive `320–500 px` MV3 extension (`packages/companion-ui`) → live Hetzner deploy (`lucid-api` + `lucid-worker` + `bgutil-pot` + WARP) → `R24` → P3 CodeRabbit + Verify + Owner Gate.
 
 ---
 
-## 7. Voice & Opt-In GPU Lip-Sync Studio (`backend/kural_voice`)
+## 8. Owner Decisions Applied
 
-### 7.1 Mandatory 30-Second Preview & Cost Confirmation Gate
-
-**Rule:** No one-tap spend. Full-length accent conversion or GPU lip-sync **cannot** execute until the user has heard/seen a 30-second sample and explicitly confirmed the dollar estimate.
-
-```mermaid
-sequenceDiagram
-    actor User
-    participant Web as Web Studio (/app)
-    participant Voice as kural_voice API
-    participant Budget as CostLedger / BudgetGuard
-    participant Vendor as Accent / GPU Provider
-
-    User->>Web: Pick provider, sliders, chapter range, click "Generate 30s Preview"
-    Web->>Voice: POST /api/voice/jobs/preview
-    Voice->>Budget: Compute exact 30s preview cost + full-range upper-bound estimate
-    Budget-->>Voice: Preview OK (e.g. $0.05) + Full Est ($1.40)
-    Voice->>Vendor: Process 30s speech-dense slice only
-    Vendor-->>Voice: 30s preview asset
-    Voice-->>Web: {job_id, preview_url, estimated_cost_usd, confirmation_token (15m TTL)}
-    User->>Web: Listen/watch 30s A/B vs original, click "Confirm & Run ($1.40 max)"
-    Web->>Voice: POST /api/voice/jobs/{id}/confirm {confirmation_token, approved_max_cost_micros}
-    Voice->>Voice: Verify token hash, TTL, non-null preview_asset_path, DB CHECK constraint
-    Voice->>Vendor: Execute full/chapter range async job (SSE progress)
-    Vendor-->>Voice: Final audio/video + actual cost -> CostLedger
-```
-
-### 7.2 Audio-First Accent Conversion & Re-Voicing Providers
-
-| Provider ID | Capability & Controls | Best Use Case | Est. Rate (Dec 2026) | Implementation Notes |
-|---|---|---|---|---|
-| `elevenlabs_vc_v2` | 48 kHz speech-to-speech with **Accent (0–100%)**, **Melody (0–100%)**, **Cadence (0–100%)** sliders (`US/UK/AU/CA/IN/NG/SC/ZA`) | Softening Indian/regional accent while keeping speaker's vocal identity | ~1,000 cr/min (~$0.16–$0.20/min) | Split on VAD silences into ≤ 3 min chunks; crossfade & LUFS-match output |
-| `krisp_ac` | Real-time Indian/LatAm/African English → North American English | Fast, low-latency English-only accent smoothing | Usage/plan-based ($8–$15/mo tiers) | Audio-only; best when input is pure English |
-| `sarvam_dub` | Speaker-preserving Indic ↔ English dubbing (10 Indic langs + EN) with **native duration control** | Re-voicing Tamil/Hindi talks to English (or vice versa) without timing stretch | Verify console rate before live run | Uses Sarvam's native duration shaping rather than crude time-stretch |
-| `fish_s2_pro` | 5-second speaker voice cloning + word-level pacing control | Re-voicing edited transcripts using existing `FISH_API_KEY` | Metered API | Extracts cleanest 10 s speaker reference via Silero VAD + SNR scorer |
-
-### 7.3 Opt-In Serverless GPU Lip-Sync Workers
-
-Hetzner CX33 is CPU-only and M4 Pro is not meant for 1-hour diffusion video renders. Lip-sync is **off by default** (default output is audio-only M4A or audio-replaced MP4) and runs on opt-in pay-per-second serverless GPU:
-
-1. **`musetalk_1_5` (Primary Open-Source — Pure MIT code + weights):**
-   - **Host:** Modal (preferred for Python ergonomics & 0-idle billing) or RunPod Serverless, targeting **NVIDIA L4 / T4 / A10G** (MuseTalk 1.5 needs only **6–8 GB VRAM** and runs at **30+ fps** on 256×256 face crops).
-   - **Smart Talking-Head Pre-Filter (Cost Saver):** Before dispatching frames to GPU, local/server FFmpeg + lightweight face detector (`MediaPipe` / `YuNet` MIT — avoiding InsightFace `buffalo_l` non-commercial license!) segments the video into `talking_head` vs `slides_or_broll`. Only `talking_head` ranges are sent to MuseTalk; slides and b-roll pass through untouched — cutting GPU cost by **40–80%** on lectures.
-   - **Estimated GPU Cost:** ~$0.03–$0.08 per talking-head minute on Modal L4 (~$0.80/hr GPU, ~2–4× real-time including decode/encode overhead).
-2. **`heygen` (Turnkey Commercial Fallback):**
-   - HeyGen Video Translate API (`$0.81/min` Speed, `$1.50/min` Precision) for users who prefer zero serverless GPU deployment and explicitly confirm the higher estimate (recommended for short 2–10 min clips, not 2-hr lectures).
+| Owner Decision (Source) | Where Applied in Plan |
+| --- | --- |
+| Brand **Lucid**, repo `sreenivasanac/lucid`, domain `lucid.pragnyalabs.com`, `v1-archive` preserved, `kural` live untouched | Header, `R1`, `R21`, Must Not Break |
+| Default v19 cross-vendor profile + CodeRabbit Verify (`verify: true`, Carrots approved) + owner gate after every phase | `R10`, `R16`, `R22`, Rollout |
+| Eightify-grade 4-tab companion (4-icon bar + tooltips + structured highlights + copy/share/tune + Pace/Dub under player) | `R2`, `R6`, `R7`, `R20`, Section 5 |
+| Captionless Gemini native YouTube URL + `$0/mo` Hetzner WARP SOCKS5 + `bgutil v2.0.2` + Deno + `LUCID_YTDLP_PROXY_URL` + upload (zero cookies over WARP) | `R5`, Step 0, Section 4 diagram & safety rules |
+| BYOK + strictly ToS-safe local/subscription LLM router (hosted vs local boundary; no Antigravity OAuth) | `R8`, Section 2–3 |
+| Configurability-first (3 layers: presets → per-video overrides → Settings/Modules hub) | `R15`, `R23`, Section 5 |
+| Natural Faster Video (honest per-surface `R11` matrix + rendered Faster MP4) + `-16 LUFS` Car M4A + Private RSS + Car Listen | `R11`–`R14` |
+| Audio-track Accent Dub behind atomic 30 s preview (`~$0.06` disclosed) + cost gate + 5-min chunking; **NO GPU lip-sync / Modal** | `R17`, `R18`, Out of Scope |
+| Playlist/Channel Batch Queue (total cost confirm) & presets without cluttering primary view | `R15`, `R19`, Section 5 |
+| Pre-login `/` with real embedded YouTube player, 6 interactive samples, zero jargon, honest CTAs | `R2`, Section 5 |
+| Phase 0 visual direction: **`B · Midnight Cine` + Dark / Light mode toggle** (over A & C) | Section 5, `R24`, `PRODUCT.md`, `preferences.md` |
+| Real non-robotic voice/accent roster — **Primary:** Fish Audio `s3-pro` + Sarvam `bulbul:v4-flash`/`v3`/Dub (both keys filed in `.env` 2026-12-28); **Optional BYOK:** ElevenLabs Infinity voices, Gemini 3.8 TTS, Cartesia Sonic 3.6 (no browser `speechSynthesis`, no retiring `George`, no OpenAI retiring TTS) | `R17`, `R18`, Sections 2–4 |
+| Phase 0 explicitly approved (`"Pls go ahead"`, 2026-12-28) | Entering Phase 1 harness run |
 
 ---
 
-## 8. Hybrid Auth, Compute Router & Deploy (`kural.pragnyalabs.com`)
+## Cross-Vendor Plan Review Summary (2026-12-28)
 
-### 8.1 Web Surface & Auth Model
+Reviewed read-only by **GPT-6.3 Astra** (Review 1: 5 Blocking, 8 Major, 3 Minor) and **Claude Opus 5.6** (Review 2: 6 Blocking, 11 Major, 8 Minor).
 
-- **`/` (Public Landing Page):** Static React route served with `Cache-Control: no-transform` (prevents Cloudflare email-obfuscation script from breaking CSP). Includes product overview, interactive **pre-baked static demo** (zero backend compute/API spend for anonymous visitors), GitHub MIT link, and Chrome/Comet extension install guide.
-- **`/app/*` (Login-Gated Studio):**
-  - Single-owner bootstrap via `KURAL_ADMIN_EMAIL` + Argon2id `KURAL_ADMIN_PASSWORD_HASH` (plus optional WebAuthn/Passkey enrollment for instant Touch ID / Face ID sign-in on Mac & iPhone).
-  - Web app uses `HttpOnly; Secure; SameSite=Lax` opaque session cookies (stored hashed in `sessions`).
-  - Chrome/Comet MV3 extension authenticates via scoped **Personal Access Token (PAT)** (`Authorization: Bearer kural_pat_...`, created in `/app/settings` with one-click copy or `chrome.identity` localhost callback).
-- **`/rss/{token}/feed.xml` & `/rss/{token}/media/{id}.m4a`:** Capability URL with 256-bit random token (stored as SHA-256 hash in DB; rotatable anytime in Settings). Serves `audio/mp4` with `Accept-Ranges: bytes`.
+### Adopted (All Genuine Blocking, Major & Key Minor Fixes)
+- **WARP & `bgutil` safety (Astra #1, #6; Opus B4):** Moved installation & 10-video stress test (`>= 2 hr` talk vs 10 s proxy limit) to **Phase 1 Step 0** behind explicit owner approval; fail-closed `warp-cli settings` check, 5-min auto-disconnect rollback timer, isolated unprivileged `bgutil-pot.service`, sanitized `--ignore-config --no-cookies --no-cookies-from-browser` subprocess, loopback IPv4/IPv6 check.
+- **ElevenLabs real pricing, 5-min limit & atomic preview gate (Astra #2, #3; Opus M1, m5):** Corrected pricing to `$0.12/min` (`$0.06` per 30 s preview, `$7.20/hr`, `$14.40/2 hr`), added `<= 4.5 min` chunking & chapter-range dubbing, `15 s` smoke (`~$0.03`) to stay under `<$0.05`, `BEGIN IMMEDIATE` atomic single-use preview consumption with integer micro-USD & concurrent double-confirm test, and explicit `"AI voice"` / `"AI-converted sample"` labels.
+- **Zero surprise spend across ALL APIs (Opus B6, M7):** Single paid Sarvam ASR pass with lazy script derivation, `$0.25` per-ingest estimate confirmation, mandatory batch total confirmation (`R19`), `$15.00/mo` ledger cap, corrected Gemini token/hour rates (`~100 tok/s`).
+- **Honest per-surface pacing & X video handling (Astra #7; Opus B1, B2):** Replaced `R11` with 5-row surface matrix (**explicitly called out to owner** in Phase 0 approval: Studio YouTube iframe can only skip `>= 1.5 s` pauses post-analysis via supported rates; full live pacing requires direct `<video>` or Chrome/Comet extension); X plays fetched media in Lucid `<video>` with embed fallback and comments-unavailable notice.
+- **Hosted vs local boundary & vault separation (Astra #4, #11; Opus B3, m2):** Added `LUCID_DEPLOYMENT_MODE=hosted|local`, disabled `claude` CLI / arbitrary `localhost` Ollama on hosted, gated hosted SIWC on OpenAI approval, separated `LUCID_SESSION_SECRET` from versioned AES-256-GCM `LUCID_VAULT_KEY`, added login rate limits & CSRF checks.
+- **Uploads, worker isolation, shared UI, RSS, jobs, A/V & LUFS proofs (Astra #5, #8–#10, #12–#16; Opus B5, M2–M6, M8–M11, m1, m3, m4, m6–m8):** Resumable chunked uploads + disk floor; split `lucid-api`/`lucid-worker`; `packages/companion-ui`; unified `/rss/{token}.xml` + `/rss/{token}/media/{id}.m4a` with encrypted copyable token & pinned episodes; durable `202` jobs + SSE `25 s` heartbeat; per-chunk A/V drift checks `<= 20 ms` + two-pass `loudnorm=print_format=json`; 30-day YouTube comment TTL; Eightify icon-bar spec; responsive `320–500 px` extension; `R23` Settings/Modules; `R24` Accessibility; expanded UI states & strengthened proofs (playing state, `<= 1.5 s` seek, Chrome + Comet + airplane mode).
+- **Factual corrections confirmed (Astra #14–#16):** Live ports `8085`/`4416`/`40000` free (`8080`/`8090` occupied), `3.5 GiB` RAM / `19 GiB` disk free, `v1-archive` = `5b28038`, `GHSA-qpv9-8xfj-xx9m` fixed in `2.0.0` (retaining `2.0.2` pin), Cloudflare `125 s` proxy read timeout (keeping `100 s` budget), FFmpeg filter-script flags verified on both Hetzner `6.1.1` and macOS `9.1`.
 
-### 8.2 Tailscale M4 Pro Daemon Pairing & Hybrid Compute Router
-
-```mermaid
-flowchart LR
-    subgraph Mac["Local MacBook M4 Pro (24 GB, macOS 26.7.6)"]
-        D["kural_daemon (launchd)<br/>127.0.0.1:8742 + Tailscale"]
-        L1["yt-dlp / ffmpeg / VideoToolbox"]
-        L2["IndicConformer / Shruti / Kikiwake"]
-        L3["claude -p / Ollama / LM Studio / Apple FM"]
-        D --> L1 & L2 & L3
-    end
-
-    subgraph Hetzner["Hetzner CX33 (4 vCPU, 8 GB RAM, 100.105.162.30)"]
-        NGX["nginx (443, Full strict SSL)<br/>+ Umami first-party /u/"]
-        API["kural_api (127.0.0.1:8080)<br/>SQLite WAL + Compute Router"]
-        NGX --> API
-    end
-
-    CF["Cloudflare Proxy<br/>(100s timeout, 100MB cap)"] --> NGX
-    API <-->|"Tailscale direct (100.x.y.z)<br/>+ Authenticated Outbound WS"| D
-```
-
-- **Daemon Pairing Protocol:**
-  1. Owner opens `/app/settings → Compute & Devices → Pair Local Daemon` to mint a 10-minute one-time pairing token.
-  2. On M4 Pro: `uv run kural-daemon pair --server https://kural.pragnyalabs.com --token <tok>` generates a local Ed25519 keypair, stores the signed device credential in macOS Keychain (or `~/.kural/daemon.env` `chmod 600`), and installs a `launchd` plist (`com.pragnyalabs.kural-daemon`).
-  3. Daemon opens a persistent outbound authenticated **WebSocket control channel** to Hetzner (`wss://kural.pragnyalabs.com/api/daemon/ws`, heartbeat every 20 s; online if last ping `< 45 s`) AND advertises its Tailscale IP (`http://<mac>.tail4ce503.ts.net:8742`) for direct high-speed media sync bypassing Cloudflare completely.
-- **Automatic Compute Routing Matrix:**
-
-| Task | `auto` (Mac Online) | `auto` (Mac Offline / Travelling) | `local_only` | `cloud_only` |
-|---|---|---|---|---|
-| YT/X Ingestion (non-extension) | **M4 Pro `yt-dlp` ($0)** | **Supadata fallback** (if within budget cap) | Queue `waiting_daemon` | Supadata |
-| Indic ASR | Sarvam / Gemini (or local `IndicConformer` if chosen) | Sarvam / Gemini | Local `IndicConformer` / `Shruti` | Sarvam / Gemini |
-| LLM Summary | Local (`claude -p` / `Ollama` / `Apple FM`) or Cloud per template | Cloud (`SIWC` / `BYOK`) | Local only (queue if offline) | Cloud (`SIWC` / `BYOK`) |
-| Car M4A Pace Render | **M4 Pro FFmpeg ($0, ~15 s/hr)** | **Hetzner CPU** (`nice -n 15`, max 1 concurrent, audio-only ≤ 2 hr) | Queue `waiting_daemon` | Hetzner CPU (audio-only) |
-| 1080p Paced MP4 Render | **M4 Pro VideoToolbox ($0, ~45 s/hr)** | **Queue `waiting_daemon`** (never melt shared CX33 CPU!) | Queue `waiting_daemon` | Disabled on CX33 (warn user) |
-| GPU Lip-Sync (`MuseTalk 1.5`) | Modal/RunPod serverless GPU (opt-in) | Modal/RunPod serverless GPU (opt-in) | Disabled | Modal/RunPod / HeyGen |
-
-### 8.3 Cloudflare 100 s Timeout & 100 MB Upload Cap Strategy
-
-1. **No Synchronous Long Requests:** Every ingest, ASR, render, and voice endpoint returns `202 Accepted` with `{job_id}` in `< 300 ms`. Progress streams via Server-Sent Events (`GET /api/events/jobs/{id}` with `: keepalive\n\n` every 15 s and `proxy_buffering off;` in nginx) with automatic fallback to `GET /api/jobs/{id}` polling every 3 s.
-2. **Resumable 20 MB Chunked Uploads:** Any file transfer crossing Cloudflare (e.g., manual upload or non-Tailscale remote upload) splits into **20 MB chunks** (5× safety margin under Cloudflare's 100 MB cap):
-   - `POST /api/uploads/init` → `{upload_id, chunk_size: 20971520}`
-   - `PUT /api/uploads/{upload_id}/parts/{part_number}` (with `Content-SHA256`)
-   - `POST /api/uploads/{upload_id}/complete` → assembles file atomically and creates `MediaRef`.
-   - When syncing finished M4A/MP4 artifacts between M4 Pro and Hetzner, transfers run **directly over Tailscale** (`100.105.162.30`), avoiding Cloudflare caps altogether.
-
-### 8.4 Hetzner CX33 Production Deploy Specification
-
-Following `~/.agents/hetzner-server.md` conventions:
-
-1. **Port Selection:** Verify free port via `ssh hetzner-agent 'sudo ss -ltnp | grep LISTEN'` before first deploy (target `127.0.0.1:8080`; 8060 is `sandhya-feedback`, 8070 is `tabla`).
-2. **Build Locally, Ship Artifacts:** Never run Vite/pnpm builds on CX33. Run `pnpm --filter @kural/web build` on Mac, then sync tracked files + `apps/web/dist`:
-   ```bash
-   git ls-files -z | rsync -az --from0 --files-from=- ./ hetzner-agent:apps/kural-video-studio/
-   rsync -az --delete apps/web/dist/ hetzner-agent:apps/kural-video-studio/apps/web/dist/
-   ssh hetzner-agent 'cd ~/apps/kural-video-studio/backend && ~/.local/bin/uv sync --frozen'
-   ```
-3. **Systemd Service (`/etc/systemd/system/kural-video-studio.service`):**
-   ```ini
-   [Unit]
-   Description=Kural Video Studio API & Web
-   After=network-online.target
-   Wants=network-online.target
-
-   [Service]
-   User=agent
-   WorkingDirectory=/home/agent/apps/kural-video-studio/backend
-   EnvironmentFile=/home/agent/apps/kural-video-studio/.env
-   ExecStart=/home/agent/.local/bin/uv run uvicorn kural_api.main:app --host 127.0.0.1 --port 8080 --workers 1
-   Restart=always
-   RestartSec=3
-   NoNewPrivileges=true
-   MemoryMax=1536M
-
-   [Install]
-   WantedBy=multi-user.target
-   ```
-   *(Single worker keeps SQLite WAL writes serialized and keeps RSS well below shared 8 GB CX33 RAM headroom.)*
-4. **Nginx, TLS & Umami Analytics:**
-   - Wildcard `*.pragnyalabs.com` already resolves via Cloudflare (Full strict SSL) — **no DNS change required**.
-   - Provision site & Let's Encrypt cert: `ssh hetzner-agent 'sudo new-site kural 8080'` (requires one-time first-deploy confirmation from owner).
-   - Add inside `/etc/nginx/sites-available/kural.pragnyalabs.com.conf` 443 server block:
-     - `include snippets/umami-first-party.conf;`
-     - `client_max_body_size 50m;`
-     - `location /api/events/ { proxy_buffering off; proxy_cache off; proxy_read_timeout 90s; ... }`
-   - Validate with `sudo nginx -t && sudo systemctl reload nginx` (never `restart`).
-   - Register `kural.pragnyalabs.com` in Umami and inject `<script defer src="/u/p.js" data-website-id="<id>" data-domains="kural.pragnyalabs.com"></script>` on public `/` and route-only paths in `/app` (never sending video IDs or RSS tokens).
-5. **Secrets Management (`~/.agents/api-keys.md`):**
-   - Server secrets live exclusively in `/home/agent/apps/kural-video-studio/.env` (`chmod 600`), never committed, never in systemd unit files.
-   - Local Mac daemon secrets live in `/Users/sreenivasanac/SoftwareProjects/kural-video-studio/.env` (`chmod 600`, gitignored) or macOS Keychain.
-   - **Environment variable names only (never values):**
-     - Core/Auth: `KURAL_SECRET_KEY`, `KURAL_ADMIN_EMAIL`, `KURAL_ADMIN_PASSWORD_HASH`, `KURAL_DB_URL`, `KURAL_MEDIA_DIR`, `KURAL_DAEMON_SIGNING_KEY`
-     - Ingestion/ASR: `SUPADATA_API_KEY`, `SARVAM_API_KEY`, `KAPTURE_API_KEY`
-     - LLM (BYOK & SIWC): `GEMINI_API_KEY`, `OPENAI_API_KEY`, `OPENAI_SIWC_CLIENT_ID`, `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`
-     - Voice & GPU (opt-in): `ELEVENLABS_API_KEY`, `FISH_API_KEY`, `KRISP_API_KEY`, `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET`, `HEYGEN_API_KEY`
-   - Any newly minted API keys follow `<project>-<purpose>-<yyyymmdd>` naming, ≤ 90-day expiry where supported, delivered via `locker` and recorded in `~/.agents/key-ledger.md`.
-
----
-
-## 9. Configurability & 3-Layer Settings Contract
-
-### 9.1 Precedence Resolution
-
-```text
-EffectiveVideoConfig = deep_merge(
-    SYSTEM_DEFAULTS,
-    global_settings,               # Layer 3: Settings & Module Hub
-    matched_channel_preset,        # Layer 1/3: Auto-matched creator preset
-    selected_quick_preset,         # Layer 1: One-tap preset pill on video header
-    video.overrides_json,          # Layer 2: Contextual per-video override drawer
-)
-```
-
-### 9.2 Concrete Pydantic v2 Schema (All 7 Confirmed v1 Configurable Features)
-
-```python
-from typing import Literal
-from pydantic import BaseModel, Field
-
-class PacingConfig(BaseModel):
-    """Feature 4: Fine-grained pacing sliders & presets."""
-    base_speed: float = Field(1.20, ge=0.75, le=2.00)
-    pause_floor_ms: int = Field(220, ge=150, le=500)      # Never 0 ms; preserves natural breaths
-    breath_pad_ms: int = Field(80, ge=30, le=200)
-    silence_speed: float = Field(2.60, ge=1.25, le=4.00)
-    vad_threshold: float = Field(0.50, ge=0.20, le=0.85)
-    filler_trim_enabled: bool = False                     # Requires word timestamps + opt-in
-    adaptive_curve_enabled: bool = True                   # Tier C syllable-rate equalization
-    target_syllables_per_sec: float = Field(5.2, ge=3.5, le=7.0)
-    adaptive_min_speed: float = Field(0.95, ge=0.80, le=1.20)
-    adaptive_max_speed: float = Field(1.65, ge=1.20, le=2.20)
-    stretch_engine: Literal["sonic", "signalsmith"] = "sonic"
-
-class CarExportConfig(BaseModel):
-    """Feature 5: Car / audio-only fast export (M4A + private podcast RSS)."""
-    enabled: bool = True
-    audio_bitrate_kbps: Literal[64, 96, 128, 192] = 128
-    target_lufs: float = Field(-16.0, ge=-20.0, le=-12.0)
-    embed_chapters: bool = True
-    auto_publish_to_rss: bool = True
-
-class ComputeAndBudgetConfig(BaseModel):
-    """Feature 6: Per-job cost cap & auto compute router."""
-    compute_policy: Literal["auto", "local_only", "cloud_only"] = "auto"
-    allow_supadata_fallback: bool = True
-    max_auto_spend_usd: float = Field(0.50, ge=0.0, le=5.0)
-    require_confirm_above_usd: float = Field(0.50, ge=0.0, le=10.0)
-    daily_cap_usd: float = Field(3.00, ge=0.0, le=50.0)
-    monthly_budget_usd: float = Field(15.00, ge=1.0, le=200.0)
-
-class BatchQueueDefaults(BaseModel):
-    """Feature 7: Playlist & channel batch queue defaults."""
-    default_stages: list[Literal["ingest", "asr", "summary", "car_m4a"]] = [
-        "ingest", "asr", "summary"
-    ]
-    max_items_per_playlist: int = Field(25, ge=1, le=200)
-    concurrency_local: int = Field(2, ge=1, le=4)
-    concurrency_cloud: int = Field(1, ge=1, le=2)
-    max_item_cost_usd: float = Field(0.50, ge=0.0, le=5.0)
-    max_queue_cost_usd: float = Field(3.00, ge=0.0, le=25.0)
-
-class DeviceModulesConfig(BaseModel):
-    """Feature 3: Toggleable feature modules per device."""
-    device_profile: Literal["extension_desktop", "web_desktop", "pwa_mobile"]
-    read: bool = True
-    live_pace: bool = True
-    render_pace: bool = True
-    car_audio: bool = True
-    voice_accent: bool = False          # Off by default on extension; toggleable in Studio
-    voice_lipsync: bool = False         # Opt-in only
-    batch_queue: bool = True
-
-class EffectiveVideoConfig(BaseModel):
-    """Resolved contract merged across Layer 3 -> Layer 1 -> Layer 2."""
-    # Feature 1: Channel presets & custom keyterm packs
-    channel_preset_id: str | None = None
-    keyterm_pack_id: str | None = None
-    extra_keyterms: list[str] = Field(default_factory=list, max_length=50)
-    asr_provider_chain: list[str] = ["captions", "sarvam:saaras:v4", "gemini-3.5-flash", "indicconformer"]
-    asr_mode: Literal["codemix", "transcribe", "translate", "translit", "verbatim"] = "codemix"
-    enable_kikiwake_router: bool = True
-
-    # Feature 2: Custom summary prompt templates & views
-    prompt_template_id: str = "tpl_discourse_study"
-    llm_provider_chain: list[str] = ["gemini_byok", "openai_siwc", "claude_cli", "ollama"]
-    default_script_view: Literal["codemix", "native", "translit", "english"] = "codemix"
-
-    # Features 4, 5, 6
-    pacing: PacingConfig = Field(default_factory=PacingConfig)
-    car_export: CarExportConfig = Field(default_factory=CarExportConfig)
-    compute_budget: ComputeAndBudgetConfig = Field(default_factory=ComputeAndBudgetConfig)
-
-    # Layer 2 per-video range scoping
-    chapter_range_start_ms: int | None = None
-    chapter_range_end_ms: int | None = None
-```
-
-### 9.3 Deferred Exports (Explicitly Out of v1 Scope)
-
-- **Obsidian Vault Export & Kosha Bookmark Export** are **deferred past v1** per locked product scope.
-- V1 ships clean Markdown / SRT / VTT / JSON downloads and Private RSS M4A enclosures behind a minimal `ExportTarget` plugin interface so v1.1 can add Obsidian and Kosha adapters without schema or UI redesign.
-
----
-
-## 10. Verification Matrix, Cost/Latency Model & Milestones (M1–M4)
-
-### 10.1 Exact Cost & Latency Estimates Per Run
-
-*(Based on Dec 2026 verified vendor rates; personal monthly target `< $15/mo`.)*
-
-| Workload Scenario | Pipeline Path | Est. Wall-Clock Latency | Est. API/Cloud Cost |
-|---|---|---|---|
-| **60-min English Tech Talk** (Read + Live Pace) | Extension `captions` ($0) + `Gemini 3.5 Flash` or `SIWC`/`Ollama` summary + Live VAD Pace | **4–12 s** | **$0.00 – $0.02** |
-| **60-min Indic Discourse** (Dushyanth Sridhar / Swami Sarvapriyananda — Read + Car M4A) | Local `yt-dlp` ($0) + `Sarvam saaras:v4` `codemix` + 50 keyterms (~$0.31) + `Gemini 3.5 Flash` summary (~$0.03) + Local M4 Pro Car M4A (~15 s) | **90–150 s** (async) | **~$0.34** |
-| **60-min Indic Discourse (Zero-Cost Local)** | Local `yt-dlp` + `IndicConformer` (600M M4 Pro) + `Ollama` / `claude -p` + Local Car M4A | **3–5 min** | **$0.00** |
-| **15-min X Video (Travelling, Mac Asleep)** | `Supadata` AI transcript (30 cr) or `Sarvam` (~$0.08) + `Gemini Flash` (~$0.01) + Hetzner Car M4A (~25 s) | **45–90 s** | **~$0.09 – $0.25** |
-| **60-min Pause-Cut 1080p MP4** (Local M4 Pro) | `silero-vad` (~8 s) + `sonic`/`signalsmith` + `h264_videotoolbox` | **45–90 s** | **$0.00** |
-| **30-sec Voice Accent Preview** (`ElevenLabs VC v2`) | Mandatory preview slice (500 cr) | **5–12 s** | **~$0.08 – $0.10** |
-| **10-min Chapter Accent Only** (`ElevenLabs VC v2`) | Confirmed chapter subset (10k cr) | **30–60 s** | **~$1.60 – $2.00** |
-| **10-min Chapter Accent + `MuseTalk 1.5` Lip-Sync** (50% talking head) | `ElevenLabs VC v2` + Modal L4 GPU (5 min talking head @ 30+ fps) | **2–4 min** | **~$1.80 – $2.40** |
-| **10-min Turnkey `HeyGen` Speed** | HeyGen Video Translate API ($0.81/min) | **3–6 min** | **$8.10** |
-
-**Monthly Personal Budget Check:** 25 one-hour Indic discourses via Sarvam (`~$8.50`) + 60 English talks via free captions/local LLM (`$0–$1.00`) + occasional 30 s Voice previews & selective chapter accent runs (`~$2–$4`) = **`~$11–$13.50/mo`** (comfortably under the `$15/mo` cap, with hard budget guards preventing surprises).
-
-### 10.2 Milestones (M1–M4)
-
-| Milestone | Scope & Deliverables | Exit Criteria |
-|---|---|---|
-| **M1 — Foundation, Ingestion, Indic ASR & Read Studio** | Monorepo (`pnpm` + `uv`), SQLite WAL + Alembic, OpenAPI → `shared-types` codegen, 3-tier ingestion (`extension` → `yt-dlp` → `Supadata`), Pluggable ASR (`captions`, `sarvam:saaras:v4` `codemix` + keyterms, `gemini`, `indicconformer`, `shruti`), ToS-safe LLM router (`BYOK`, `SIWC`, `claude -p`, `Ollama`, `LM Studio`), Read UI (Web PWA + Slim Extension), Channel Presets, Keyterm Packs & Prompt Templates. | Real 5-min Dushyanth Sridhar & Swami Sarvapriyananda clips transcribe with keyterm recall ≥ 90%, stream structured summaries, and render cleanly in Devanagari/Tamil/Latin across desktop & 390 px mobile. |
-| **M2 — 3-Tier Pacing, Local Daemon & Car RSS** | Tier A live Silero VAD ONNX + WebAudio pacing in Extension & Web ($0); `kural_daemon` Tailscale/WS pairing + Hybrid Compute Router; Tier B rendered Pause-Cut MP4 (`h264_videotoolbox`) + `-16 LUFS` Car M4A + Private RSS podcast feed; Tier C syllable-rate-adaptive speed curve + `time_map_json` synced seek; Device Module Hub toggles. | Live browser pacing runs glitch-free on YT & X; Car M4A plays in Apple Podcasts/Overcast via private RSS with working chapters & `≤ 50 ms` transcript sync drift; automatic Mac → Hetzner fallback verified. |
-| **M3 — Batch Queue, Voice Studio & Apple Native Bridge** | Playlist & channel batch queue (pause/resume, retry backoff, per-item & per-queue budget caps); decoupled `kural_voice` package with DB-enforced 30 s preview + confirmation token gate; `ElevenLabs VC v2`, `Krisp`, `Sarvam Dub`, `Fish Audio S2.1 Pro`; opt-in Modal/RunPod `MuseTalk 1.5` (with talking-head pre-filter) + `HeyGen`; macOS 26 `kural-apple-bridge` Swift helper (`FoundationModels`/`MLX`); optional `Kikiwake` router. | Impossible to trigger full Voice/GPU spend via API without preview + token; batch queue stops accurately at budget cap; `kural_voice` passes standalone FastAPI mount test with zero `kural_api`/`kural_pacing` imports. |
-| **M4 — Hardening, Production Deploy & MIT Release** | Auth hardening (Argon2id/Passkey, PAT scopes, CSP + `no-transform`), Playwright E2E (`1440`/`768`/`390`) + MV3 extension smoke suite, `impeccable detect` design/a11y audit, `cr-review --deep --agent`, Hetzner CX33 deploy (`kural.pragnyalabs.com` + Umami first-party), live desktop/phone/CarPlay verification, `docker-compose.yml` & MIT README. | Zero console errors, all tests green, CodeRabbit clean, live HTTPS at `https://kural.pragnyalabs.com` passes end-to-end check on desktop & phone. |
-
-### 10.3 Verification Matrix
-
-| Layer | Check / Suite | Pass Criteria |
-|---|---|---|
-| **Backend Unit & Contract** | `uv run pytest` (core, pacing, voice, daemon, api) | 100% pass; Pydantic ↔ Zod roundtrip parity; CI import-linter proves `kural_voice` imports only `kural_core.contracts`; ToS-guard test confirms zero prohibited OAuth/CLI wrappers |
-| **Real Indic Fixture Accuracy** | Golden 3–5 min public clips: (1) Dushyanth Sridhar (Tanglish/Tamil/Sanskrit), (2) Swami Sarvapriyananda (English/Advaita Sanskrit), (3) Hinglish podcast, (4) English tech talk | Keyterm recall ≥ 90% on Vedanta/Vaishnava packs with `sarvam:saaras:v4`; script switcher preserves Unicode cleanly; actual cost & latency logged to table |
-| **Audio & Pacing QA** | Automated waveform & metadata checks on rendered M4A/MP4 | Minimum preserved breath ≥ `150 ms`; zero clipping/pop spikes at 15 ms crossfades; Car M4A loudness `-16.0 ± 1.0 LUFS`; `orig_ms ↔ paced_ms` seek drift `≤ 50 ms`; valid RSS 2.0/iTunes XML with HTTP 206 `Range` support |
-| **Budget & Voice Gate Security** | Integration tests hitting `/api/voice/jobs/{id}/confirm` without preview, with expired/tampered token, or over budget | HTTP `403`/`409` rejected at both API and SQLite `CHECK` constraint; `cost_ledger` reconciles within ±1% |
-| **Responsive UI & A11y** | Playwright across `1440×900`, `768×1024`, `390×844` + `impeccable detect` | Zero console/network errors; mobile touch targets ≥ 44 px; WCAG AA contrast; keyboard focus rings; `prefers-reduced-motion` honored; Devanagari & Tamil fonts render without tofu/clipping |
-| **Extension Smoke Test** | Playwright Chromium with unpacked MV3 `apps/extension/dist` on YouTube & X | Side panel loads, captures captions, engages live $0 VAD pacing without breaking video controls, `"Open in Studio ↗"` deep-links cleanly |
-| **Code Review & Live Prod** | `cr-review --deep --agent` per milestone + live `https://kural.pragnyalabs.com` check | Zero unresolved blockers; public `/` loads fast with Umami `/u/p.js` 200 OK; `/app` enforces auth; Tailscale daemon pairs & executes live job |
-
-### 10.4 Key Technical Risks to Verify Early (Pre-M1/M2 Spikes)
-
-1. **`Sarvam saaras:v4` Timestamp Granularity:** Run a 5-minute spike on real Dushyanth Sridhar & Swami Sarvapriyananda clips before M1 lock to confirm whether `saaras:v4` Batch API emits `word`-level or `chunk`-level timestamps in `codemix` mode, calibrating the Tier C forced-alignment fallback early.
-2. **YouTube / X WebAudio CORS & AudioWorklet Behavior in Comet/Chrome MV3:** Verify `MediaElementAudioSourceNode` + `onnxruntime-web` WASM execution inside YouTube and X's strict CSP pages early; confirm whether an offscreen document or page-world bridge is needed and validate the Timeline Map fallback.
-3. **OpenAI *Sign in with ChatGPT* (SIWC) PKCE Registration:** Verify exact OAuth client setup, redirect URI rules (`http://127.0.0.1:<port>/callback` vs self-hosted HTTPS), and refresh token handling for open-source local apps before coding the auth UI.
-4. **`signalsmith-stretch` vs. `sonic` on Background Tambura/Music:** A/B test both engines at `1.25x–1.60x` on spiritual discourses with background tanpura/bhajans to set the best default `stretch_engine` per channel preset.
-5. **Hetzner CX33 Shared Headroom & Cloudflare SSE Keepalive:** Measure real RSS memory footprint of `kural_api` + SQLite WAL + 1 concurrent audio-only FFmpeg render on CX33 (`MemoryMax=1536M`) and verify Cloudflare proxy preserves SSE streams past 100 s with 15 s heartbeat comments.
-6. **`Kapture V3` & `Shruti` Accuracy on Tanglish/Sanskrit:** Benchmark both on our real fixture set before exposing `kapture-v3` as a default cloud fallback or recommending `shruti` beyond offline drafts.
-7. **`MuseTalk 1.5` Serverless Cold Start & Talking-Head Skip Ratio:** Prototype the Modal L4 container + `YuNet`/`MediaPipe` face-segment filter on a 3-minute lecture clip to measure real cold-start time, GPU seconds/min, and visual lip-sync quality before M3.
-8. **macOS 26 `FoundationModels` Indic Code-Mix & Context Limits:** Test `SystemLanguageModel` via a minimal Swift CLI on M4 Pro to confirm context window limits and Tamil/Sanskrit handling, verifying when to auto-route to `mlx-lm` or `Ollama`.
+### Skipped / Noted
+- Separate hosted Postgres or Redis job queue: skipped — SQLite WAL + `BEGIN IMMEDIATE` + separate `lucid-worker.service` cleanly handles a single-owner / small indie deployment without extra daemon RAM on the shared CX33.
+- Full multi-tenant billing / organization RBAC: explicitly out of scope for personal + MIT self-host v2.

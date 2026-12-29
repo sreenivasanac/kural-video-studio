@@ -1,0 +1,1092 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lucid: get the point of a long YouTube talk in minutes</title>
+<meta name="description" content="Key ideas, a clickable summary and a multilingual transcript beside any long YouTube talk, plus natural faster playback.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#090d16">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2322d3ee' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M2 10v3M6 6v11M10 3v18M14 8v7M18 5v13M22 10v3'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Tamil:wght@400;600&family=Public+Sans:wght@400;500;600&family=Sora:wght@600&display=swap">
+<style>
+:root{
+  --ground:#090d16;--panel:#101726;--active:#172238;--line:#22324f;--line-2:#34486d;
+  --ink:#edf2fa;--ink-2:#8da1be;--ink-3:#c3cfe2;
+  --jade-wash:rgba(45,212,191,.16);--jade:#99f6e4;--gold:#fbbf24;
+  --time:#38bdf8;--cta:#22d3ee;--cta-ink:#06131c;--bad:#fda4af;
+  --display:"Sora","Noto Sans Tamil","Noto Sans Devanagari",sans-serif;
+  --text:"Public Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif;
+  --mono:"Fira Code","Public Sans",monospace;
+  --bar:44px;--ease:cubic-bezier(.16,1,.3,1);
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scrollbar-color:var(--line-2) transparent;scroll-padding-top:60px}
+body{margin:0;background:var(--ground);color:var(--ink);font:400 15px/1.6 var(--text);-webkit-font-smoothing:antialiased;overflow-wrap:break-word}
+h1,h2,h3,p,ul,ol,dl,dd,figure{margin:0;padding:0}
+ul,ol{list-style:none}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;letter-spacing:-.02em}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+a{color:inherit}
+img{display:block}
+::selection{background:#0e7490;color:#fff}
+input{caret-color:var(--cta)}
+[hidden]{display:none!important}
+:focus{outline:none}
+:focus-visible{outline:2px solid var(--cta);outline-offset:2px}
+.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.i.s{width:15px;height:15px}
+.i.solid{fill:currentColor}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums;font-feature-settings:"calt" 0}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* Buttons: one filled .cta per view, everything else is .btn */
+.btn,.cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:10px;font-weight:600;font-size:15px;line-height:1.2;text-decoration:none;white-space:nowrap;border:1px solid var(--line-2);transition:background-color .18s,border-color .18s,color .18s}
+.btn:hover{background:var(--active);border-color:#4a6290}
+.cta{background:var(--cta);border-color:var(--cta);color:var(--cta-ink)}
+.cta:hover{background:#67e3f5;border-color:#67e3f5}
+.btn:active,.cta:active{transform:translateY(1px)}
+.btn:disabled,.cta:disabled{background:var(--active);border-color:var(--line);color:var(--ink-2);cursor:not-allowed;transform:none}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px;border-radius:8px}
+.wide{width:100%}
+.icbtn{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:8px;color:var(--ink-2);transition:background-color .18s,color .18s}
+.icbtn:hover{background:var(--active);color:var(--ink)}
+.lnk{color:var(--ink-3);text-decoration:underline;text-decoration-color:var(--line-2);text-underline-offset:4px;display:inline-flex;align-items:center;gap:4px;font-weight:500}
+.lnk:hover{color:var(--ink);text-decoration-color:currentColor}
+
+/* Prototype switcher */
+.proto{position:sticky;top:0;z-index:60;height:var(--bar);display:flex;align-items:center;gap:16px;padding:0 16px;background:#05080f;border-bottom:1px solid var(--line);font-size:13px}
+.proto b{font-weight:600;color:var(--ink-2);white-space:nowrap}
+.proto div{display:flex;gap:4px;margin-inline:auto}
+.proto button{height:32px;padding:0 12px;border-radius:8px;color:var(--ink-2);font-weight:500;white-space:nowrap;transition:background-color .18s,color .18s}
+.proto button:hover{color:var(--ink)}
+.proto button[aria-pressed=true]{background:var(--active);color:var(--ink)}
+.proto .note{color:var(--ink-2);white-space:nowrap}
+
+.view{display:none}
+.view.on{display:block}
+
+.brand{display:inline-flex;align-items:center;gap:9px;font:600 18px/1 var(--display);letter-spacing:-.02em;text-decoration:none}
+.brand svg{width:20px;height:20px;color:var(--cta)}
+
+/* Player */
+.screen{position:relative;isolation:isolate}
+.screen .glow{position:absolute;inset:4% 2% -3%;z-index:-1;background-size:cover;background-position:center;filter:blur(48px) saturate(1.3);opacity:.34;pointer-events:none;transition:opacity .4s}
+.frame{position:relative;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}
+.frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.credit{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.credit h2{font-size:17px;line-height:1.35;font-weight:600}
+.credit p{color:var(--ink-2);font-size:14px}
+.credit .lnk{flex:none;font-size:14px;min-height:28px}
+
+/* Pacing strip */
+.strip-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;font-size:13px;color:var(--ink-2)}
+.strip-top .key{display:flex;gap:14px;flex-wrap:wrap}
+.strip-top .key span{display:inline-flex;align-items:center;gap:6px}
+.strip-top .key i{width:4px;height:12px;border-radius:1px;background:#6b84ad}
+.strip-top .key i.p{height:5px;background:none;border:1px solid var(--ink-2)}
+.strip-top .num{white-space:nowrap;color:var(--ink-3)}
+.wave{position:relative;height:56px;cursor:pointer;touch-action:pan-y;border-radius:6px}
+.wave svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.wave rect{fill:#5b739b;transform-box:fill-box;transition:transform .6s var(--ease),fill .18s}
+.wave rect.sung{fill:#3d5075}
+.wave rect.pause{fill:var(--ground);stroke:#7f95b8;stroke-width:1;vector-effect:non-scaling-stroke}
+.wave rect.done{fill:var(--cta)}
+.wave rect.pause.done{fill:var(--ground);stroke:var(--cta)}
+.nat .wave rect.pause{fill:#7f95b8}
+.wave .head{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:var(--ink);border-radius:2px;pointer-events:none}
+.wave .tick{position:absolute;bottom:-6px;width:1px;height:6px;background:var(--ink-2);pointer-events:none;transition:left .6s var(--ease)}
+.wave .saved{position:absolute;top:0;bottom:0;right:0;display:grid;place-items:center;border:1px dashed var(--line-2);border-radius:6px;color:var(--ink-3);font-size:12px;line-height:1.25;text-align:center;opacity:0;transition:opacity .3s .25s;pointer-events:none;overflow:hidden}
+.nat .wave .saved{opacity:1}
+.wave .tip{position:absolute;bottom:calc(100% + 8px);transform:translateX(-50%);background:var(--active);border:1px solid var(--line-2);border-radius:8px;padding:4px 9px;font-size:12px;line-height:1.4;white-space:nowrap;pointer-events:none;opacity:0;z-index:5}
+.wave:hover .tip{opacity:1}
+.chaps{display:flex;gap:2px;margin-top:12px;transition:width .6s var(--ease)}
+.chaps button{min-width:0;height:32px;padding:0 6px;background:var(--panel);font-size:12px;font-weight:500;color:var(--ink-2);text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:background-color .18s,color .18s}
+.chaps button:first-child{border-radius:8px 0 0 8px}.chaps button:last-child{border-radius:0 8px 8px 0}
+.chaps button:hover{color:var(--ink);background:var(--active)}
+.chaps button[aria-current=true]{background:var(--active);color:var(--ink)}
+.chaps .num{display:none;color:var(--time);margin-right:6px}
+
+/* Companion */
+.comp{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--panel)}
+.comp-tabs{display:flex;gap:2px;padding:8px;border-bottom:1px solid var(--line);flex:none}
+.comp-tabs button{flex:1 1 auto;min-width:0;padding:0 3px;height:50px;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--ink-2);font-size:12px;line-height:1.2;font-weight:500;transition:background-color .18s,color .18s}
+.comp-tabs button:hover{color:var(--ink)}
+.comp-tabs button[aria-selected=true]{background:var(--active);color:var(--ink)}
+.comp-tabs button[aria-selected=true] .i{color:var(--cta)}
+.comp-tabs hr{width:1px;height:26px;margin:12px 3px;border:0;background:var(--line);flex:none}
+.pane{padding:18px 20px 28px;overflow-y:auto;flex:1;min-height:0;overscroll-behavior:contain;scrollbar-width:thin}
+.pane:focus-visible{outline-offset:-3px}
+.pane h2{font-size:21px;line-height:1.25;font-weight:600}
+.pane-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.pane h3{font-size:16px;line-height:1.35;font-weight:600;margin:22px 0 8px}
+.lead{font-size:16px;line-height:1.55;font-weight:600;color:var(--ink);text-wrap:pretty}
+mark{background:var(--jade-wash);color:var(--jade);border-radius:4px;padding:1px 4px;margin:0 -1px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.q{color:var(--gold)}
+[lang=ta],[lang=sa],[lang=hi]{line-height:1.75}
+.t{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:.92em;color:var(--time);border-radius:4px;padding:2px 1px;text-decoration:none}
+.t:hover{text-decoration:underline;text-underline-offset:3px}
+.selects{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+.sel{position:relative;display:inline-flex}
+.sel select{appearance:none;height:36px;padding:0 32px 0 12px;border:1px solid var(--line-2);border-radius:8px;background:var(--panel);font-size:14px;font-weight:500;cursor:pointer}
+.sel select:hover{background:var(--active)}
+.sel .i{position:absolute;right:9px;top:10px;pointer-events:none;color:var(--ink-2)}
+.pts li{position:relative;padding-left:18px;margin-bottom:12px;color:var(--ink-3)}
+.pts li::before{content:"";position:absolute;left:2px;top:.72em;width:6px;height:2px;border-radius:1px;background:var(--ink-2)}
+.pts .t{white-space:nowrap;margin-left:2px}
+.prose p{color:var(--ink-3);margin-bottom:12px}
+.qa dt{font-weight:600;margin-top:16px}.qa dd{color:var(--ink-3);margin-top:3px}
+.rows{margin-top:18px}
+.rows li{display:grid;grid-template-columns:52px 1fr;gap:8px;margin-bottom:14px;color:var(--ink-3)}
+.rows .t{justify-self:start;align-self:start;line-height:1.55;min-height:26px}
+.cmt{display:grid;grid-template-columns:34px 1fr;gap:12px;margin-top:18px}
+.cmt .av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:600;font-size:14px;color:#fff}
+.cmt b{font-weight:600;font-size:14px;margin-right:10px}
+.cmt small{color:var(--ink-2);font-size:13px;display:inline-flex;align-items:center;gap:4px;vertical-align:-2px}
+.cmt p{color:var(--ink-3)}
+.quiet{color:var(--ink-2);font-size:13.5px;line-height:1.5}
+.seg{display:flex;padding:3px;gap:2px;border:1px solid var(--line);border-radius:10px;background:var(--ground)}
+.seg button{flex:1;min-width:0;min-height:36px;padding:0 6px;border-radius:7px;font-size:14px;font-weight:500;color:var(--ink-2);display:flex;align-items:center;justify-content:center;gap:6px;transition:background-color .18s,color .18s}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed=true]{background:var(--active);color:var(--ink)}
+.tr{padding:10px 12px;margin:0 -12px;border-radius:8px;color:var(--ink-3);transition:background-color .2s}
+.tr[aria-current=true]{background:var(--active);color:var(--ink)}
+.tr .t{margin-right:8px}
+.trs{margin-top:10px}
+.read{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.read .num{font-size:30px;line-height:1.2;font-weight:500;letter-spacing:-.03em}
+.read .num i{font-style:normal;color:var(--ink-2)}
+.dur{display:grid;gap:10px;margin:18px 0}
+.dur div{display:grid;grid-template-columns:96px 1fr;align-items:center;gap:10px;font-size:14px;color:var(--ink-2)}
+.dur div.on{color:var(--ink)}
+.dur span:last-child{height:26px;border-radius:5px;background:var(--active);display:flex;align-items:center;padding-left:9px;transition:background-color .2s,color .2s;font-size:13px}
+.dur .on span:last-child{background:#0e7490;color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:36px;padding:0 13px;border:1px solid var(--line-2);border-radius:999px;font-size:14px;font-weight:500;color:var(--ink-3);transition:background-color .18s,border-color .18s,color .18s}
+.chip:hover{background:var(--active);color:var(--ink)}
+.chip[aria-pressed=true]{background:var(--active);border-color:var(--cta);color:var(--ink)}
+.field{margin-top:18px}
+.field>label,.lbl{display:flex;justify-content:space-between;gap:12px;font-size:14px;font-weight:500;margin-bottom:6px}
+.field output{color:var(--ink-3)}
+input[type=range]{appearance:none;width:100%;height:24px;margin:0;background:none;cursor:pointer;border-radius:6px;--p:50%}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--time) var(--p),var(--line-2) var(--p))}
+input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--time) var(--p),var(--line-2) var(--p))}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:18px;height:18px;margin-top:-7px;border-radius:50%;background:var(--ink);border:3px solid var(--panel);box-shadow:0 1px 4px rgba(0,0,0,.5)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--ink);border:3px solid var(--panel)}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;min-height:48px;text-align:left;font-weight:500}
+.sw small{display:block;font-weight:400;color:var(--ink-2);font-size:13px;line-height:1.45}
+.sw::after{content:"";width:40px;height:24px;flex:none;border-radius:12px;border:1px solid var(--line-2);background:radial-gradient(circle at 11px 50%,var(--ink-2) 7px,transparent 7.6px);transition:background-color .18s,border-color .18s}
+.sw[aria-checked=true]::after{background:#0e7490 radial-gradient(circle at 27px 50%,#fff 7px,transparent 7.6px);border-color:#0e7490}
+.stack{display:grid;gap:10px;margin-top:20px}
+.price{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);margin-top:20px;padding-top:14px}
+.price .num{font-size:20px;font-weight:500}
+.prog{height:4px;border-radius:2px;background:var(--line);overflow:hidden}
+.prog i{display:block;height:100%;width:100%;background:var(--time);transform-origin:left;transform:scaleX(0)}
+.empty{padding:36px 0;display:grid;gap:14px;justify-items:start}
+
+/* Landing */
+.wrap{max-width:1272px;margin:0 auto;padding:0 20px}
+.top{display:flex;align-items:center;justify-content:space-between;height:56px}
+.top nav{display:flex;gap:24px;font-size:14px;color:var(--ink-2)}
+.top nav a{text-decoration:none;min-height:44px;display:inline-flex;align-items:center;gap:5px}.top nav a:hover{color:var(--ink)}
+.pitch{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 48px;align-items:center;padding:4px 0 20px}
+.pitch h1{grid-column:1/-1}
+.pitch h1{font-size:clamp(29px,3.1vw,42px);line-height:1.12;font-weight:600;letter-spacing:-.03em}
+.pitch p{color:var(--ink-3);font-size:17px;line-height:1.5;max-width:72ch;text-wrap:pretty}
+.pitch .acts{display:flex;gap:10px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 410px;gap:20px;align-items:stretch}
+.hero>div{min-width:0}
+.hero .credit{margin:12px 0 10px}
+.side{position:relative}
+.side .comp{position:absolute;inset:0;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+#view-landing .wave{height:36px}
+#view-landing .strip-top{margin-bottom:8px}
+.talks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px}
+.talk{display:grid;grid-template-columns:76px minmax(0,1fr);gap:10px;align-items:center;text-align:left;padding:6px;border-radius:10px;border:1px solid var(--line);transition:background-color .18s,border-color .18s}
+.talk:hover{background:var(--panel)}
+.talk[aria-pressed=true]{background:var(--active);border-color:var(--cta)}
+.talk img{width:76px;aspect-ratio:16/9;object-fit:cover;border-radius:6px;background:var(--active)}
+.talk b{display:block;font-size:13.5px;line-height:1.3;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.talk span{display:block;font-size:12.5px;line-height:1.35;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.why{display:grid;grid-template-columns:1.25fr 1fr 1fr;border-block:1px solid var(--line);margin:72px 0 0}
+.why>div{padding:30px 32px 34px}
+.why>div:first-child{padding-left:0}
+.why>div+div{border-left:1px solid var(--line)}
+.why h2{font-size:19px;font-weight:600;line-height:1.3}
+.why p{color:var(--ink-2);margin-top:8px;max-width:46ch}
+.foot{display:flex;justify-content:space-between;gap:16px 32px;flex-wrap:wrap;padding:26px 0 44px;color:var(--ink-2);font-size:14px}
+.foot div{display:flex;gap:22px;flex-wrap:wrap}
+
+/* Studio */
+#view-studio.on{display:grid;grid-template:56px minmax(0,1fr)/56px minmax(0,1fr) 410px;height:calc(100dvh - var(--bar))}
+.rail{grid-row:1/3;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 0;border-right:1px solid var(--line);background:#0b111d;z-index:32}
+.rail button{position:relative;width:44px;height:44px;border-radius:10px;display:grid;place-items:center;color:var(--ink-2);transition:background-color .18s,color .18s}
+.rail button:hover{color:var(--ink);background:var(--panel)}
+.rail button[aria-current=true]{color:var(--ink);background:var(--active)}
+.rail button[aria-current=true]::before{content:"";position:absolute;left:-6px;top:12px;bottom:12px;width:3px;border-radius:0 3px 3px 0;background:var(--cta)}
+.rail button:last-child{margin-top:auto}
+.rail span{position:absolute;left:calc(100% + 10px);top:50%;transform:translateY(-50%);background:var(--active);border:1px solid var(--line-2);color:var(--ink);padding:5px 10px;border-radius:8px;font-size:13px;font-weight:500;white-space:nowrap;opacity:0;visibility:hidden;transition:opacity .15s;pointer-events:none}
+.rail button:hover span,.rail button:focus-visible span{opacity:1;visibility:visible}
+.sbar{grid-column:2/4;display:flex;align-items:center;gap:10px;padding:0 16px 0 20px;border-bottom:1px solid var(--line);min-width:0}
+.urlf{display:flex;flex:1;min-width:0;gap:8px;max-width:760px}
+.urlf label{position:relative;flex:1;min-width:0}
+.urlf label .i{position:absolute;left:12px;top:10px;color:var(--ink-2)}
+.inp{width:100%;height:38px;border:1px solid var(--line-2);border-radius:9px;background:var(--panel);padding:0 12px;font-size:14px;min-width:0;text-overflow:ellipsis}
+.urlf .inp{padding-left:38px}
+.inp::placeholder{color:var(--ink-2);opacity:1}
+.inp:focus-visible{outline-offset:0}
+.urlf .btn,.urlf .cta,.sbar .btn{min-height:38px;font-size:14px;padding:0 14px;border-radius:9px}
+.mp{position:relative;margin-left:auto}
+.pop{position:absolute;right:0;top:calc(100% + 8px);width:344px;max-height:min(640px,calc(100dvh - 130px));overflow:auto;background:var(--panel);border-radius:14px;box-shadow:0 18px 44px rgba(0,0,0,.55),0 0 0 1px var(--line-2);padding:8px;z-index:40}
+.pop h3{font:600 13px/1.4 var(--text);letter-spacing:0;color:var(--ink-2);padding:10px 10px 4px}
+.opt{display:grid;grid-template-columns:1fr 18px;gap:10px;align-items:center;width:100%;text-align:left;padding:7px 10px;border-radius:8px;min-height:44px}
+.opt:hover{background:var(--active)}
+.opt b{display:block;font-weight:500;font-size:14.5px;line-height:1.35}.opt span{display:block;font-size:13px;line-height:1.35;color:var(--ink-2)}
+.opt .i{color:var(--cta);opacity:0}.opt[aria-checked=true] .i{opacity:1}
+.stage{overflow-y:auto;min-width:0;padding:18px 24px 28px;scrollbar-width:thin;overflow-x:clip}
+.stage>.in{max-width:max(480px,calc((100dvh - 392px)*16/9));margin:0 auto}
+.stage .credit{margin:14px 0 16px}
+.msg{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;padding:10px 14px;border:1px solid var(--line-2);border-radius:10px;background:var(--panel);font-size:14px;color:var(--ink-3)}
+.msg .icbtn{margin-left:auto}
+.presets{display:flex;align-items:center;gap:8px;margin-top:18px;flex-wrap:wrap}
+#view-studio .strip-top{margin-bottom:10px}
+#view-studio>.comp{border-left:1px solid var(--line)}
+.scrim{position:fixed;inset:var(--bar) 0 0 56px;background:rgba(4,7,13,.66);z-index:30;opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}
+.scrim.on{opacity:1;visibility:visible}
+.drawer{position:fixed;left:56px;top:var(--bar);bottom:0;width:420px;max-width:calc(100vw - 56px);background:var(--panel);border-right:1px solid var(--line-2);z-index:31;overflow-y:auto;padding:20px 22px 32px;transform:translateX(-100%);visibility:hidden;transition:transform .36s var(--ease),visibility .36s}
+.drawer.on{transform:none;visibility:visible}
+.drawer header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.drawer h2{font-size:21px;font-weight:600}
+.drawer h3{font-size:15px;font-weight:600;margin:26px 0 8px}
+.dl{border-top:1px solid var(--line)}
+.dl>li{border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:8px 0;font-size:14.5px}
+.dl b{font-weight:500;display:block;line-height:1.35}
+.dl .quiet{display:block}
+.rowbtn{display:grid;grid-template-columns:72px minmax(0,1fr) 18px;gap:12px;align-items:center;text-align:left;width:100%;min-height:48px;border-radius:8px}
+.rowbtn img{width:72px;aspect-ratio:16/9;object-fit:cover;border-radius:6px}
+.rowbtn:hover b{color:var(--cta)}
+.rowbtn>.i{color:var(--ink-2)}
+.copyrow{display:flex;gap:8px}
+
+/* Extension: the watch page is a stand-in, the player and the sidebar are live */
+#view-ext.on{display:grid;grid-template-columns:minmax(0,1fr) 380px;height:calc(100dvh - var(--bar))}
+.yt{background:#0f0f0f;color:#8e8e8e;overflow:hidden;font-size:14px}
+.yt .mast{display:flex;align-items:center;gap:24px;height:56px;padding:0 24px}
+.yt .mast b{color:#a3a3a3;font-weight:600;font-size:17px;letter-spacing:-.03em}
+.yt .mast span{flex:1;max-width:480px;height:36px;border:1px solid #2b2b2b;border-radius:18px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;margin:0 auto}
+.yt .mast i{width:30px;height:30px;border-radius:50%;background:#2b2b2b}
+.yt .body{padding:8px 24px 24px;max-width:1080px;margin:0 auto}
+.yt h2{font:600 19px/1.35 var(--text);letter-spacing:0;color:#b4b4b4;margin:14px 0 10px}
+.yt .chan{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.yt .chan i{width:38px;height:38px;border-radius:50%;background:#2b2b2b}
+.yt .chan b{color:#a3a3a3;font-weight:600;margin-right:auto}
+.yt .chan span{height:36px;padding:0 16px;border-radius:18px;background:#1f1f1f;display:flex;align-items:center}
+.yt .next{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:22px}
+.yt .next img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;opacity:.38}
+.yt .next p{margin-top:8px;font-size:13.5px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ext{display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--panel);border-left:1px solid var(--line-2)}
+.ext>header{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 10px 18px;border-bottom:1px solid var(--line)}
+.ext .cta{min-height:36px;font-size:14px;padding:0 13px;border-radius:9px}
+.ext .comp{flex:1}
+.ext>footer{border-top:1px solid var(--line);padding:8px 18px 12px;background:var(--panel)}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.steps .chip{min-height:36px;padding:0}
+
+/* Car Listen */
+#view-mobile.on{display:grid;place-items:center;min-height:calc(100dvh - var(--bar));padding:16px}
+.phone{width:410px;height:min(864px,calc(100dvh - var(--bar) - 32px));min-height:740px;padding:10px;border-radius:46px;background:#02040a;border:1px solid var(--line-2)}
+.car{height:100%;border-radius:36px;overflow:hidden;background:var(--ground);display:flex;flex-direction:column;padding:10px 20px 16px;min-width:0}
+.car>header{display:flex;align-items:center;justify-content:space-between;font:600 16px/1 var(--display);height:48px;flex:none}
+.car>header button{width:48px;height:48px;display:grid;place-items:center;border-radius:12px;color:var(--ink-3)}
+.car>header button:first-child{margin-left:-14px}.car>header button:last-child{margin-right:-14px}
+.car>header button[aria-expanded=true]{background:var(--active);color:var(--ink)}
+.car .frame{flex:none;height:min(197px,22dvh);aspect-ratio:auto;border-radius:12px}
+.car .what{margin-top:12px;flex:none}
+.car .what b{display:block;font:600 16px/1.35 var(--display);letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.car .what span{color:var(--ink-2);font-size:14px}
+.lyr{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;justify-content:center;gap:8px;padding:10px 0 12px;font-size:16px;line-height:1.4;color:var(--ink-2)}
+.lyr p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;flex:none}
+.lyr .now{font-size:21px;line-height:1.4;font-weight:600;color:var(--ink);-webkit-line-clamp:3}
+.lyr .q{color:inherit}.lyr .now .q{color:var(--gold)}
+.car .times{display:flex;justify-content:space-between;font-size:13px;color:var(--ink-2);margin-top:-6px}
+.car input[type=range]{height:48px;margin:-8px 0;flex:none}
+.ctl{display:flex;align-items:center;justify-content:center;gap:34px;padding:8px 0 14px;flex:none}
+.ctl button{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;position:relative;color:var(--ink)}
+.ctl button:hover{background:var(--active)}
+.ctl .skip .i{width:56px;height:56px;stroke-width:1.1}
+.ctl .skip span{position:absolute;font-size:12px;font-weight:600;letter-spacing:-.04em;padding-top:2px}
+.ctl .pp{background:var(--cta);color:var(--cta-ink)}
+.ctl .pp:hover{background:#67e3f5}
+.ctl .pp .i{width:28px;height:28px}
+.carrow{display:grid;grid-template-columns:auto 1fr;gap:10px;flex:none}
+.carrow .chip{min-height:48px;padding:0 14px}
+.carrow .seg button{min-height:48px;font-size:13.5px;padding:0 4px}
+.carrow .seg{padding:0;border-radius:12px}.carrow .seg button{border-radius:11px}
+.car .btn.wide{min-height:48px;margin-top:10px;flex:none}
+.carq{flex:1;overflow:auto;padding:12px 0}
+.carq .rowbtn{min-height:64px}
+
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,12px);background:var(--ink);color:#0b111d;font-size:14px;font-weight:500;line-height:1.4;padding:10px 16px;border-radius:10px;max-width:min(440px,calc(100vw - 32px));opacity:0;visibility:hidden;transition:opacity .2s,transform .3s var(--ease),visibility .2s;z-index:80;pointer-events:none;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.toast.on{opacity:1;visibility:visible;transform:translate(-50%,0)}
+
+@media (max-width:1240px){.proto .note{display:none}}
+@media (max-width:1060px){
+  .pitch,.hero{grid-template-columns:minmax(0,1fr)}
+  .pitch{align-items:start}
+  .side .comp{position:static}
+  .pane{max-height:none;overflow:visible}
+  #view-studio.on{display:block;height:auto;padding-bottom:64px}
+  .sbar{height:auto;padding:12px 16px;flex-wrap:wrap}
+  .urlf{flex:1 0 100%;max-width:none}
+  .mp{margin-left:0;flex:1;min-width:0}.mp>.btn{width:100%;justify-content:space-between}
+  .stage{padding:16px 16px 24px;overflow:visible}
+  .stage>.in{max-width:none}
+  #view-studio>.comp{border-left:0;border-top:1px solid var(--line)}
+  .rail{position:fixed;inset:auto 0 0;height:60px;flex-direction:row;justify-content:space-around;padding:0 8px;border-right:0;border-top:1px solid var(--line)}
+  .rail button{width:52px;height:48px}.rail button:last-child{margin-top:0}
+  .rail button[aria-current=true]::before{left:14px;right:14px;top:-6px;bottom:auto;width:auto;height:3px;border-radius:0 0 3px 3px}
+  .rail span{left:50%;top:auto;bottom:calc(100% + 10px);transform:translateX(-50%)}
+  .rail button:first-child span{left:0;transform:none}.rail button:last-child span{left:auto;right:0;transform:none}
+  .scrim{inset:var(--bar) 0 60px 0}
+  .drawer{left:0;bottom:60px;width:100%;max-width:none;border-right:0}
+  .toast{bottom:76px}
+}
+@media (max-width:760px){
+  :root{--bar:48px}
+  .proto{padding:0 8px}.proto b,.proto button small{display:none}
+  .proto div{width:100%;margin:0}
+  .proto button{flex:1 1 auto;height:47px;min-height:48px;padding:0 6px;font-size:13.5px}
+  .wrap{padding:0 16px}
+  .top nav a:first-child{display:none}.top .brand{min-height:44px}
+  .pitch{padding:4px 0 20px;gap:18px}.pitch p{font-size:16px}
+  .pitch .acts{flex-direction:column}
+  .credit{flex-direction:column;gap:6px}.credit .lnk{min-height:44px;margin-bottom:-8px}
+  .comp-tabs{padding:6px}.comp-tabs button{height:52px;font-size:11.5px;letter-spacing:-.01em}
+  .comp-tabs hr{margin:12px 0}
+  .pane{padding:18px 16px 28px}
+  .btn.sm,.chip,.sel select,.seg button,.ext .cta,.steps .chip,.urlf .btn,.urlf .cta,.sbar .btn,.inp{min-height:44px}
+  .sel .i{top:14px}.urlf label .i{top:13px}
+  .icbtn{width:44px;height:44px}
+  .inp,.sel select{font-size:16px}
+  .rows .t,.tr .t,.pts .t,.prose .t,.qa .t{padding-block:10px;margin-block:-10px}
+  .pane-head:has(.selects){flex-wrap:wrap;gap:0}.selects{flex:1 0 100%;flex-wrap:nowrap;gap:6px}.sel{flex:1 1 auto;min-width:0}.selects select{width:100%;padding:0 24px 0 10px}.selects .i{right:7px}
+  .pane-head:has(.selects) .icbtn{margin:6px 0 -50px auto;position:relative}
+  [data-body] h3:first-child{padding-right:48px}
+  .talks{grid-template-columns:1fr}.talk{min-height:58px}
+  .why{grid-template-columns:1fr;margin-top:48px}
+  .why>div,.why>div:first-child{padding:24px 0}
+  .why>div+div{border-left:0;border-top:1px solid var(--line)}
+  .foot a{min-height:44px;display:inline-flex;align-items:center}
+  .strip-top{flex-wrap:wrap}
+  .chaps{overflow-x:auto;scrollbar-width:none;width:auto!important;margin-inline:-16px;padding:2px 16px;gap:8px}
+  .chaps button{flex:none!important;height:44px;padding:0 14px;border-radius:10px!important;max-width:260px}
+  .chaps .num{display:inline}
+  .pop{position:fixed;left:12px;right:12px;top:auto;bottom:72px;width:auto;max-height:70dvh}
+  #view-ext.on{display:block;height:auto}
+  .yt .mast,.yt .chan,.yt .next{display:none}
+  .yt .body{padding:0}.yt .frame{border-radius:0}.yt h2{font-size:15px;margin:0;padding:10px 16px}
+  .ext{border-left:0;border-top:1px solid var(--line-2)}
+  .ext>footer{position:sticky;bottom:0}
+  #view-mobile.on{padding:0;display:block}
+  .phone{width:100%;height:calc(100dvh - var(--bar));min-height:660px;padding:0;border:0;border-radius:0}
+  .car{border-radius:0;padding:6px 16px 14px}
+}
+@media (max-width:380px){.ctl{gap:20px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;animation:none!important;scroll-behavior:auto!important}}
+/* Row details */
+.opt b{color:var(--ink)}
+.rail button[aria-current=true] span{opacity:0;visibility:hidden}
+.rowbtn b,.rowbtn .quiet{display:block}
+.rowbtn b{font-weight:500;line-height:1.35}
+.dl>li>b{flex:1 1 0;min-width:0}
+.dl .sel{flex:0 1 auto;min-width:0}.dl .sel select{width:100%}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-gem" viewBox="0 0 24 24"> <path d="M10.5 3 8 9l4 13 4-13-2.5-6" /> <path d="M17 3a2 2 0 0 1 1.6.8l3 4a2 2 0 0 1 .013 2.382l-7.99 10.986a2 2 0 0 1-3.247 0l-7.99-10.986A2 2 0 0 1 2.4 7.8l2.998-3.997A2 2 0 0 1 7 3z" /> <path d="M2 9h20" /> </symbol>
+<symbol id="i-list" viewBox="0 0 24 24"> <path d="M3 5h.01" /> <path d="M3 12h.01" /> <path d="M3 19h.01" /> <path d="M8 5h13" /> <path d="M8 12h13" /> <path d="M8 19h13" /> </symbol>
+<symbol id="i-messages-square" viewBox="0 0 24 24"> <path d="M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" /> <path d="M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1" /> </symbol>
+<symbol id="i-captions" viewBox="0 0 24 24"> <rect width="18" height="14" x="3" y="5" rx="2" ry="2" /> <path d="M7 15h4M15 15h2M7 11h2M13 11h4" /> </symbol>
+<symbol id="i-audio-lines" viewBox="0 0 24 24"> <path d="M2 10v3" /> <path d="M6 6v11" /> <path d="M10 3v18" /> <path d="M14 8v7" /> <path d="M18 5v13" /> <path d="M22 10v3" /> </symbol>
+<symbol id="i-speech" viewBox="0 0 24 24"> <path d="M8.8 20v-4.1l1.9.2a2.3 2.3 0 0 0 2.164-2.1V8.3A5.37 5.37 0 0 0 2 8.25c0 2.8.656 3.054 1 4.55a5.77 5.77 0 0 1 .029 2.758L2 20" /> <path d="M19.8 17.8a7.5 7.5 0 0 0 .003-10.603" /> <path d="M17 15a3.5 3.5 0 0 0-.025-4.975" /> </symbol>
+<symbol id="i-house" viewBox="0 0 24 24"> <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /> <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /> </symbol>
+<symbol id="i-clapperboard" viewBox="0 0 24 24"> <path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z" /> <path d="m6.2 5.3 3.1 3.9" /> <path d="m12.4 3.4 3.1 4" /> <path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" /> </symbol>
+<symbol id="i-car" viewBox="0 0 24 24"> <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2" /> <circle cx="7" cy="17" r="2" /> <path d="M9 17h6" /> <circle cx="17" cy="17" r="2" /> </symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"> <path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" /> <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" /> <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" /> </symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"> <path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /> <circle cx="12" cy="12" r="3" /> </symbol>
+<symbol id="i-play" viewBox="0 0 24 24"> <path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" /> </symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"> <rect x="14" y="3" width="5" height="18" rx="1" /> <rect x="5" y="3" width="5" height="18" rx="1" /> </symbol>
+<symbol id="i-rotate-ccw" viewBox="0 0 24 24"> <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /> <path d="M3 3v5h5" /> </symbol>
+<symbol id="i-rotate-cw" viewBox="0 0 24 24"> <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /> </symbol>
+<symbol id="i-arrow-up-right" viewBox="0 0 24 24"> <path d="M7 7h10v10" /> <path d="M7 17 17 7" /> </symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"> <rect width="14" height="14" x="8" y="8" rx="2" ry="2" /> <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /> </symbol>
+<symbol id="i-check" viewBox="0 0 24 24"> <path d="M20 6 9 17l-5-5" /> </symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"> <path d="M12 3v12" /> <path d="m17 8-5-5-5 5" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> </symbol>
+<symbol id="i-chevron-down" viewBox="0 0 24 24"> <path d="m6 9 6 6 6-6" /> </symbol>
+<symbol id="i-thumbs-up" viewBox="0 0 24 24"> <path d="M7 10v12" /> <path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z" /> </symbol>
+<symbol id="i-x" viewBox="0 0 24 24"> <path d="M18 6 6 18" /> <path d="m6 6 12 12" /> </symbol>
+<symbol id="i-rss" viewBox="0 0 24 24"> <path d="M4 11a9 9 0 0 1 9 9" /> <path d="M4 4a16 16 0 0 1 16 16" /> <circle cx="5" cy="19" r="1" /> </symbol>
+<symbol id="i-link" viewBox="0 0 24 24"> <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /> <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /> </symbol>
+<symbol id="i-search" viewBox="0 0 24 24"> <path d="m21 21-4.34-4.34" /> <circle cx="11" cy="11" r="8" /> </symbol>
+<symbol id="i-key-round" viewBox="0 0 24 24"> <path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" /> <circle cx="16.5" cy="7.5" r=".5" fill="currentColor" /> </symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"> <rect width="18" height="11" x="3" y="11" rx="2" ry="2" /> <path d="M7 11V7a5 5 0 0 1 10 0v4" /> </symbol>
+<symbol id="i-square" viewBox="0 0 24 24"> <rect width="18" height="18" x="3" y="3" rx="2" /> </symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"> <path d="M5 12h14" /> <path d="M12 5v14" /> </symbol>
+<symbol id="i-list-music" viewBox="0 0 24 24"> <path d="M16 5H3" /> <path d="M11 12H3" /> <path d="M11 19H3" /> <path d="M21 16V5" /> <circle cx="18" cy="16" r="3" /> </symbol>
+<symbol id="i-smartphone" viewBox="0 0 24 24"> <rect width="14" height="20" x="5" y="2" rx="2" ry="2" /> <path d="M12 18h.01" /> </symbol>
+</defs></svg>
+<nav class="proto" aria-label="Prototype screens">
+  <b>Prototype B, Midnight Cine</b>
+  <div>
+    <button data-go="landing">Landing<small> (/)</small></button>
+    <button data-go="studio">Studio<small> (/app)</small></button>
+    <button data-go="ext">Extension<small> (380px)</small></button>
+    <button data-go="mobile">Mobile<small> &amp; Car (390px)</small></button>
+  </div>
+  <span class="note" id="proto-note">Real players, sample analysis</span>
+</nav>
+
+<!-- 1. Homepage -->
+<main class="view on" id="view-landing">
+  <div class="wrap">
+    <header class="top">
+      <a class="brand" href="#landing"><svg class="i" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><use href="#i-audio-lines"/></svg> Lucid</a>
+      <nav aria-label="Site"><a href="#why" data-anchor>What it does</a><a href="https://github.com/sreenivasanac/lucid" target="_blank" rel="noopener">GitHub <svg class="i s" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><use href="#i-arrow-up-right"/></svg></a></nav>
+    </header>
+    <section class="pitch">
+      <h1>Get the point of a long YouTube talk in minutes</h1>
+      <div>
+        <p>Lucid sits beside the video with the key ideas, a clickable summary and a transcript in Tamil, Hindi, Sanskrit or English. Short on time? Play it faster in the speaker’s own voice.</p>
+      </div>
+      <div class="acts">
+        <button class="cta" data-go="studio">Sign in to paste any URL</button>
+        <button class="btn" data-go="ext">Install Chrome Extension</button>
+      </div>
+    </section>
+    <section class="hero" aria-label="Try it on a real talk">
+      <div>
+        <div class="screen"><div class="glow"></div>
+          <div class="frame" data-player data-vid="R3No-fFeiKs"><iframe title="Katru Karavai | Tiruppavai Andal Pasuram 11 on YouTube" src="https://www.youtube.com/embed/R3No-fFeiKs?enablejsapi=1&amp;rel=0" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div>
+        </div>
+        <div class="credit" data-credit></div>
+        <div data-strip="slim"></div>
+        <div class="talks" id="talks" role="group" aria-label="Choose a talk"></div>
+      </div>
+      <div class="side"><section class="comp" aria-label="Lucid companion"></section></div>
+    </section>
+    <section class="why" id="why">
+      <div><h2>Know if it’s worth the hour</h2><p>Read the main ideas first. Every point links to the moment it was said, so you can check it or start watching from there.</p></div>
+      <div><h2>Keep the original words</h2><p>Talks that move between English, Tamil and Sanskrit stay readable, in the script you prefer.</p></div>
+      <div><h2>Finish sooner</h2><p>Long pauses go, breaths stay. Take the audio with you in the car.</p></div>
+    </section>
+    <footer class="foot"><span class="brand" style="font-size:16px;color:var(--ink)"><svg class="i" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><use href="#i-audio-lines"/></svg> Lucid</span><div><span>Works with public YouTube and X videos</span><a class="lnk" href="https://github.com/sreenivasanac/lucid" target="_blank" rel="noopener">Free and open source, MIT licence</a></div></footer>
+  </div>
+</main>
+
+<!-- 2. Studio -->
+<main class="view" id="view-studio">
+  <nav class="rail" aria-label="Lucid">
+    <button data-go="landing" aria-label="Home"><svg class="i" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><use href="#i-house"/></svg><span>Home</span></button>
+    <button data-drawer="" aria-label="Studio" aria-current="true"><svg class="i" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><use href="#i-clapperboard"/></svg><span>Studio</span></button>
+    <button data-drawer="car" aria-label="Car Listen"><svg class="i" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><use href="#i-car"/></svg><span>Car Listen</span></button>
+    <button data-drawer="batch" aria-label="Batch Queue"><svg class="i" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><use href="#i-layers"/></svg><span>Batch Queue</span></button>
+    <button data-drawer="settings" aria-label="Settings"><svg class="i" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><use href="#i-settings"/></svg><span>Settings</span></button>
+  </nav>
+  <div class="sbar">
+    <form class="urlf" id="url-form">
+      <label><svg class="i" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><use href="#i-link"/></svg><input class="inp" id="url" type="text" inputmode="url" placeholder="Paste any YouTube or X URL" aria-label="Paste any YouTube or X URL" autocomplete="off" spellcheck="false"></label>
+      <button class="cta" id="analyze">Analyze</button>
+    </form>
+    <button class="btn" data-act="upload"><svg class="i" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><use href="#i-upload"/></svg>Upload</button><input type="file" id="file" accept="video/*,audio/*" hidden>
+    <div class="mp"><button class="btn" id="model-btn" data-act="models" aria-expanded="false" aria-haspopup="true" aria-controls="models"><span class="vh">Model: </span><span id="model-name"></span><svg class="i s" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><use href="#i-chevron-down"/></svg></button><div class="pop" id="models" role="radiogroup" aria-label="Model" hidden></div></div>
+  </div>
+  <section class="stage" aria-label="Video"><div class="in">
+    <div class="msg" id="url-msg" role="status" hidden></div>
+    <div class="screen"><div class="glow"></div><div class="frame" data-player></div></div>
+    <div class="credit" data-credit></div>
+    <div data-strip="full"></div>
+    <div class="presets" id="presets" role="group" aria-label="Presets"></div>
+  </div></section>
+  <section class="comp" aria-label="Companion"></section>
+  <div class="scrim" id="scrim"></div>
+  <aside class="drawer" id="drawer" role="dialog"></aside>
+</main>
+
+<!-- 3. Browser extension -->
+<main class="view" id="view-ext">
+  <div class="yt">
+    <div class="mast" aria-hidden="true"><b>YouTube</b><span>Search <svg class="i" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><use href="#i-search"/></svg></span><i></i></div>
+    <div class="body">
+      <div class="frame" data-player></div>
+      <h2 id="yt-title"></h2>
+      <div class="chan" aria-hidden="true"><i></i><b id="yt-by"></b><span>Subscribe</span><span>Share</span><span>Save</span></div>
+      <div class="next" id="yt-next" aria-hidden="true"></div>
+    </div>
+  </div>
+  <aside class="ext" aria-label="Lucid sidebar">
+    <header><span class="brand"><svg class="i" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><use href="#i-audio-lines"/></svg> Lucid</span><button class="cta" data-go="studio">Open in Lucid <svg class="i s" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><use href="#i-arrow-up-right"/></svg></button></header>
+    <section class="comp" aria-label="Companion"></section>
+    <footer><button class="sw" role="switch" data-live id="ext-live" aria-checked="false"><span>Live Natural Pace<small>Skips pauses in this tab. Costs $0.</small></span></button><div class="steps" id="ext-speeds" role="group" aria-label="Speed"></div></footer>
+  </aside>
+</main>
+
+<!-- 4. Car Listen -->
+<main class="view" id="view-mobile">
+  <div class="phone"><div class="car">
+    <header><button data-go="studio" aria-label="Back to Studio"><svg class="i" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>Car Listen<button id="car-qb" data-act="carq" aria-label="Queue" aria-expanded="false"><svg class="i" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><use href="#i-list-music"/></svg></button></header>
+    <div class="frame" data-player></div>
+    <div class="what"><b id="car-title"></b><span id="car-by"></span></div>
+    <div class="carq" id="car-q" hidden></div>
+    <div id="car-main" style="display:contents">
+      <div class="lyr" id="lyr" aria-label="Transcript, following the audio"></div>
+      <input type="range" id="car-pos" min="0" max="911" step="1" value="0" aria-label="Position">
+      <div class="times num"><span id="car-now">0:00</span><span id="car-left"></span></div>
+      <div class="ctl">
+        <button class="skip" data-act="back" aria-label="Back 15 seconds"><svg class="i" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><use href="#i-rotate-ccw"/></svg><span class="num">-15s</span></button>
+        <button class="pp" id="car-pp" data-act="pp" aria-label="Play"></button>
+        <button class="skip" data-act="fwd" aria-label="Forward 30 seconds"><svg class="i" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><use href="#i-rotate-cw"/></svg><span class="num">+30s</span></button>
+      </div>
+      <div class="carrow"><button class="chip" id="car-pace" data-act="carpace">Natural Pace <span class="num">1.35x</span></button>
+      <div class="seg" role="group" aria-label="Voice"><button data-dubtrack="original">Original</button><button data-dubtrack="dub">Accent Dub</button></div></div>
+      <button class="btn wide" data-act="rss"><svg class="i" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><use href="#i-rss"/></svg>Copy Private RSS</button>
+    </div>
+  </div></div>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* Talk data. Titles, durations, quotes and timestamps come from the three public videos.
+   "bars": speech density from each talk's captions (0-9), a-j = a slice holding a pause that gets trimmed, ~ = sung.
+   "gaps": real pauses in seconds that live gap-skipping jumps over. Inline marks: [[key phrase]] and {{quoted term}}. */
+const TALKS={
+"R3No-fFeiKs":{
+ title:"Katru Karavai | Tiruppavai Andal Pasuram 11",by:"Sri Dushyanth Sridhar",lang:"English with Tamil",dur:911,paused:137,pauses:234,demoPause:86,
+ bars:"111ab3b2b13c1aa3334b2b1423433a335344c23b4a554941c4555464341443241424~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~44546341343b3445341b4313444333bbaaaa",
+ gaps:[[24.2,25.6],[28.1,28.6],[34.2,35.3],[39,40.1],[49,50.3],[64.3,64.8],[69.2,70.1],[75.2,76.2],[87.9,91],[95.8,97.3],[129,130.3],[133,133.6],[176.7,177.4],[187.2,187.9],[195.1,196.2],[239.8,241],[244.8,245.7],[259.3,260.1],[267.7,268.4],[271.7,272.5],[309.6,310.1],[312.1,312.7],[364.8,365.4],[737.8,738.4],[748.2,748.9],[756,756.8],[800.6,801.2],[874.9,876.1],[878.2,879.4],[885.7,887.1],[892.3,893.8],[896.8,897.6],[903,905]],
+ chapters:[[0,"Verse"],[61,"Herds"],[130,"Rama"],[188,"Creeper"],[246,"Holy ground"],[376,"Peacock"],[488,"Sung verse"],[676,"Tributes"]],
+ insights:{
+  insightful:[
+   ["Cattle as a picture of the divine",[
+    ["The verse opens with {{கற்றுக் கறவைக் கணங்கள் பல}}, many herds of milch cows. Sridhar reads the herds as [[the Lord’s qualities, gathered into groups]], the way Ramanuja describes them.",65,"What do the herds stand for?"],
+    ["The cowherd [[lets the calves drink first]] and only then takes the milk, so his wealth shows as [[generosity]].",97,"What makes the cowherd admirable?"]]],
+   ["Gentle at home, fearless outside",[
+    ["The same man goes to his enemy’s own ground to fight. The commentator’s example is Rama, who [[did not wait for Ravana]] and [[crossed to Lanka by the bridge]].",149,"Why is Rama the example here?"],
+    ["He is still {{kutram ondrum illadha}}, [[without a single flaw]], even though he can go to war.",217,"Does fighting count against him?"]]],
+   ["Why the friend is still asleep",[
+    ["Andal praises her as {{பொற்கொடியே}}, a golden creeper, then teases that [[a rich, sheltered upbringing]] may be what keeps her in bed.",420,"What is holding the friend back?"]]]],
+  actionable:[
+   ["Try this week",[
+    ["Let the people who depend on you [[take their share before you take yours]], as the calves do.",97,"What does the milking scene ask of me?"],
+    ["When something is plainly wrong, [[go and face it early]] instead of waiting for it to reach you.",149,"What can I learn from Rama’s march?"]]],
+   ["When you listen again",[
+    ["Notice where [[comfort keeps you from joining in]]. That is the friend’s situation at the end of the verse.",420,"Which line should I sit with?"],
+    ["Follow the sung version from the start and [[recite along line by line]].",488,"Where can I practise the verse?"]]]],
+  study:[
+   ["Terms to know",[
+    ["{{गुण गण}} means groups of qualities: {{guna}} is an attribute and {{gana}} is [[a community or set]].",82,"What does guna gana mean?"],
+    ["{{பொற்கொடியே}} joins gold and creeper. Sridhar links it to {{हिरण्यवर्णां हरिणीम्}}, the [[gold-hued Mahalakshmi]].",196,"Which hymn sits behind “golden creeper”?"]]],
+   ["Stories used as evidence",[
+    ["Kasyapa accepts land from Parashurama after seeing that [[the ground itself stops wrongdoing]]. That is how Kurukshetra became {{धर्मक्षेत्र}}.",246,"How did Kurukshetra become Dharmakshetra?"],
+    ["{{புனமயிலே}} compares her to a peacock’s mate: Vishnu is [[the peacock who dances before Mahalakshmi]].",381,"Why does Andal mention a peacock?"]]]]},
+ tldr:"Andal wakes a rich cowherd’s daughter, and every line of praise carries a lesson: share before you take, face wrongdoing directly, and don’t let comfort keep you from joining the others in song.",
+ summary:[[1,"The full verse is recited, then Sridhar introduces the friend Andal is trying to wake."],[65,"The many herds are compared to the Lord’s qualities, which Ramanuja describes as gathered in groups."],[97,"The cowherd feeds the calves first. His wealth goes together with kindness."],[149,"He also meets opponents on their own ground, as Rama did when he crossed to Lanka."],[196,"“Golden creeper” likens the girl to Mahalakshmi, gold in colour and graceful as a vine."],[246,"A story about Parashurama and Kasyapa explains how Kurukshetra became holy ground."],[381,"The peacock image: Vishnu spreads his feathers and dances before Mahalakshmi."],[488,"The whole verse is sung with music."],[676,"Guests speak about Sridhar’s Ramayanam book."]],
+ consensus:"Viewers enjoy how one verse opens into Ramanuja, the Ramayana and Kurukshetra, and several ask for the sung section on its own.",
+ comments:[["@meera_listens","M","#0e7490",42,"I have recited this every Margazhi since childhood and never knew the herds stood for His qualities."],["@raghavan.k","R","#7c3f58",27,"The Kasyapa story at 4:06 was completely new to me. Thank you, swami."],["@anu_in_dallas","A","#3f6212",19,"My kids follow the English and my mother follows the Tamil. We can finally listen together."],["@sampath.iyengar","S","#5b4b9a",8,"Could you upload the sung portion as a separate video?"],["@tiruppavai_daily","T","#9a4a1f",5,"Please do all thirty verses in this format."]],
+ script:[
+  [1,"கற்றுக் கறவைக் கணங்கள் பல கறந்து, செற்றார் திறலழியச் சென்று செருச் செய்யும் குற்றம் ஒன்று இல்லாத கோவலர்தம் பொற்கொடியே.","கற்றுக் கறவைக் கணங்கள் பல கறந்து, செற்றார் திறலழியச் சென்று செருச் செய்யும் குற்றம் ஒன்று இல்லாத கோவலர்தம் பொற்கொடியே.","Kaṟṟuk kaṟavaik kaṇaṅgaḷ pala kaṟandu, seṟṟār tiṟal aḻiyac ceṉṟu seruc ceyyum kuṟṟam oṉṟu illāda kōvalartam poṟkoḍiyē.","O golden creeper of the faultless cowherds, who milk many herds and march out to break the strength of their foes."],
+  [25,"This verse or pasuram, Andal tries to address her friend, whom she’s trying to wake up, as the daughter of a very, very rich man.","இந்தப் பாசுரத்தில் ஆண்டாள், தான் எழுப்ப முயலும் தோழியை ஒரு பெரும் செல்வந்தரின் மகளாக அழைக்கிறாள்.","Indap pāsurattil Āṇḍāḷ, tān eḻuppa muyalum tōḻiyai oru perum selvandarin magaḷāga aḻaikkiṟāḷ.","In this verse, Andal addresses the friend she is trying to wake as the daughter of a very rich man."],
+  [65,"So this is very akin to the Lord’s qualities, which have been bucketed. असङ्ख्येय कल्याण गुण गण, tells Bhagavad Ramanuja.","இது பெருமாளின் குணங்களைப் போன்றது; அவை கூட்டம் கூட்டமாக வகுக்கப்பட்டுள்ளன என்கிறார் பகவத் ராமானுஜர்.","Idu Perumāḷin guṇaṅgaḷaip pōṉṟadu; avai kūṭṭam kūṭṭamāga vagukkappaṭṭuḷḷaṉa eṉgiṟār Bhagavad Rāmānujar.","This is like the Lord’s qualities, which are gathered in groups. Ramanuja speaks of countless auspicious qualities."],
+  [149,"To that, the commentator asks, who is the befitting example? To which he says it is Rama. Rama did not wait for Ravana.","இதற்குத் தகுந்த உதாரணம் யார் என்று உரையாசிரியர் கேட்கிறார். அது ராமர் என்கிறார். ராமர் ராவணனுக்காகக் காத்திருக்கவில்லை.","Idaṟkut taguṉda udāraṇam yār eṉṟu uraiyāsiriyar kēṭkiṟār. Adu Rāmar eṉgiṟār. Rāmar Rāvaṇaṉukkāgak kāttirukkavillai.","The commentator asks who fits this description, and answers: Rama, who did not wait for Ravana to come to him."],
+  [196,"பொற்கொடியே, you are like Mahalakshmi, because you are as gold-hued as her. हिरण्यवर्णां हरिणीम्. பொற்கொடியே, you are like கொடி, creeper, लता.","பொற்கொடியே, நீ மகாலட்சுமியைப் போன்றவள்; அவளைப் போலவே பொன்னிறம் கொண்டவள். நீ ஒரு கொடியைப் போன்றவள்.","Poṟkoḍiyē, nī Mahālaṭcumiyaip pōṉṟavaḷ; avaḷaip pōlavē poṉṉiṟam koṇḍavaḷ. Nī oru koḍiyaip pōṉṟavaḷ.","Golden creeper, you are like Mahalakshmi, with the same golden colour. You are graceful, like a vine."],
+  [404,"புனமயிலே போதராய். சுற்றத்துத் தோழிமார் எல்லாரும் வந்து. Look at the friends, from all the neighbourhood have come.","புனமயிலே போதராய். சுற்றத்துத் தோழிமார் எல்லாரும் வந்து. அக்கம்பக்கத்துத் தோழிகள் எல்லாரும் வந்துவிட்டார்கள், பார்.","Puṉamayilē pōdarāy. Suṟṟattut tōḻimār ellārum vandu. Akkampakkattut tōḻigaḷ ellārum vanduviṭṭārgaḷ, pār.","Come out, peacock of the grove. Look, your friends from all around the neighbourhood have come."]],
+ native:"ta",
+ /* Extra caption lines so the Car Listen transcript follows the opening closely. */
+ lines:[[1,"கற்றுக் கறவைக் கணங்கள் பல கறந்து"],[4.6,"செற்றார் திறலழியச் சென்று செருச் செய்யும்"],[7,"குற்றம் ஒன்று இல்லாத கோவலர்தம் பொற்கொடியே"],[10,"புற்று அரவு அல்குல் புனமயிலே போதராய்"],[12.9,"சுற்றத்துத் தோழிமார் எல்லாரும் வந்து நின் முற்றம் புகுந்து"],[15.6,"முகில்வண்ணன் பேர் பாட"],[17.9,"சிற்றாதே பேசாதே செல்வப் பெண்டாட்டி நீ"],[21,"எற்றுக்கு உறங்கும் பொருளேலோர் எம்பாவாய்"],[25,"In this verse Andal tries to address her friend, whom she’s trying to wake up"],[35.5,"as the daughter of a very, very rich man."],[40.3,"So she has got various people from various genres being her friends and joining her."],[50.5,"கற்றுக் கறவைக் கணங்கள் பல கறந்து"],[54.9,"She talks about the variety of natural breeds of cattle that this person has."],[65,"So this is very akin to the Lord’s qualities, which have been bucketed."],[70.3,"असङ्ख्येय कल्याण गुण गण, tells Bhagavad Ramanuja."],[76.4,"The qualities of the Lord have been bucketed into various groups."],[82.4,"Guna is a quality, an attribute. Gana is that particular community."],[91.2,"So likewise, கற்றுக் கறவைக் கணங்கள் பல கறந்து"],[97.5,"by letting the calves have their share of milk and then consuming that milk."],[106.8,"But look at the man. The rich man has had loads of cows"],[115.9,"and he is being very humane by letting the calves consume the milk."],[123.4,"This shows his magnanimity, his generosity, his humane behaviour."],[133.8,"If someone is an impediment to his progress, to that person this man goes."],[149.5,"The commentator asks, who is the befitting example?"],[151.9,"To which he says it is Rama. Rama did not wait for Ravana."],[159.6,"He took the battalion of the monkey army to Lanka by building the Nala Sethu."],[188.1,"To that man, you are the daughter."],[196.4,"பொற்கொடியே, you are like Mahalakshmi, because you are as gold-hued as her."]]
+},
+"kRVveygyTfw":{
+ title:"Drig Drishya Viveka, Session 1",by:"Swami Sarvapriyananda",channel:"Ramakrishna Mission, Gurugram",lang:"English with Sanskrit",dur:3883,paused:973,pauses:1069,demoPause:1454,
+ bars:"~~~~~~~~~~335d3c533255363b3226b6c447543565636e515546a3c522ad534~34d464ca467375b94534443554e4644b25746644c4434532624aa72656c45463b656322b4655",
+ gaps:[[366.8,370.5],[426,429.1],[446,449.5],[490.4,493.1],[499.8,504.8],[542.5,544.9],[571.4,573.7],[716.6,720.9],[732.1,737.4],[778.6,782.1],[909.4,912],[1018.7,1021.6],[1042.8,1046.1],[1330.7,1334.1],[1342.5,1345],[1456.5,1463.8],[1506,1508.7],[1515.8,1518.2],[1562.1,1564.6],[1627.6,1633.5],[1638.9,1641.2],[1642.5,1645.1],[1719.3,1722.2],[1834.6,1837.2],[1934.8,1938.7],[1943.7,1956.5],[1998.1,2000.6],[2169.1,2173.9],[2343.6,2348.6],[2401.3,2404.7],[2472.5,2475.6],[2500.7,2503.3],[2513.1,2516.3],[2653.9,2657.9],[2934,2937.8],[3048.6,3051.5],[3189.5,3192.7],[3199.3,3204.7],[3223.5,3229.3],[3233.5,3236.4],[3330.7,3333.2],[3567.5,3570.1],[3740.8,3743.9],[3747,3750.7],[3755.3,3757.8]],
+ chapters:[[0,"Chant"],[280,"Brevity"],[844,"Method"],[1378,"Screen"],[1746,"Seer and seen"],[2383,"Mind"],[2781,"Awareness"],[3236,"Witness"]],
+ insights:{
+  insightful:[
+   ["One idea, stated very briefly",[
+    ["Advaita is “almost mathematically elegant”: the whole teaching can be [[put in half a verse]]. {{ब्रह्म}} is real, the world is an appearance, and you are none other than {{ब्रह्म}}.",322,"How short can the teaching get?"],
+    ["He separates {{सिद्धान्त}}, the final truth, from {{प्रक्रिया}}, the teaching method, and warns that [[the method is not the truth]].",844,"What do students often confuse?"]]],
+   ["Separate first, then see oneness",[
+    ["To find [[the one screen under every picture]], you first tell the screen apart from the pictures.",1400,"Why start with difference if the goal is oneness?"],
+    ["You [[don’t have to switch the pictures off]]. You are already seeing the screen while they play.",1866,"Do thoughts have to stop?"]]],
+   ["You are the one who notices",[
+    ["The eyes see forms, the mind notices the eyes, and {{साक्षी}} [[lights up the mind]] without being seen by anything else.",1777,"What is the order of seer and seen?"]]]],
+  actionable:[
+   ["Try it while you listen",[
+    ["Notice your eyes, then ask [[who is noticing them]]. That small shift is the exercise in the second quarter of the verse.",2400,"What is the first exercise?"],
+    ["Recall a moment of “I don’t get it” turning into “I get it”, and spot [[the same you in both]].",2781,"How can I see that awareness is not intellect?"]]],
+   ["Carry it into the day",[
+    ["Don’t fight your thoughts. [[Leave the pictures on]] and look for what they appear on.",1866,"What do I do with a busy mind?"],
+    ["Think of the witness as [[a light in a room]], on whether the room is full or empty.",3300,"Which image should I remember?"]]]],
+  study:[
+   ["The verse in four steps",[
+    ["{{रूपं दृश्यं लोचनं दृक्}}: form is the seen, and [[the eye is the seer]].",1754,"What does the first quarter say?"],
+    ["{{तद्दृश्यं दृक्तु मानसम्}}: the eye becomes the seen, and [[the mind is its seer]].",2400,"What changes in the second quarter?"]]],
+   ["Terms to know",[
+    ["{{साक्षी}} is translated as witness, but he means [[direct, constant illumination]], unlike a bystander at a crime.",3260,"What does sakshi mean here?"],
+    ["{{नेति नेति}}, “not this, not this”, is the [[method of separation]] used before oneness is shown.",1381,"What is neti neti for?"]]]]},
+ tldr:"You are the awareness that notices the body, the senses and the mind. The first verse gets you there in three steps, from the thing seen, to the eye, to the mind, to the witness that nothing else can see.",
+ summary:[[281,"After the opening chant, he explains why he keeps returning to this short text."],[322,"Advaita can be stated in half a verse: only one reality, and you are that."],[844,"The truth and the way of teaching it are different things."],[1400,"The screen and its pictures: first tell them apart, then see that the screen is in every picture."],[1754,"The first verse is chanted and translated."],[2400,"The seer moves inward. The eyes are now the thing seen, and the mind is the seer."],[2781,"Awareness is not intelligence. You were aware when you didn’t understand, too."],[3260,"The final seer is named the witness, compared to a light that is always on."]],
+ consensus:"People keep returning to the screen comparison, and many say this is the clearest first explanation of the witness they have heard.",
+ comments:[["@quiet.mornings","Q","#5b4b9a",61,"“You need not switch off the pictures” answered a question I have carried for years."],["@vedanta_notes","V","#0e7490",38,"The difference between siddhanta and prakriya at 14:04 deserves its own talk."],["@harini.s","H","#9a4a1f",22,"I pause after every step and look at my own mind. It works."],["@tomasz_reads","T","#3f6212",14,"New to all of this and I could follow every word."],["@gurugram_devotee","G","#7c3f58",6,"I was in the hall that day. So happy it is online."]],
+ script:[
+  [322,"One of the beauties of अद्वैत वेदान्त is that it’s elegant, almost mathematically elegant, in the sense that you can express it in just a half a verse, in one sentence.","अद्वैत वेदान्त की एक सुंदरता यह है कि वह लगभग गणित जैसा सुघड़ है; उसे आधे श्लोक में, एक वाक्य में कहा जा सकता है।","Advaita Vedānta kī ek sundartā yah hai ki vah lagbhag gaṇit jaisā sughaṛ hai; use ādhe ślok meṃ, ek vākya meṃ kahā jā saktā hai.","One of the beauties of Advaita Vedanta is its elegance. You can express it in half a verse, in one sentence."],
+  [341,"The skill of the teacher lies in compressing the ocean into a drop and expanding the drop into an ocean. From सिन्धु to बिन्दु.","गुरु का कौशल सागर को एक बूँद में समेटने और बूँद को सागर में फैलाने में है। सिन्धु से बिन्दु तक।","Guru kā kauśal sāgar ko ek būnd meṃ sameṭne aur būnd ko sāgar meṃ phailāne meṃ hai. Sindhu se bindu tak.","A teacher’s skill is to press the ocean into a drop, then open the drop back into an ocean."],
+  [1754,"रूपं दृश्यं लोचनं दृक् तद्दृश्यं दृक्तु मानसम् । दृश्या धीवृत्तयः साक्षी दृगेव न तु दृश्यते ॥","रूपं दृश्यं लोचनं दृक् तद्दृश्यं दृक्तु मानसम् । दृश्या धीवृत्तयः साक्षी दृगेव न तु दृश्यते ॥","Rūpaṃ dṛśyaṃ locanaṃ dṛk, taddṛśyaṃ dṛktu mānasam; dṛśyā dhīvṛttayaḥ sākṣī, dṛgeva na tu dṛśyate.","The form is seen and the eye is the seer. The eye is seen and the mind is its seer. The mind’s movements are seen; the witness is the seer, and is never itself seen."],
+  [1777,"The form is perceived. The eye is its perceiver. The eye is perceived. The mind is its perceiver. The witness self, साक्षी, is verily the perceiver.","रूप देखा जाता है, आँख देखने वाली है। आँख देखी जाती है, मन देखने वाला है। साक्षी ही वास्तव में द्रष्टा है।","Rūp dekhā jātā hai, āṅkh dekhne vālī hai. Āṅkh dekhī jātī hai, man dekhne vālā hai. Sākṣī hī vāstav meṃ draṣṭā hai.","Form is perceived by the eye, the eye by the mind, and the mind by the witness, which is the true perceiver."],
+  [1866,"You need not switch off the pictures. Right now, all of us understand what a screen is and what pictures are.","चित्रों को बंद करने की ज़रूरत नहीं है। अभी, हम सब समझते हैं कि परदा क्या है और चित्र क्या हैं।","Citroṃ ko band karne kī zarūrat nahīṃ hai. Abhī, ham sab samajhte haiṃ ki pardā kyā hai aur citra kyā haiṃ.","You don’t need to turn the pictures off. We all understand, right now, what is screen and what is picture."],
+  [3260,"But if I’m not body and mind, then what am I? He gives a name, साक्षी. Witness.","पर यदि मैं शरीर और मन नहीं हूँ, तो मैं क्या हूँ? वे एक नाम देते हैं: साक्षी।","Par yadi maiṃ śarīr aur man nahīṃ hūṃ, to maiṃ kyā hūṃ? Ve ek nām dete haiṃ: sākṣī.","If I am not the body or the mind, what am I? The text gives a name: the witness."]],
+ native:"hi"
+},
+"zjkBMFhNj_g":{
+ title:"Intro to Large Language Models",by:"Andrej Karpathy",lang:"English",dur:3588,paused:351,pauses:817,demoPause:956,
+ bars:"723445666454456c7de74d94586646756c554cc46c33a55466774d567644545466666g764fc574663887647874665557435d4d534233666b56053555d7e64542455e65e54c5e",
+ gaps:[[403.7,404.8],[538.7,540.1],[689.7,690.3],[957.9,959.6],[1072,1072.8],[1341,1341.6],[1532.4,1533],[3380.4,3381.6],[3521.3,3522.2],[3562.5,3563.3]],
+ chapters:[[0,"Files"],[257,"Training"],[538,"Dreams"],[854,"Assistant"],[1265,"Rankings"],[1663,"Tools"],[2100,"Thinking"],[2535,"OS"],[2743,"Security"]],
+ insights:{
+  insightful:[
+   ["What a model really is",[
+    ["A large language model is [[just two files]]: the parameters and a small program that runs them. For the 70-billion-parameter Llama 2, the first file is [[140 GB]].",21,"What is on the disk?"],
+    ["Training squeezes about [[10 TB of internet text]] into those numbers, over roughly 12 days and [[about $2 million]].",281,"Where do the numbers come from?"]]],
+   ["Known and unknown",[
+    ["We know every calculation inside the network, but [[not how its billions of parameters work together]].",696,"Do we understand how it works?"],
+    ["Accuracy at guessing the next word is a smooth function of [[only two things]]: model size and amount of text.",1544,"Why do labs keep building larger models?"]]],
+   ["Where it is heading",[
+    ["He thinks of a model less as a chatbot and more as [[the core of a new operating system]] that manages memory and tools.",2542,"What is a better mental picture than a chatbot?"]]]],
+  actionable:[
+   ["When you use one",[
+    ["Treat confident details with care. A book title, author or ISBN can be [[entirely made up]].",585,"What should I double-check?"],
+    ["Give it real tools for real work. Searching and calculating [[beat answering from memory]].",1663,"When should it use a tool?"]]],
+   ["When you build with one",[
+    ["Fine-tune on [[carefully written question-and-answer examples]] when you need an assistant.",861,"How do I turn a base model into an assistant?"],
+    ["Assume text and images from outside [[may carry hidden instructions]].",3091,"What is the main security trap?"]]]],
+  study:[
+   ["Two stages of training",[
+    ["Pre-training teaches the model to [[predict the next word]] across a huge slice of the internet.",281,"What happens in stage one?"],
+    ["Fine-tuning keeps the same goal but [[swaps the data]] for conversations collected by people.",861,"What changes in stage two?"]]],
+   ["Terms to know",[
+    ["System 1 is quick and automatic, like 2 + 2. System 2 is [[slow and deliberate]], like 17 × 24. Models mostly have the first.",2122,"What are System 1 and System 2?"],
+    ["Prompt injection hides new orders in content, such as [[faint white text in an image]].",3091,"What is prompt injection?"]]]]},
+ tldr:"A large language model is a compressed picture of the internet that predicts the next word. Fine-tuning turns it into a helpful assistant, tools make it capable, and its openness to hidden instructions makes security hard.",
+ summary:[[21,"A model is two files: a large list of numbers and a short program that runs it."],[281,"Training compresses about 10 TB of text using around 6,000 GPUs for 12 days."],[540,"Left alone, the model dreams up web pages that look right and may not be true."],[861,"Fine-tuning on question-and-answer examples creates an assistant."],[1544,"Larger models trained on more text keep getting more accurate, in a predictable way."],[1663,"A worked example: the model browses, calculates and draws charts to answer one request."],[2122,"Researchers want models that can slow down and think before answering."],[2542,"The model as the centre of a new kind of operating system."],[2774,"Three kinds of attack: jailbreaks, hidden instructions and poisoned training data."]],
+ consensus:"Viewers call it the best one-hour starting point for non-specialists, and the “two files” explanation is the part they repeat most.",
+ comments:[["@late.night.dev","L","#0e7490",318,"“It’s just two files” is the sentence I now use to explain this to my parents."],["@priya_teaches","P","#7c3f58",204,"I assign this as the first hour of my course every term."],["@oldschool_admin","O","#3f6212",96,"The operating system comparison at 42:22 finally made it click."],["@jonas.w","J","#5b4b9a",51,"Recorded in a hotel room and still clearer than most lectures."],["@curious_nurse","C","#9a4a1f",33,"No maths background here and I got through all of it."]],
+ script:[
+  [21,"Let’s begin. First of all, what is a large language model really? Well, a large language model is just two files."],
+  [281,"You basically take a chunk of the internet that is roughly, you should be thinking, 10 terabytes of text."],
+  [540,"Now, how do we actually use these neural networks? Once we’ve trained them, we basically generate what comes next."],
+  [1544,"The performance of these large language models is a remarkably smooth, well-behaved and predictable function of only two variables."],
+  [2122,"Your brain can function in two kind of different modes. The System 1 thinking is your quick, instinctive and automatic part of the brain."],
+  [2542,"I don’t think it’s accurate to think of large language models as a chatbot. It’s a lot more correct to think about it as the kernel process of an emerging operating system."]]
+}};
+const ORDER=Object.keys(TALKS);
+const YTPAGE=[["G320aawWnH4","திருப்பாவை நாள் 1 | மார்கழித் திங்கள் | துஷ்யந்த் ஸ்ரீதர்"],["aircAruvnKk","But what is a neural network? | Deep learning chapter 1"],["LCEmiRjPEtQ","Andrej Karpathy: Software Is Changing (Again)"]];
+
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const ic=(n,c="")=>`<svg class="i ${c}" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const clock=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=String(s%60).padStart(2,"0");return h?`${h}:${String(m).padStart(2,"0")}:${x}`:`${m}:${x}`};
+const TAMIL=/[\u0B80-\u0BFF][\u0B80-\u0BFF\s]*[\u0B80-\u0BFF]|[\u0B80-\u0BFF]/g,DEVA=/[\u0900-\u097F][\u0900-\u097F\s]*[\u0900-\u097F]|[\u0900-\u097F]/g;
+/* Gold is reserved for quoted Tamil and Sanskrit, so script runs are tagged wherever they appear. */
+const indic=h=>h.replace(TAMIL,'<span class="q" lang="ta">$&</span>').replace(DEVA,'<span class="q" lang="sa">$&</span>');
+const rich=s=>indic(esc(s).replace(/\{\{([^}]*)\}\}/g,(m,x)=>/[\u0900-\u0BFF]/.test(x)?x:`<span class="q">${x}</span>`).replace(/\[\[(.*?)\]\]/g,"<mark>$1</mark>"));
+const ts=t=>`<button class="t" data-seek="${t}" aria-label="Jump to ${clock(t)}">${clock(t)}</button>`;
+
+const S={view:"landing",vid:ORDER[0],t:0,playing:false,live:false,
+ tab:{landing:"insights",studio:"insights",ext:"insights"},
+ lens:"insightful",fmt:"list",depth:"detailed",script:"codemix",
+ speed:1.25,floor:.25,sil:3,pad:80,preset:null,model:"Gemini 3.5 Flash-Lite",
+ prov:"eleven",accent:"british",mix:{Accent:70,Melody:50,Cadence:40},heard:false,dub:"original",
+ on:{comments:true,pace:true,dub:true},queue:[],cap:"5.00",drawer:null};
+const talk=()=>TALKS[S.vid]||null;
+const dubPrice=()=>"$"+(.42*(talk()?talk().dur:911)/911).toFixed(2);
+
+/* Pacing estimate: speech plays at the base speed; each pause keeps its floor and the rest is hurried. */
+function paced(k=talk()){const e=k.paused/k.pauses,keep=Math.min(e,Math.max(S.floor,S.pad/500));return (k.dur-k.paused)/S.speed+k.pauses*(keep+(e-keep)/S.sil)}
+const shorter=k=>Math.round((1-paced(k)/k.dur)*100);
+
+/* ---------- Real YouTube player: one iframe at a time, driven with postMessage ---------- */
+const YT={el:null,ready:false,pend:null,begun:false};
+/* A player that has never started drops play when it follows a seek, so the first jump loads the video at that time. */
+const jump=t=>{if(YT.begun){cmd("seekTo",t,true);cmd("playVideo")}else cmd("loadVideoById",{videoId:S.vid,startSeconds:t})};
+function mountPlayer(){
+ const holder=$(`#view-${S.view} [data-player]`),cur=$("iframe",holder);
+ if(cur&&holder.dataset.vid===S.vid&&YT.el===cur)return;
+ $$("[data-player] iframe").forEach(f=>f!==cur&&f.remove());
+ let f=cur;
+ if(!cur||holder.dataset.vid!==S.vid){
+  cur&&cur.remove();
+  f=document.createElement("iframe");
+  f.title=(talk()?talk().title:"YouTube video")+" on YouTube";
+  f.referrerPolicy="strict-origin-when-cross-origin";
+  f.allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+  f.allowFullscreen=true;
+  f.src=`https://www.youtube.com/embed/${S.vid}?enablejsapi=1&rel=0${S.t>1?"&start="+Math.floor(S.t):""}`;
+  holder.append(f);holder.dataset.vid=S.vid;
+ }
+ YT.el=f;YT.ready=YT.begun=false;YT.pend=null;S.playing=false;
+ const el=f;let n=0;
+ const hello=()=>{if(YT.el!==el||YT.ready||n++>40)return;post({event:"listening",id:1,channel:"widget"});setTimeout(hello,500)};
+ f.addEventListener("load",hello);hello();
+}
+const post=m=>{try{YT.el&&YT.el.contentWindow&&YT.el.contentWindow.postMessage(JSON.stringify(m),"*")}catch(e){}};
+const cmd=(func,...args)=>post({event:"command",func,args});
+addEventListener("message",e=>{
+ if(!/^https:\/\/www\.youtube(-nocookie)?\.com$/.test(e.origin)||!YT.el||e.source!==YT.el.contentWindow)return;
+ let d;try{d=JSON.parse(e.data)}catch(x){return}
+ if(!YT.ready){YT.ready=true;if(YT.pend!=null){const t=YT.pend;YT.pend=null;jump(t)}}
+ const i=d.info;if(!i||typeof i!=="object")return;
+ if(i.playerState!=null){const p=i.playerState===1||i.playerState===3;if(i.playerState===1)YT.begun=true;if(p&&!S.playing)cmd("setPlaybackRate",S.live?S.speed:1);S.playing=p;syncPlay()}
+ if(typeof i.currentTime==="number"&&YT.pend==null&&(S.playing||i.currentTime>0)){
+  S.t=i.currentTime;
+  /* Live gap-skipping: hop over the known pauses, leaving the chosen floor in place. */
+  if(S.live&&S.playing&&talk()){const g=talk().gaps.find(g=>S.t>=g[0]+S.floor/2&&S.t<g[1]-S.floor/2-.3);if(g)cmd("seekTo",g[1]-S.floor/2,true)}
+  tick();
+ }
+});
+function seek(t,msg){
+ S.t=Math.max(0,Math.min(t,talk()?talk().dur-1:t));
+ if(YT.ready)jump(S.t);else YT.pend=S.t;
+ tick();if(msg!==false)toast(msg||`Jumped to ${clock(S.t)}`);
+}
+function setLive(v){S.live=v;cmd("setPlaybackRate",v?S.speed:1);drawStrips();$$("[data-live]").forEach(b=>b.setAttribute("aria-checked",v))}
+
+/* ---------- Pacing strip ---------- */
+const N=140;
+const kinds=k=>[...k.bars].map(c=>c==="~"?["sung",.3]:/[a-j]/.test(c)?["pause",.13]:["",.3+.7*(+c)/9]);
+function layout(k){ /* left edge and width of every slice, as a share of the strip */
+ const kd=kinds(k),w=kd.map(b=>S.live&&b[0]==="pause"?.22:1),tot=S.live?paced(k)/k.dur:1,sum=w.reduce((a,b)=>a+b),x=[];let c=0;
+ w.forEach((v,i)=>{x[i]=c;c+=w[i]=v/sum*tot});return{x,w,tot}}
+const at=(k,L,t)=>{const p=Math.min(N-1e-6,Math.max(0,t/k.dur*N)),i=Math.floor(p);return L.x[i]+L.w[i]*(p-i)};
+const unat=(k,L,x)=>{let i=L.x.findIndex((v,j)=>x<v+L.w[j]);if(i<0)return k.dur-1;return (i+Math.max(0,(x-L.x[i])/L.w[i]))/N*k.dur};
+function chapterAt(k,t){let c=k.chapters[0];k.chapters.forEach(x=>{if(x[0]<=t+.5)c=x});return c}
+function buildStrip(el){
+ const k=talk();
+ if(!k){el.innerHTML=`<p class="quiet">The pacing view appears once a talk has been analysed.</p>`;return}
+ const chaps=el.dataset.strip==="full";
+ el.innerHTML=`<div class="strip-top"><div class="key"><b style="font-weight:600;color:var(--ink-3)">Pacing view</b><span><i></i>Speech</span><span><i class="p"></i>Pause to trim</span></div><span class="num" data-est></span></div>
+ <div class="wave" role="slider" tabindex="0" aria-label="Position in the talk" aria-valuemin="0" aria-valuemax="${k.dur}">
+ <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">${kinds(k).map((b,i)=>`<rect class="${b[0]}" x="0" y="${50-b[1]*50}" width="${1000/N*.62}" height="${b[1]*100}"/>`).join("")}</svg>
+ ${k.chapters.slice(1).map(c=>`<i class="tick" data-c="${c[0]}"></i>`).join("")}<span class="saved num"></span><i class="head"></i><span class="tip num"></span></div>
+ ${chaps?`<div class="chaps" role="group" aria-label="Chapters">${k.chapters.map(c=>`<button data-seek="${c[0]}" title="${clock(c[0])} ${esc(c[1])}"><span class="num">${clock(c[0])}</span>${esc(c[1])}</button>`).join("")}</div>`:""}`;
+ const w=$(".wave",el),pos=e=>{const r=w.getBoundingClientRect();return Math.min(1,Math.max(0,(e.clientX-r.left)/r.width))};
+ w.addEventListener("pointermove",e=>{const p=pos(e),t=unat(k,layout(k),p),tip=$(".tip",w);tip.textContent=`${clock(t)}  ${chapterAt(k,t)[1]}`;const hw=tip.offsetWidth/2,W=w.clientWidth;tip.style.left=Math.min(W-hw,Math.max(hw,p*W))+"px"});
+ w.addEventListener("click",e=>seek(unat(k,layout(k),pos(e))));
+ w.addEventListener("keydown",e=>{const d={ArrowRight:10,ArrowUp:10,ArrowLeft:-10,ArrowDown:-10,PageUp:60,PageDown:-60}[e.key];if(d){e.preventDefault();seek(S.t+d)}else if(e.key==="Home"){e.preventDefault();seek(0)}});
+}
+function drawStrips(){
+ const k=talk();if(!k)return;const L=layout(k),step=1000/N;
+ $$(`#view-${S.view} [data-strip]`).forEach(el=>{
+  el.classList.toggle("nat",S.live);
+  $$("rect",el).forEach((r,i)=>r.style.transform=`translateX(${(L.x[i]*1000+L.w[i]*1000*.19).toFixed(2)}px) scaleX(${(L.w[i]*1000/step).toFixed(3)})`);
+  $$(".tick",el).forEach(t=>t.style.left=at(k,L,+t.dataset.c)*100+"%");
+  const sv=$(".saved",el);sv.style.width=`calc(${(1-L.tot)*100}% - 6px)`;sv.textContent=`${clock(k.dur-paced(k))} saved`;
+  $("[data-est]",el).textContent=S.live?`${clock(k.dur)} → ${clock(paced(k))}`:clock(k.dur);
+  const c=$(".chaps",el);if(c){c.style.width=L.tot*100+"%";$$("button",c).forEach((b,i)=>{const a=k.chapters[i][0],z=(k.chapters[i+1]||[k.dur])[0];b.style.flex=`${Math.round((at(k,L,z-.01)-at(k,L,a))*1e4)} 1 0`})}
+ });
+ tick();
+}
+function tick(){
+ const k=talk(),v=$(`#view-${S.view}`);
+ if(k){const L=layout(k),x=at(k,L,S.t),n=S.t/k.dur*N;
+  $$("[data-strip]",v).forEach(el=>{
+   $(".head",el).style.left=x*100+"%";
+   $$("rect",el).forEach((r,i)=>r.classList.toggle("done",i+.5<n));
+   const w=$(".wave",el);w.setAttribute("aria-valuenow",Math.round(S.t));w.setAttribute("aria-valuetext",`${clock(S.t)}, ${chapterAt(k,S.t)[1]}`);
+   const c=chapterAt(k,S.t);$$(".chaps button",el).forEach((b,i)=>b.setAttribute("aria-current",k.chapters[i]===c));
+  });
+  let cur=null;$$(".tr",v).forEach(r=>{if(+r.dataset.at<=S.t+.5)cur=r});
+  $$(".tr",v).forEach(r=>r.setAttribute("aria-current",r===cur));
+ }
+ if(S.view==="mobile")drawCar();
+}
+
+/* ---------- Companion ---------- */
+const TABS=[["insights","Insights","gem"],["summary","Summary","list"],["comments","Comments","messages-square"],["transcript","Transcript","captions"],["pace","Pace","audio-lines"],["dub","Dub","speech"]];
+const tabsFor=v=>TABS.filter(([id],i)=>(v!=="ext"||i<4)&&(v!=="studio"||S.on[id]!==false));
+function drawComp(v=S.view,focus){
+ const root=$(`#view-${v} .comp`);if(!root)return;
+ const T=tabsFor(v);if(!T.some(t=>t[0]===S.tab[v]))S.tab[v]="insights";
+ const cur=S.tab[v],full={summary:"Timestamped summary",comments:"Top comments",pace:"Natural pace",dub:"Accent dub"};
+ root.innerHTML=`<div class="comp-tabs" role="tablist" aria-label="Video companion">${T.map(([id,l,i],n)=>`${id==="pace"||(id==="dub"&&!T.some(t=>t[0]==="pace"))?"<hr>":""}<button role="tab" id="${v}-tab-${id}" aria-controls="${v}-pane" aria-selected="${id===cur}" tabindex="${id===cur?0:-1}" data-tab="${id}" title="${full[id]||l}">${ic(i)}${l}</button>`).join("")}</div>
+ <div class="pane" role="tabpanel" tabindex="0" id="${v}-pane" aria-labelledby="${v}-tab-${cur}"></div>`;
+ drawPane(v);if(focus)$(`#${v}-tab-${cur}`).focus();
+ if(v==="studio")fillRule();
+}
+/* One filled button per view: Analyze gives it up while Pace or Dub has its own main action. */
+function fillRule(){const b=$("#analyze"),busy=["pace","dub"].includes(S.tab.studio);b.className=busy?"btn":"cta"}
+const head=(h,v)=>`<div class="pane-head"><h2>${h}</h2><button class="icbtn" data-act="copy" aria-label="Copy this tab" title="Copy this tab">${ic("copy")}</button></div>`;
+function drawPane(v=S.view){
+ const p=$(`#${v}-pane`);if(!p)return;const k=talk(),tab=S.tab[v];
+ if(!k){p.innerHTML=`<div class="empty"><h2>No sample for this video</h2><p class="quiet">The video itself plays on the left. Insights, summary, comments and transcript are written for the three sample talks only.</p><button class="btn" data-talk="${ORDER[0]}">Back to a sample talk</button></div>`;return}
+ p.innerHTML=PANES[tab](k,v);p.scrollTop=0;tick();ranges(p);
+ if(tab==="dub")dubState();
+}
+const sel=(key,label,opts)=>`<span class="sel"><select data-opt="${key}" aria-label="${label}">${opts.map(([a,b])=>`<option value="${a}"${S[key]===a?" selected":""}>${b}</option>`).join("")}</select>${ic("chevron-down","s")}</span>`;
+function insightBody(k){
+ return k.insights[S.lens].map(([h,items])=>{
+  const it=S.depth==="concise"?items.slice(0,1):items;
+  const body=S.fmt==="list"?`<ul class="pts">${it.map(i=>`<li>${rich(i[0])} ${ts(i[1])}</li>`).join("")}</ul>`
+   :S.fmt==="prose"?`<div class="prose"><p>${it.map(i=>`${rich(i[0])} ${ts(i[1])}`).join(" ")}</p></div>`
+   :`<dl class="qa">${it.map(i=>`<dt>${rich(i[2])}</dt><dd>${rich(i[0])} ${ts(i[1])}</dd>`).join("")}</dl>`;
+  return `<h3>${h}</h3>${body}`}).join("");
+}
+const HINT={codemix:"As spoken, each language in its own script.",translit:"The native version, written in Latin letters.",english:"Everything in English."};
+function scriptBody(k){
+ if(!k.native)return `<p class="quiet">This talk is entirely in English, so all four views match.</p><div class="trs">${k.script.map(r=>`<p class="tr" data-at="${r[0]}">${ts(r[0])}${esc(r[1])}</p>`).join("")}</div>`;
+ const c={codemix:1,native:2,translit:3,english:4}[S.script],lang=k.native==="ta"?"Tamil":"Hindi";
+ return `<p class="quiet">${S.script==="native"?`Everything in ${lang} script.`:HINT[S.script]}</p><div class="trs">${k.script.map(r=>`<p class="tr" data-at="${r[0]}"${c===2?` lang="${k.native}"`:""}>${ts(r[0])}${c===2?esc(r[2]):rich(r[c])}</p>`).join("")}</div>`;
+}
+const range=(id,label,min,max,step,val,out)=>`<div class="field"><label for="r-${id}">${label}<output class="num" id="o-${id}">${out}</output></label><input type="range" id="r-${id}" data-range="${id}" min="${min}" max="${max}" step="${step}" value="${val}"></div>`;
+const ranges=r=>$$("input[type=range]",r).forEach(i=>i.style.setProperty("--p",(i.value-i.min)/(i.max-i.min)*100+"%"));
+const fmtR={speed:v=>(+v).toFixed(2)+"x",floor:v=>(+v).toFixed(2)+" s",sil:v=>(+v).toFixed(1)+"x",pad:v=>v+" ms"};
+const estHTML=k=>`<div class="read"><p class="num"><i>${clock(k.dur)} →</i> ${clock(paced(k))}</p><span class="quiet">${shorter(k)}% shorter, estimated</span></div>`;
+const PANES={
+ insights:k=>`<div class="pane-head"><div class="selects">${sel("lens","Style",[["insightful","Insightful"],["actionable","Actionable"],["study","Study"]])}${sel("fmt","Format",[["list","List"],["prose","Prose"],["qa","Q&A"]])}${sel("depth","Length",[["detailed","Detailed"],["concise","Concise"]])}</div><button class="icbtn" data-act="copy" aria-label="Copy this tab" title="Copy this tab">${ic("copy")}</button></div><div data-body>${insightBody(k)}</div>`,
+ summary:k=>`${head("Timestamped summary")}<p class="lead">${rich(k.tldr)}</p><ol class="rows">${k.summary.map(r=>`<li>${ts(r[0])}<span>${rich(r[1])}</span></li>`).join("")}</ol>`,
+ comments:k=>`${head("Top comments")}<p class="lead"><span style="color:var(--ink-2)">TLDR</span> ${rich(k.consensus)}</p><p class="quiet" style="margin-top:12px">Sample preview: these comments were written for this prototype.</p>${k.comments.map(c=>`<div class="cmt"><span class="av" style="background:${c[2]}" aria-hidden="true">${c[1]}</span><div><b>${c[0]}</b><small class="num">${ic("thumbs-up","s")}<span class="vh">Likes: </span>${c[3]}</small><p>${rich(c[4])}</p></div></div>`).join("")}`,
+ transcript:k=>`${head("Transcript")}<div class="seg" role="group" aria-label="Script">${[["codemix","Codemix"],["native","Native"],["translit","Translit"],["english","English"]].map(([a,b])=>`<button data-script="${a}" aria-pressed="${S.script===a}">${b}</button>`).join("")}</div><div data-body style="margin-top:12px">${scriptBody(k)}</div>`,
+ pace:(k,v)=>v==="landing"?landPace(k):`${head("Natural pace")}${`<div data-body>${estHTML(k)}</div>`}
+  <button class="sw" role="switch" data-live aria-checked="${S.live}" style="margin-top:12px"><span>Live gap-skipping<small>Skips pauses in the player as you watch. Costs $0.</small></span></button>
+  ${range("speed","Base speed",1,2,.05,S.speed,fmtR.speed(S.speed))}${range("floor","Pause floor",.15,.5,.05,S.floor,fmtR.floor(S.floor))}${range("sil","Silence speed",1,6,.5,S.sil,fmtR.sil(S.sil))}${range("pad","Breath padding",0,200,10,S.pad,fmtR.pad(S.pad))}
+  <div class="stack"><button class="cta wide" data-act="mp4">Render Faster MP4</button><button class="btn wide" data-act="m4a">${ic("car")}Export Car M4A (-16 LUFS)</button></div>`,
+ dub:(k,v)=>v==="landing"?landDub(k):studioDub(k)
+};
+function landPace(k){
+ return `<h2>Shorter, in the same voice</h2><p style="color:var(--ink-3);margin:8px 0 16px">Lucid trims dead air and speeds up gently. Breaths and pitch stay as they are.</p>
+ <div class="seg" role="group" aria-label="Compare pace"><button data-ab="0" aria-pressed="${!S.live}">Original</button><button data-ab="1" aria-pressed="${S.live}">Natural Faster</button></div>
+ <div class="dur"><div class="${S.live?"":"on"}"><span>Original</span><span class="num" style="width:100%">45:00</span></div><div class="${S.live?"on":""}"><span>Natural</span><span class="num" style="width:78%">35:00</span></div></div>
+ <div class="read"><p class="num" style="font-size:22px">45:00 → 35:00</p><span style="font-weight:600">22% shorter</span></div><p class="quiet">Example for a 45-minute talk at the standard setting.</p>
+ <div class="stack"><button class="btn wide" data-seek="${k.demoPause}">${ic("play","s")}Hear it at a pause, <span class="num">${clock(k.demoPause)}</span></button></div>
+ <p class="quiet" style="margin-top:12px">Switch between the two while the video plays. The strip under the video shows which pauses go${k.bars.includes("~")?". Singing is never treated as silence":""}.</p>`;
+}
+
+/* ---------- Accent dub: preview first, then pay ---------- */
+const ACC={american:["American","en-US"],british:["British","en-GB"],australian:["Australian","en-AU"],canadian:["Canadian","en-CA"],indian:["Indian","en-IN"],nigerian:["Nigerian","en-NG"],scottish:["Scottish","en-GB"],south_african:["South African","en-ZA"],tamil:["Tamil","ta-IN"],hindi:["Hindi","hi-IN"],indian_english:["Indian English","en-IN"]};
+const SARVAM=["tamil","hindi","indian_english"],ELEVEN=Object.keys(ACC).slice(0,8);
+const accChips=l=>`<div class="chips" role="group" aria-label="Accent">${l.map(a=>`<button class="chip" data-accent="${a}" aria-pressed="${S.accent===a}">${ACC[a][0]}</button>`).join("")}</div>`;
+const PNOTE="In this prototype your browser’s own voice reads the sample. The finished preview uses the speaker’s audio.";
+function landDub(k){return `<h2>Hear it in another accent</h2><p style="color:var(--ink-3);margin:8px 0 16px">Same talk, same timing, new audio track. Listen to 30 seconds before you decide.</p>${accChips(ELEVEN.slice(0,5))}
+ <div class="price"><span>Full dub of this talk</span><span class="num">${dubPrice()}</span></div><p class="quiet">Nothing is charged until you confirm.</p>
+ <div class="stack"><button class="btn wide" data-act="preview"></button><div class="prog"><i></i></div><p class="quiet" data-pmsg>${PNOTE}</p></div>`}
+function studioDub(k){return `${head("Accent dub")}<div class="seg" role="group" aria-label="Voice provider"><button data-prov="eleven" aria-pressed="${S.prov==="eleven"}">ElevenLabs</button><button data-prov="sarvam" aria-pressed="${S.prov==="sarvam"}">Sarvam Dub</button></div>
+ <p class="quiet" style="margin-top:8px">${S.prov==="eleven"?"ElevenLabs Voice Changer v2, voice George":"Dubs into Indian languages and Indian English"}</p>
+ <p class="lbl" style="margin:18px 0 8px">Target accent</p>${accChips(S.prov==="eleven"?ELEVEN:SARVAM)}
+ ${Object.keys(S.mix).map(m=>range("mix-"+m,m+" strength",0,100,5,S.mix[m],S.mix[m]+"%")).join("")}
+ <div class="price"><span>Full dub of this talk</span><span class="num">${dubPrice()}</span></div>
+ <div class="stack"><button class="cta wide" data-act="preview"></button><div class="prog"><i></i></div><button class="btn wide" data-act="confirm"></button><p class="quiet" data-pmsg>${PNOTE}</p></div>`}
+const PV={on:false,t0:0,timer:0,sec:0};
+function dubState(){
+ $$(`#view-${S.view} [data-act=preview]`).forEach(b=>{b.innerHTML=PV.on?`${ic("square","s")}Stop <span class="num">0:${String(Math.min(30,Math.floor(PV.sec))).padStart(2,"0")} / 0:30</span>`:`${ic("play","s")}Play 30 s Preview`;if(S.view==="studio")b.className=(S.heard?"btn":"cta")+" wide"});
+ const c=$("#view-studio [data-act=confirm]");
+ if(c){c.disabled=!S.heard;c.className=(S.heard?"cta":"btn")+" wide";c.innerHTML=`${S.heard?"":ic("lock","s")}Confirm &amp; Render Full Dub (${dubPrice()})`}
+ $$(`#view-${S.view} .prog i`).forEach(i=>i.style.transform=`scaleX(${PV.on?Math.min(1,PV.sec/30):0})`);
+}
+const pmsg=m=>$$("[data-pmsg]").forEach(p=>p.textContent=m);
+function stopPreview(){if(!PV.on)return;PV.on=false;clearInterval(PV.timer);"speechSynthesis"in window&&speechSynthesis.cancel();PV.orig&&cmd("pauseVideo");PV.orig=false;dubState()}
+function playPreview(){
+ if(PV.on)return stopPreview();
+ const k=talk(),[name,lang]=ACC[S.accent],txt=/^(ta|hi)/.test(lang)&&k.native===lang.slice(0,2)?k.script.map(r=>r[2]).join(" "):[k.tldr,...k.summary.slice(0,4).map(r=>r[1])].join(" ");
+ cmd("pauseVideo");PV.on=true;PV.sec=0;PV.t0=0;PV.orig=false;
+ /* The clock only runs while something is really audible: it starts on the voice's own start event. */
+ const begin=m=>{if(!PV.on||PV.t0)return;PV.t0=performance.now();pmsg(m)};
+ const original=()=>{if(!PV.on||PV.t0)return;PV.orig=true;seek(k.script[Math.min(1,k.script.length-1)][0],false);begin("This browser has no built-in voice, so you are hearing 30 seconds of the original talk.")};
+ if("speechSynthesis"in window){
+  speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt),vs=speechSynthesis.getVoices(),vo=vs.find(v=>v.lang.replace("_","-")===lang)||vs.find(v=>v.lang.slice(0,2)===lang.slice(0,2));
+  u.lang=lang;if(vo)u.voice=vo;
+  u.onstart=()=>begin(vo&&vo.lang.replace("_","-")!==lang?`No ${name} voice on this device, so the closest one is reading.`:`Your browser’s ${name} voice is reading the sample.`);
+  u.onend=()=>{if(PV.on&&PV.t0&&!PV.orig){stopPreview();pmsg("Preview finished.")}};
+  speechSynthesis.speak(u);setTimeout(original,1800);
+ }else original();
+ PV.timer=setInterval(()=>{if(!PV.t0)return;PV.sec=(performance.now()-PV.t0)/1000;if(PV.sec>=5&&!S.heard)S.heard=true;if(PV.sec>=30){stopPreview();pmsg("Preview finished.")}else dubState()},250);
+ dubState();
+}
+const relock=()=>{stopPreview();S.heard=false};
+
+/* ---------- Car Listen ---------- */
+let carKey="";
+function drawCar(force){
+ const k=talk();if(!k)return;
+ const L=k.lines?[...k.lines,...k.script.filter(r=>r[0]>200)].map(r=>[r[0],r[1]]):k.script.map(r=>[r[0],r[1]]);
+ let i=0;L.forEach((r,n)=>{if(r[0]<=S.t+.3)i=n});
+ const key=S.vid+i;
+ if(force||key!==carKey){carKey=key;$("#lyr").innerHTML=(i?`<p>${rich(L[i-1][1])}</p>`:"")+`<p class="now">${rich(L[i][1])}</p>`+(L[i+1]?`<p>${rich(L[i+1][1])}</p>`:"")}
+ const r=$("#car-pos");if(document.activeElement!==r||S.playing)r.value=S.t;r.max=k.dur;r.setAttribute("aria-valuetext",clock(S.t));r.style.setProperty("--p",S.t/k.dur*100+"%");
+ $("#car-now").textContent=clock(S.t);$("#car-left").textContent="-"+clock(k.dur-S.t);
+}
+function syncPlay(){const b=$("#car-pp");if(b.dataset.on===String(S.playing))return;b.dataset.on=S.playing;b.innerHTML=ic(S.playing?"pause":"play","solid");b.setAttribute("aria-label",S.playing?"Pause":"Play")}
+function carStatic(){
+ const k=talk();$("#car-title").textContent=k?k.title:"YouTube video";$("#car-by").textContent=k?k.by:"";
+ $("#car-pace").setAttribute("aria-pressed",S.live&&S.speed===1.35);
+ $$("[data-dubtrack]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.dubtrack===S.dub));
+}
+const talkRow=(id,sub)=>{const k=TALKS[id];return `<button class="rowbtn" data-talk="${id}"><img src="https://i.ytimg.com/vi/${id}/mqdefault.jpg" alt="" width="72" height="41"><span><b>${esc(k.title)}</b><span class="quiet">${sub(k)}</span></span>${ic("play","s")}</button>`};
+const mb=k=>(paced(k)*8/1000).toFixed(1)+" MB";
+
+/* ---------- Drawers ---------- */
+const FEED="https://lucid.pragnyalabs.com/feed/your-private-link.xml";
+const DRAW={
+ car:()=>`<header><h2>Car Listen</h2>${closeB}</header><p class="quiet">Trimmed audio, saved for the drive.</p>
+ <h3>Offline queue</h3><ul class="dl">${ORDER.map(id=>`<li>${talkRow(id,k=>`<span class="num">${clock(paced(k))}</span>, <span class="num">${mb(k)}</span>`)}</li>`).join("")}</ul>
+ <h3>Private Podcast RSS</h3><p class="quiet" style="margin-bottom:10px">Paste this into Apple Podcasts, Overcast or any podcast app. Anyone with the link can listen.</p><div class="copyrow"><input class="inp" readonly value="${FEED}" aria-label="Private feed link"><button class="btn sm" data-act="rss">${ic("copy","s")}Copy</button></div>
+ <div class="stack"><button class="btn wide" data-go="mobile">${ic("smartphone")}Open the phone player</button></div>`,
+ batch:()=>`<header><h2>Batch Queue</h2>${closeB}</header><form class="copyrow" id="batch-form"><input class="inp" name="u" placeholder="Playlist or channel URL" aria-label="Playlist or channel URL" autocomplete="off"><button class="btn sm">${ic("plus","s")}Add</button></form><p class="quiet" id="batch-msg" role="status" style="margin-top:8px"></p>
+ <h3>Waiting</h3>${S.queue.length?`<ul class="dl">${S.queue.map((q,i)=>`<li><span style="min-width:0"><b>${esc(q[0])}</b><span class="quiet" style="overflow-wrap:anywhere">${esc(q[1])}</span></span><button class="icbtn" data-unq="${i}" aria-label="Remove ${esc(q[0])}">${ic("x")}</button></li>`).join("")}</ul>`:`<p class="quiet">Nothing queued. Renders, exports and playlists you add show up here.</p>`}
+ <h3>Channel presets</h3><p class="quiet" style="margin-bottom:8px">New videos from a channel start with its preset.</p><ul class="dl">${[["Dushyanth Sridhar",1],["Ramakrishna Mission, Gurugram",1],["Andrej Karpathy",2]].map(([n,d])=>`<li><b>${n}</b><span class="sel"><select aria-label="Preset for ${n}">${PRE.map((p,i)=>`<option${i===d?" selected":""}>${p[0]}</option>`).join("")}</select>${ic("chevron-down","s")}</span></li>`).join("")}</ul>`,
+ settings:()=>`<header><h2>Settings</h2>${closeB}</header><h3 style="margin-top:12px">Your API keys (BYOK)</h3><ul class="dl">${[["Gemini",1],["OpenAI",1],["Anthropic",1],["Sarvam",1],["ElevenLabs",0]].map(([n,s])=>`<li><b>${n}</b>${s?`<span class="quiet">Saved, encrypted</span>`:`<button class="btn sm" data-toast="Adding keys isn’t wired up in this prototype.">${ic("key-round","s")}Add key</button>`}</li>`).join("")}</ul>
+ <h3>Show in Studio</h3>${[["comments","Top Comments"],["pace","Natural Pace"],["dub","Accent Dub"]].map(([a,b])=>`<button class="sw" role="switch" data-module="${a}" aria-checked="${S.on[a]}"><span>${b}</span></button>`).join("")}
+ <h3>Monthly cost cap</h3><p class="quiet" style="margin-bottom:10px">Paid work stops here until you raise it.</p><label class="copyrow" style="align-items:center"><span class="num">$</span><input class="inp num" id="cap" inputmode="decimal" value="${S.cap}" aria-label="Monthly cost cap in dollars" style="width:110px"></label><p class="quiet" id="cap-msg" role="status" style="margin-top:8px">Used this month: <span class="num">$0.00</span></p>`
+};
+const closeB=`<button class="icbtn" data-act="close" aria-label="Close">${ic("x")}</button>`;
+let opener=null;
+function openDrawer(n,from){
+ if(n===S.drawer)n=null;const d=$("#drawer");
+ if(n){d.innerHTML=DRAW[n]();d.setAttribute("aria-label",{car:"Car Listen",batch:"Batch Queue",settings:"Settings"}[n]);if(from)opener=from}
+ S.drawer=n;d.classList.toggle("on",!!n);$("#scrim").classList.toggle("on",!!n);d.inert=!n;
+ $$("#view-studio .sbar,#view-studio .stage,#view-studio>.comp").forEach(e=>e.inert=!!n);
+ $$(".rail button").forEach(b=>b.setAttribute("aria-current",(b.dataset.drawer||"studio")===(n||"studio")&&!b.dataset.go));
+ if(n)$("[data-act=close]",d).focus({preventScroll:true});else if(opener){opener.focus({preventScroll:true});opener=null}
+}
+
+/* ---------- Studio controls ---------- */
+const PRE=[["Quick Summary","summary",{depth:"concise"}],["Vedanta Discourse","insights",{lens:"study",script:"codemix",speed:1.15,floor:.4}],["Natural Fast 1.35x","pace",{speed:1.35,floor:.25},true],["Car Audio","pace",{speed:1.25,floor:.3}]];
+const PREMSG=["Short insights and the timestamped summary.","Study insights, mixed-script transcript, 1.15x with longer pauses.","1.35x with live gap-skipping on.","1.25x, ready to export for the car."];
+const MODELS=[["Your API keys",[["Gemini 3.5 Flash-Lite","Fastest, lowest cost"],["Gemini 3.8 Flash","Better on long talks"],["Claude Sonnet","Careful, detailed writing"],["GPT-6","Strong general reasoning"],["Sarvam saaras:v4","Transcripts in Indian languages"]]],["Local or subscription",[["Ollama","Runs on your computer"],["LM Studio","Runs on your computer"],["Local claude CLI","Uses your installed Claude"],["Sign in with ChatGPT","Uses your ChatGPT plan"]]]];
+function drawModels(){$("#model-name").textContent=S.model;$("#models").innerHTML=MODELS.map(([h,l])=>`<h3>${h}</h3>${l.map(([n,d])=>`<button class="opt" role="radio" aria-checked="${S.model===n}" data-model="${n}"><span><b>${n}</b><span>${d}</span></span>${ic("check")}</button>`).join("")}`).join("")}
+function popModels(o){const p=$("#models");p.hidden=!o;$("#model-btn").setAttribute("aria-expanded",o);if(o)$("[aria-checked=true]",p).focus()}
+function msg(html){const m=$("#url-msg");m.hidden=!html;m.innerHTML=html?html+`<button class="icbtn" data-act="unmsg" aria-label="Dismiss">${ic("x")}</button>`:""}
+const upB=`<button class="btn sm" data-act="upload">${ic("upload","s")}Upload the file</button>`;
+function analyze(u){
+ u=u.trim();const y=u.match(/(?:youtu\.be\/|[?&]v=|\/(?:shorts|embed|live)\/)([\w-]{11})/)||u.match(/^([\w-]{11})$/);
+ if(!u)return msg("<span>Paste a YouTube or X link first.</span>");
+ if(y){setTalk(y[1]);if(!TALKS[y[1]])msg("<span>This video plays, but only the three sample talks have insights in this prototype.</span>");return toast(TALKS[y[1]]?`Loaded ${TALKS[y[1]].title}`:"Video loaded")}
+ if(/^(https?:\/\/)?(www\.|mobile\.)?(x|twitter)\.com\/\w+\/status\/\d+/.test(u))return msg(`<span>X link recognised. Loading X posts isn’t wired up in this prototype. If a post is private or blocked, upload its video instead.</span>${upB}`);
+ msg(`<span>That doesn’t look like a YouTube or X video link. Check it, or use a file.</span>${upB}`);
+}
+function setTalk(id){
+ if(id!==S.vid){S.vid=id;S.t=0;relock();S.preset=null}
+ msg("");renderView();if(S.drawer)openDrawer(null);
+}
+function enqueue(name,detail){S.queue.push([name,detail]);toast("Added to Batch Queue. This prototype doesn’t render files.")}
+
+/* ---------- Views ---------- */
+function drawHead(){
+ const k=talk(),url="https://www.youtube.com/watch?v="+S.vid;
+ $$(`#view-${S.view} [data-credit]`).forEach(c=>c.innerHTML=`<div style="min-width:0"><h2>${esc(k?k.title:"YouTube video "+S.vid)}</h2><p>${k?`${k.by}${k.channel?", "+k.channel:""}`:"Not one of the sample talks"}</p></div><a class="lnk" href="${url}" target="_blank" rel="noopener">Watch on YouTube ${ic("arrow-up-right","s")}</a>`);
+ $$(".glow").forEach(g=>g.style.backgroundImage=`url(https://i.ytimg.com/vi/${S.vid}/mqdefault.jpg)`);
+}
+function renderView(){
+ drawHead();mountPlayer();
+ $$(`#view-${S.view} [data-strip]`).forEach(buildStrip);
+ drawComp();drawStrips();
+ if(S.view==="landing")$("#talks").innerHTML=ORDER.map(id=>{const k=TALKS[id];return `<button class="talk" data-talk="${id}" aria-pressed="${id===S.vid}"><img src="https://i.ytimg.com/vi/${id}/mqdefault.jpg" alt="" width="76" height="43"><span style="min-width:0"><b>${esc(k.title)}</b><span>${k.by}</span><span>${k.lang}</span></span></button>`}).join("");
+ if(S.view==="studio"){$("#url").value="https://www.youtube.com/watch?v="+S.vid;drawPresets();drawModels()}
+ if(S.view==="ext"){$("#yt-title").textContent=talk()?talk().title:"YouTube video";$("#yt-by").textContent=talk()?(talk().channel||talk().by):"";drawExt()}
+ if(S.view==="mobile"){carStatic();carQueue(false);drawCar(true);syncPlay()}
+ hash();
+}
+const drawPresets=()=>$("#presets").innerHTML=PRE.map((p,i)=>`<button class="chip" data-preset="${i}" aria-pressed="${S.preset===i}">${p[0]}</button>`).join("");
+const drawExt=()=>{$("#ext-speeds").innerHTML=[1,1.25,1.35,1.5].map(v=>`<button class="chip num" data-speed="${v}" aria-pressed="${S.speed===v}">${v}x</button>`).join("");$("#ext-live").setAttribute("aria-checked",S.live)};
+function carQueue(o){$("#car-q").hidden=!o;$("#car-main").hidden=o;$("#car-qb").setAttribute("aria-expanded",o);if(o)$("#car-q").innerHTML=ORDER.map(id=>talkRow(id,k=>`${k.by}, <span class="num">${clock(k.dur)}</span>`)).join("")}
+function show(v){
+ if(!["landing","studio","ext","mobile"].includes(v))v="landing";
+ stopPreview();if(S.drawer)openDrawer(null);S.view=v;
+ $$(".view").forEach(e=>e.classList.toggle("on",e.id==="view-"+v));
+ $$(".proto [data-go]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.go===v));
+ renderView();scrollTo(0,0);
+}
+/* The view, tab and talk live in the address, so a reload or shared link opens the same screen. */
+function hash(){const h=["#"+S.view,S.tab[S.view]||"",S.vid].join("/");if(location.hash!==h)try{history.replaceState(null,"",h)}catch(e){}}
+function fromHash(){const [v,t,id]=location.hash.slice(1).split("/");if(TABS.some(x=>x[0]===t)&&v in S.tab)S.tab[v]=t;if(TALKS[id]){if(id!==S.vid)S.t=0;S.vid=id}return v||"landing"}
+
+let tt;function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("on"),2600)}
+async function copy(x,ok){try{await navigator.clipboard.writeText(x);toast(ok)}catch(e){toast("Your browser blocked copying. Select the text and copy it by hand.")}}
+
+const ACT={
+ copy:()=>copy($(`#${S.view}-pane`).innerText,"Copied"),
+ rss:()=>copy(FEED,"Private feed link copied"),
+ mp4:()=>enqueue("Faster MP4",`${talk().title}, ${fmtR.speed(S.speed)}`),
+ m4a:()=>enqueue("Car M4A",`${talk().title}, -16 LUFS`),
+ preview:playPreview,
+ confirm:()=>{enqueue(`Accent dub, ${ACC[S.accent][0]}`,`${talk().title}, ${dubPrice()}`)},
+ close:()=>openDrawer(null),unmsg:()=>msg(""),upload:()=>$("#file").click(),
+ models:()=>popModels($("#models").hidden),
+ pp:()=>{if(S.playing)cmd("pauseVideo");else seek(S.t,false)},
+ back:()=>seek(S.t-15,"Back 15 seconds"),fwd:()=>seek(S.t+30,"Forward 30 seconds"),
+ carq:()=>carQueue($("#car-q").hidden),
+ carpace:()=>{const on=!(S.live&&S.speed===1.35);if(on)S.speed=1.35;setLive(on);carStatic();toast(on?"Natural Pace on at 1.35x":"Original pace")}
+};
+document.addEventListener("click",e=>{
+ const b=e.target.closest("button,a[data-go]"),an=e.target.closest("[data-anchor]");
+ if(an){e.preventDefault();$(an.getAttribute("href")).scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"});return}
+ if(!$("#models").hidden&&!e.target.closest(".mp"))popModels(false);
+ if(e.target.id==="scrim")return openDrawer(null);
+ if(!b)return;const d=b.dataset;
+ if(d.act)ACT[d.act](b);
+ else if(d.seek!=null)seek(+d.seek);
+ else if(d.go){e.preventDefault();show(d.go)}
+ else if(d.tab){stopPreview();S.tab[S.view]=d.tab;drawComp(S.view,true);hash()}
+ else if(d.talk)setTalk(d.talk);
+ else if(d.script){S.script=d.script;$$("[data-script]",b.parentNode).forEach(x=>x.setAttribute("aria-pressed",x===b));$("[data-body]",b.closest(".pane")).innerHTML=scriptBody(talk());tick()}
+ else if(d.ab!=null){setLive(d.ab==="1");drawPane();$(`[data-ab="${d.ab}"]`).focus()}
+ else if("live"in d){setLive(!S.live);toast(S.live?`Skipping pauses at ${fmtR.speed(S.speed)}`:"Original pace")}
+ else if(d.speed){S.speed=+d.speed;setLive(S.live);drawExt();$(`[data-speed="${d.speed}"]`).focus()}
+ else if(d.accent){relock();S.accent=d.accent;$$("[data-accent]",b.parentNode).forEach(x=>x.setAttribute("aria-pressed",x===b));dubState()}
+ else if(d.prov){relock();S.prov=d.prov;S.accent=d.prov==="eleven"?"british":"tamil";drawPane();$(`[data-prov="${d.prov}"]`).focus()}
+ else if(d.drawer!=null)openDrawer(d.drawer||null,b);
+ else if(d.preset){const i=+d.preset,p=PRE[i];Object.assign(S,p[2]);S.preset=i;if(S.on[p[1]]!==false)S.tab.studio=p[1];drawComp();setLive(!!p[3]);drawPresets();$(`[data-preset="${i}"]`).focus();hash();toast(PREMSG[i])}
+ else if(d.model){S.model=d.model;drawModels();popModels(false);$("#model-btn").focus();toast(`Using ${d.model}`)}
+ else if(d.module){S.on[d.module]=!S.on[d.module];b.setAttribute("aria-checked",S.on[d.module]);drawComp("studio")}
+ else if(d.unq!=null){S.queue.splice(+d.unq,1);$("#drawer").innerHTML=DRAW.batch();$("[data-act=close]").focus()}
+ else if(d.dubtrack){S.dub=d.dubtrack;carStatic();toast(S.dub==="dub"?"Accent Dub needs a confirmed render in Studio. The original keeps playing here.":"Original voice")}
+ else if(d.toast)toast(d.toast);
+});
+document.addEventListener("change",e=>{
+ const d=e.target.dataset;
+ if(d.opt){S[d.opt]=e.target.value;$("[data-body]",e.target.closest(".pane")).innerHTML=insightBody(talk())}
+ if(e.target.id==="file"&&e.target.files[0]){const f=e.target.files[0];msg(`<span>${esc(f.name)}, <span class="num">${(f.size/1e6).toFixed(1)} MB</span>. Uploads aren’t processed in this prototype.</span>`);e.target.value=""}
+ if(e.target.id==="cap"){const n=parseFloat(e.target.value),ok=n>=0&&n<=1000;if(ok)S.cap=n.toFixed(2);e.target.value=S.cap;$("#cap-msg").textContent=ok?`Cap set to $${S.cap}. Used this month: $0.00`:`Enter an amount from 0 to 1000. The cap is still $${S.cap}.`}
+ if(e.target.id==="car-pos")seek(+e.target.value);
+});
+document.addEventListener("input",e=>{
+ const r=e.target.dataset.range;if(e.target.type==="range")ranges(e.target.parentNode);
+ if(!r)return;
+ if(r.startsWith("mix-")){S.mix[r.slice(4)]=+e.target.value;$("#o-"+r).textContent=e.target.value+"%";if(S.heard||PV.on){relock();dubState();pmsg("Settings changed. Play the preview again to unlock the render.")}return}
+ S[r]=+e.target.value;$("#o-"+r).textContent=fmtR[r](e.target.value);
+ if(S.preset!=null){S.preset=null;drawPresets()}
+ $("[data-body]",e.target.closest(".pane")).innerHTML=estHTML(talk());setLive(S.live);
+});
+document.addEventListener("submit",e=>{e.preventDefault();
+ if(e.target.id==="url-form")analyze($("#url").value);
+ if(e.target.id==="batch-form"){const u=e.target.u.value.trim();if(!/youtube\.com\/(playlist\?|@|channel\/|c\/)/.test(u))return $("#batch-msg").textContent="Paste a YouTube playlist or channel link.";S.queue.push(["Playlist or channel",u]);$("#drawer").innerHTML=DRAW.batch();$("#batch-form input").focus()}
+});
+document.addEventListener("keydown",e=>{
+ if(e.key==="Escape"){if(!$("#models").hidden){popModels(false);$("#model-btn").focus()}else if(S.drawer)openDrawer(null);return}
+ const step={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(!step)return;
+ const tab=e.target.closest("[role=tab]"),opt=e.target.closest("[role=radio]");
+ if(tab){e.preventDefault();const l=$$("[role=tab]",tab.parentNode),n=l[(l.indexOf(tab)+step+l.length)%l.length];n.click()}
+ else if(opt){e.preventDefault();const l=$$("[role=radio]",$("#models"));l[(l.indexOf(opt)+step+l.length)%l.length].focus()}
+});
+$("#url").addEventListener("focus",e=>e.target.select());
+addEventListener("hashchange",()=>show(fromHash()));
+"speechSynthesis"in window&&speechSynthesis.getVoices();
+if(location.protocol==="file:")$("#proto-note").textContent="YouTube needs http:// to play";
+$("#yt-next").innerHTML=YTPAGE.map(([id,t])=>`<div><img src="https://i.ytimg.com/vi/${id}/mqdefault.jpg" alt=""><p>${t}</p></div>`).join("");
+$("#drawer").inert=true;
+show(fromHash());
+</script>
+</body>
+</html>

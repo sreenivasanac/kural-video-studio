@@ -1,7 +1,3 @@
 User-agent: *
-Allow: /
 Disallow: /app
-Disallow: /login
-Disallow: /states
-Disallow: /api/
-Disallow: /rss/
+Disallow: /api

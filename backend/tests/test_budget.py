@@ -1,129 +1,118 @@
-"""Tests for microdollar BudgetGuard reservation, cap enforcement, and reconciliation."""
-
-from __future__ import annotations
+import threading
+import time
 
 import pytest
-from sqlalchemy.ext.asyncio import AsyncSession
+from hypothesis import given
+from hypothesis import strategies as st
+from sqlalchemy import select
 
-from kural_core.budget import BudgetExceededError, BudgetGuard
-from kural_core.contracts import ComputeAndBudgetConfig
-from kural_core.models import BatchQueue
+from lucid_core import budget
+from lucid_core.db import read_session, write_session
+from lucid_core.errors import LucidError
+from lucid_core.models import UsageLedger
+from lucid_core.money import usd_to_micro_usd
 
 
-@pytest.mark.asyncio
-async def test_budget_guard_reserve_reconcile_and_caps(db_session: AsyncSession) -> None:
-    guard = BudgetGuard()
-    cfg = ComputeAndBudgetConfig(
-        max_auto_spend_usd=0.50,
-        daily_cap_usd=1.00,
-        monthly_budget_usd=2.00,
+@pytest.mark.parametrize(
+    ("usd", "micro"),
+    [("0.25", 250_000), ("15.00", 15_000_000), ("0.002153", 2_153), ("0.0000001", 1), ("0", 0)],
+)
+def test_usd_to_micro_usd_literals_round_up(usd, micro):
+    assert usd_to_micro_usd(usd) == micro
+
+
+@given(st.decimals(min_value=0, max_value=1000, places=9))
+def test_rounding_never_undercharges_and_adds_less_than_one_unit(usd):
+    micro = usd_to_micro_usd(usd)
+    assert 0 <= micro - usd * 1_000_000 < 1
+
+
+def reserve(user, micro, **kwargs):
+    with write_session() as session:
+        return budget.reserve(session, user.id, "ingest", "sarvam", micro, **kwargs)
+
+
+def spend(user, usd):
+    budget.settle(
+        reserve(user, usd_to_micro_usd(usd), confirmed_max=usd_to_micro_usd(usd)),
+        usd_to_micro_usd(usd),
     )
 
-    # 1. Per-item cap rejects single item > $0.50
-    with pytest.raises(BudgetExceededError) as exc_item:
-        await guard.check_and_reserve(
-            db_session,
-            category="asr",
-            provider="sarvam:saaras:v4",
-            units_estimated=7200,
-            unit_type="audio_sec",
-            estimated_cost_micros=600_000,
-            budget_config=cfg,
-        )
-    assert exc_item.value.scope == "per_item"
 
-    # 2. Valid reservation ($0.40) succeeds and updates summary immediately
-    res1 = await guard.check_and_reserve(
-        db_session,
-        category="asr",
-        provider="sarvam:saaras:v4",
-        units_estimated=3600,
-        unit_type="audio_sec",
-        estimated_cost_micros=400_000,
-        budget_config=cfg,
-    )
-    await db_session.commit()
-    summary = await guard.get_spend_summary(db_session)
-    assert summary["daily_spent_micros"] == 400_000
-
-    # 3. Reconcile actual spend down to $0.31
-    await guard.reconcile_actual(db_session, res1.ledger_id, actual_cost_micros=310_000)
-    await db_session.commit()
-    summary = await guard.get_spend_summary(db_session)
-    assert summary["daily_spent_micros"] == 310_000
-
-    # 4. Daily cap rejects when daily_spent + request > $1.00
-    await guard.check_and_reserve(
-        db_session,
-        category="llm",
-        provider="gemini_byok",
-        units_estimated=50000,
-        unit_type="tokens",
-        estimated_cost_micros=500_000,
-        budget_config=cfg,
-    )
-    await db_session.commit()
-    with pytest.raises(BudgetExceededError) as exc_daily:
-        await guard.check_and_reserve(
-            db_session,
-            category="asr",
-            provider="sarvam:saaras:v4",
-            units_estimated=1800,
-            unit_type="audio_sec",
-            estimated_cost_micros=250_000,
-            budget_config=cfg,
-        )
-    assert exc_daily.value.scope == "daily"
+def test_24_cents_passes_and_26_cents_needs_confirmation(user):
+    assert reserve(user, 240_000)
+    with pytest.raises(LucidError) as error:
+        reserve(user, 260_000)
+    assert (error.value.status, error.value.code) == (409, "needs_confirmation")
+    assert error.value.extra["estimated_micro_usd"] == 260_000
+    assert reserve(user, 260_000, confirmed_max=260_000)
 
 
-@pytest.mark.asyncio
-async def test_budget_guard_queue_cap_and_release(db_session: AsyncSession) -> None:
-    guard = BudgetGuard()
-    cfg = ComputeAndBudgetConfig(max_auto_spend_usd=2.0, daily_cap_usd=10.0, monthly_budget_usd=20.0)
+def test_confirming_a_lower_amount_does_not_cover_a_higher_estimate(user):
+    with pytest.raises(LucidError) as error:
+        reserve(user, 400_000, confirmed_max=300_000)
+    assert error.value.code == "needs_confirmation"
 
-    queue = BatchQueue(
-        name="Vedanta Playlist",
-        source_type="playlist",
-        pipeline_stages_json=["ingest", "asr", "summary"],
-        status="running",
-        max_item_cost_micros=500_000,
-        max_total_cost_micros=600_000,
-    )
-    db_session.add(queue)
-    await db_session.commit()
 
-    res = await guard.check_and_reserve(
-        db_session,
-        category="asr",
-        provider="sarvam:saaras:v4",
-        units_estimated=3600,
-        unit_type="audio_sec",
-        estimated_cost_micros=350_000,
-        budget_config=cfg,
-        batch_queue_id=queue.id,
-        max_item_cost_micros=queue.max_item_cost_micros,
-    )
-    await db_session.commit()
-    await db_session.refresh(queue)
-    assert queue.spent_cost_micros == 350_000
+def test_cap_counts_reserved_and_settled_and_ignores_released(user):
+    spend(user, "10.00")
+    held = reserve(user, 4_000_000, confirmed_max=4_000_000)
+    with pytest.raises(LucidError) as error:
+        reserve(user, 1_000_001, confirmed_max=2_000_000)
+    assert (error.value.status, error.value.code) == (402, "over_cap")
+    budget.release(held)
+    assert reserve(user, 1_000_001, confirmed_max=2_000_000)
 
-    # Second $350k would exceed $600k queue total cap
-    with pytest.raises(BudgetExceededError) as exc_q:
-        await guard.check_and_reserve(
-            db_session,
-            category="asr",
-            provider="sarvam:saaras:v4",
-            units_estimated=3600,
-            unit_type="audio_sec",
-            estimated_cost_micros=350_000,
-            budget_config=cfg,
-            batch_queue_id=queue.id,
-            max_item_cost_micros=queue.max_item_cost_micros,
-        )
-    assert exc_q.value.scope == "queue"
 
-    # Releasing the first reservation restores queue headroom
-    await guard.release_reservation(db_session, res.ledger_id)
-    await db_session.commit()
-    await db_session.refresh(queue)
-    assert queue.spent_cost_micros == 0
+def test_two_requests_racing_at_14_90_only_let_one_through(user, monkeypatch):
+    spend(user, "14.90")
+    read_spend = budget.month_spend
+
+    def slow_read(*args):
+        """Hold the gap between reading the total and writing, so the requests truly overlap."""
+        total = read_spend(*args)
+        time.sleep(0.1)
+        return total
+
+    monkeypatch.setattr(budget, "month_spend", slow_read)
+    barrier, results = threading.Barrier(2), []
+
+    def attempt():
+        barrier.wait()
+        try:
+            reserve(user, 80_000)
+            results.append("ok")
+        except LucidError as error:
+            results.append(error.code)
+
+    threads = [threading.Thread(target=attempt) for _ in range(2)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert sorted(results) == ["ok", "over_cap"]
+
+
+def test_settle_is_final(user):
+    ledger_id = reserve(user, 1_000)
+    budget.settle(ledger_id, 700)
+    budget.settle(ledger_id, 700)
+    budget.release(ledger_id)
+    with read_session() as session:
+        row = session.scalar(select(UsageLedger))
+        assert (row.status, row.actual_micro_usd) == ("settled", 700)
+        assert budget.month_spend(session, user.id) == 700
+
+
+def test_free_work_passes_even_at_the_cap(user):
+    spend(user, "15.00")
+    assert reserve(user, 0)
+
+
+def test_abandoned_reservation_is_settled_at_its_estimate(user):
+    """A crash mid-call may still have been billed, so an old reservation is counted, not freed."""
+    reserve(user, 5_000)
+    with write_session() as session:
+        session.scalar(select(UsageLedger)).created_at -= 2 * 3600
+    budget.settle_abandoned()
+    with read_session() as session:
+        assert budget.month_spend(session, user.id) == 5_000
+        assert session.scalar(select(UsageLedger)).status == "settled"
