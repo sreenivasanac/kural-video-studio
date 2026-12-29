@@ -767,6 +767,7 @@ dependencies = [
     { name = "httpx" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
+    { name = "pysilero-vad" },
     { name = "sqlalchemy" },
     { name = "uvicorn", extra = ["standard"] },
     { name = "webauthn" },
@@ -775,7 +776,6 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "hypothesis" },
-    { name = "pysilero-vad" },
     { name = "pytest" },
     { name = "ruff" },
 ]
@@ -790,6 +790,7 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.29.0" },
     { name = "pydantic", specifier = ">=2.14.4" },
     { name = "pydantic-settings", specifier = ">=2.16.4" },
+    { name = "pysilero-vad", specifier = ">=3.4.1" },
     { name = "sqlalchemy", specifier = ">=2.1.10" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.58.0" },
     { name = "webauthn", specifier = ">=3.1.0" },
@@ -798,7 +799,6 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "hypothesis", specifier = ">=6.100" },
-    { name = "pysilero-vad", specifier = ">=3.4.1" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "ruff", specifier = ">=0.17.8" },
 ]
