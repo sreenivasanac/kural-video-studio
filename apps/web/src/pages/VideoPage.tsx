@@ -6,7 +6,7 @@ import { Credit } from "../components/Credit";
 import { Strip } from "../components/Strip";
 import { TuneForm } from "../components/TuneForm";
 import { UPLOAD_TYPES } from "../config";
-import { api, messageOf } from "../lib/api";
+import { api, ApiError, messageOf } from "../lib/api";
 import { isActive, useJobs } from "../lib/jobs";
 import { useModels } from "../lib/models";
 import { usePaid } from "../lib/paid";
@@ -67,7 +67,7 @@ function Studio({ video, onChange, reload }: { video: Video; onChange: (video: V
   const location = useLocation();
   const [duplicate, setDuplicate] = useState(Boolean(location.state?.duplicate));
   const [deleting, setDeleting] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<{ message: string; code?: string } | null>(null);
 
   useEffect(() => {
     document.title = `${video.title}, Lucid`;
@@ -89,7 +89,7 @@ function Studio({ video, onChange, reload }: { video: Video; onChange: (video: V
     try {
       await action();
     } catch (error) {
-      setProblem(messageOf(error));
+      setProblem({ message: messageOf(error), code: error instanceof ApiError ? error.code : undefined });
     }
   }, []);
 
@@ -185,7 +185,14 @@ function Studio({ video, onChange, reload }: { video: Video; onChange: (video: V
               {job && <button className="btn sm" onClick={retryJob}>Try again</button>}
             </div>
           )}
-          {problem && <div className="msg" role="alert"><span className="msg-text">{problem}</span></div>}
+          {problem && (
+            <div className="msg" role="alert">
+              <span className="msg-text">{problem.message}</span>
+              {problem.code && NEEDS_FILE.includes(problem.code) && (
+                <button className="btn sm" onClick={() => file.current!.click()}>Upload the file</button>
+              )}
+            </div>
+          )}
 
           <input
             ref={file}

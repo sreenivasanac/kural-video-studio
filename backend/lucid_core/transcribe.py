@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+import math
 import re
 import time
 from collections.abc import Callable
@@ -17,7 +18,12 @@ from lucid_core.captions import Word, paragraphs
 from lucid_core.errors import LucidError
 from lucid_core.llm import GEMINI_URL, Model, bad_answer, gemini_generate, gemini_text, parse_reply
 from lucid_core.media import speech_audio
-from lucid_core.money import GEMINI_AUDIO_TOKENS_PER_SEC, sarvam_cost, token_cost
+from lucid_core.money import (
+    GEMINI_AUDIO_TOKENS_PER_SEC,
+    GEMINI_FRAME_TOKENS,
+    sarvam_cost,
+    token_cost,
+)
 
 SARVAM = "https://api.sarvam.ai/speech-to-text"
 SARVAM_BATCH = SARVAM + "/job/v1"
@@ -28,6 +34,10 @@ SARVAM_POLL_SEC = 5
 SARVAM_GIVE_UP_SEC = 3600
 GEMINI_WINDOW_SEC = 1200
 GEMINI_VIDEO_FPS = 0.2
+# The most a window's answer may hold. Measured 2026-12-29 over 5 minutes each: 10.2 tokens a second
+# for a Tamil talk in Tamil script (G320aawWnH4), 7.4 for English with Tamil verses (R3No-fFeiKs).
+GEMINI_ANSWER_TOKENS_PER_SEC, GEMINI_ANSWER_EXTRA = 15, 1000
+GEMINI_PROMPT_TOKENS = 500
 
 GEMINI_SCHEMA = {
     "type": "object",
@@ -239,6 +249,23 @@ def _windows(duration: float) -> list[tuple[float, float]]:
     ]
 
 
+def _answer_tokens(seconds: float) -> int:
+    return GEMINI_ANSWER_EXTRA + math.ceil(seconds * GEMINI_ANSWER_TOKENS_PER_SEC)
+
+
+def gemini_cost(model: Model, duration: float, fps: float = 0) -> int:
+    """The most a transcription can cost: each window is held to the answer length counted here."""
+    per_second = GEMINI_AUDIO_TOKENS_PER_SEC + GEMINI_FRAME_TOKENS * fps
+    return sum(
+        token_cost(
+            model.price,
+            math.ceil((end - start) * per_second) + GEMINI_PROMPT_TOKENS,
+            _answer_tokens(end - start),
+        )
+        for start, end in _windows(duration)
+    )
+
+
 def _gemini(
     engine: str,
     key: str,
@@ -254,12 +281,13 @@ def _gemini(
     prompt = {"text": GEMINI_PROMPT.format(source=source)}
 
     def read(index: int) -> tuple[dict[str, Any] | None, int, LucidError | None]:
+        start, end = windows[index]
         reply = gemini_generate(
             key,
             model.name,
-            [*parts(*windows[index]), prompt],
+            [*parts(start, end), prompt],
             GEMINI_SCHEMA,
-            32_000,
+            _answer_tokens(end - start),
             mediaResolution="MEDIA_RESOLUTION_LOW",
         )
         answer = gemini_text(reply, model)

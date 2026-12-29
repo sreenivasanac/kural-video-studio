@@ -79,13 +79,15 @@ def video_details(source_id: str, key: str) -> VideoInfo:
         raise LucidError(
             422, "age_restricted", "This video is age-restricted, so it can't be opened here."
         )
-    if snippet.get("liveBroadcastContent", "none") != "none":
+    duration = parse_duration(details.get("duration", ""))
+    # Without a length there is no honest price to show, so nothing may start.
+    if snippet.get("liveBroadcastContent", "none") != "none" or not duration:
         raise LucidError(422, "not_ready", "This live stream hasn't finished yet.")
     return VideoInfo(
         title=snippet["title"],
         channel=snippet.get("channelTitle", ""),
         description=snippet.get("description", "")[:4000],
-        duration_sec=parse_duration(details.get("duration", "")),
+        duration_sec=duration,
         embeddable=status.get("embeddable", True),
         from_api=True,
     )

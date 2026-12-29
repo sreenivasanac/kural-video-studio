@@ -1,5 +1,8 @@
 """Text features: spans, scripts, answers, and the cost gate on every paid route."""
 
+import json
+import re
+
 import httpx
 import pytest
 from fakes import GEMINI, gemini_reply
@@ -110,44 +113,49 @@ def test_a_model_that_drops_lines_is_not_saved(studio, web, video_id):
     ]
 
 
-def six_long_lines(video_id):
-    lines = ["word " * 100] * 6
+def long_lines(video_id, count):
+    lines = [f"{i:03} " + "word " * 99 for i in range(count)]
     with write_session() as session:
         row = session.get(Transcript, video_id)
         row.scripts = {"codemix": [line.strip() for line in lines]}
-        row.segments = [{"start": i, "end": i + 1} for i in range(6)]
+        row.segments = [{"start": i, "end": i + 1} for i in range(count)]
 
 
-def test_script_retries_stay_inside_the_monthly_cap(studio, web, video_id):
-    """The model skips a line, and there is room for one full answer but not for a second."""
+def test_a_second_try_at_a_script_is_reserved_before_the_first(studio, web, video_id):
+    """Fifteen chunks, each answered with a line missing at first. Nothing may ask for more money
+    half-way, because the chunks already paid for would be lost."""
     from lucid_core import budget
     from lucid_core.config import get_settings
-    from lucid_core.llm import MODELS
 
     studio.patch(f"/api/videos/{video_id}", json={"native_lang": "ta"})
-    six_long_lines(video_id)
-    with read_session() as session:
-        texts = session.get(Transcript, video_id).scripts["codemix"]
-        spent = budget.month_spend(session, session.get(Video, video_id).user_id)
-    replies = iter([5, 6])
-    web.on("POST", GEMINI, lambda _r: gemini_reply({"lines": ["வரி"] * next(replies)}, 1000, 2000))
-    before = len(web.calls(GEMINI))
-    first_try = analysis.estimate_script(MODELS[0], texts, "native", "ta")
-    get_settings().monthly_cost_cap_micro_usd = spent + first_try
-    ask = lambda: studio.post(  # noqa: E731
-        f"/api/videos/{video_id}/transcript/script", json={"script": "native"}
-    )
-    assert code(ask()) == "over_cap"
-    assert len(web.calls(GEMINI)) == before + 1
-    with read_session() as session:
-        rows = [
-            r for r in session.scalars(select(UsageLedger)) if r.endpoint == "transcript/script"
-        ]
-        assert [(r.status, r.actual_micro_usd) for r in rows] == [("settled", 5_300)]
+    long_lines(video_id, 90)
+    tried = set()
 
-    get_settings().monthly_cost_cap_micro_usd = 15_000_000
-    replies = iter([5, 6])
-    assert len(ask().json()["lines"]) == 6
+    def skips_a_line_first(request):
+        prompt = json.loads(request.content)["contents"][0]["parts"][0]["text"]
+        count = int(prompt.split("these ")[1].split(" ")[0])
+        short = prompt not in tried
+        tried.add(prompt)
+        return gemini_reply({"lines": ["வரி"] * (count - short)}, 1000, 4000)
+
+    web.on("POST", GEMINI, skips_a_line_first)
+    url, before = f"/api/videos/{video_id}/transcript/script", len(web.calls(GEMINI))
+    asked = studio.post(url, json={"script": "native"})
+    assert code(asked) == "needs_confirmation" and len(web.calls(GEMINI)) == before
+    agreed = asked.json()["detail"]["estimated_micro_usd"]
+
+    with read_session() as session:
+        spent = budget.month_spend(session, session.get(Video, video_id).user_id)
+    body = {"script": "native", "confirmed_max_micro_usd": agreed}
+    get_settings().monthly_cost_cap_micro_usd = spent + agreed - 1
+    assert code(studio.post(url, json=body)) == "over_cap"
+    assert len(web.calls(GEMINI)) == before  # nothing was paid for an answer that can't be kept
+
+    get_settings().monthly_cost_cap_micro_usd = spent + agreed
+    assert len(studio.post(url, json=body).json()["lines"]) == 90
+    assert len(web.calls(GEMINI)) == before + 30
+    with read_session() as session:
+        assert budget.month_spend(session, session.get(Video, video_id).user_id) <= spent + agreed
 
 
 def test_script_finished_after_the_language_changed_is_not_kept(studio, web, video_id):
@@ -229,6 +237,34 @@ def test_highlight_repair_never_changes_the_words(studio, web, video_id, answer)
     made = studio.post(f"/api/videos/{video_id}/analyze", json=body).json()["insights"]
     [point] = made["groups"][0]["points"]
     assert "".join(s["text"] for s in point["spans"]) == "The herd feeds others first."
+    assert marked(made) == [2]  # the repair was no use, so Lucid marked a phrase itself
+
+
+def test_highlights_are_added_even_when_the_model_marks_nothing(studio, web, video_id):
+    texts = [
+        "Just [[one]] highlight",
+        "Nothing is marked here, {{பசு}} apart.",
+        "No marks. At all, ever.",
+    ]
+    replies = iter([gemini_reply(points(*texts)), httpx.Response(500)])
+    web.on("POST", GEMINI, lambda _r: next(replies))
+    body = {"kind": "insights", "style": "study"}
+    made = studio.post(f"/api/videos/{video_id}/analyze", json=body).json()["insights"]
+    assert all(2 <= n <= 4 for n in marked(made))
+    said = ["".join(s["text"] for s in p["spans"]) for p in made["groups"][0]["points"]]
+    assert said == [re.sub(r"[\[\]{}]", "", text) for text in texts]
+
+
+@given(
+    st.lists(
+        st.sampled_from(["the", "of", "herd", "feeds", "first.", "பசு", "[[key]]"]), min_size=4
+    )
+)
+def test_filling_in_highlights_never_changes_the_text(words):
+    before = analysis.spans(" ".join(words))
+    after = analysis.fill_marks(before)
+    assert "".join(s["text"] for s in after) == "".join(s["text"] for s in before)
+    assert analysis._marked(after) >= 2
 
 
 def test_homepage_samples_have_two_to_four_highlights_per_point():
@@ -253,6 +289,15 @@ def test_homepage_comments_have_a_summary_made_once(studio, web, monkeypatch):
     with read_session() as session:
         rows = [(r.endpoint, r.status) for r in session.scalars(select(UsageLedger))]
     assert rows == [("showcase", "settled")]
+
+
+def test_homepage_summary_uses_the_model_the_owner_picked(studio, web, monkeypatch):
+    from lucid_api.routers import showcase
+
+    monkeypatch.setattr(showcase, "_failed_at", {})
+    studio.patch("/api/settings", json={"default_model": "gemini:gemini-3.8-flash"})
+    assert studio.get(SHOWN).json()["tldr"] == "Viewers loved it."
+    assert "gemini-3.8-flash:" in str(web.calls(GEMINI)[-1].url)
 
 
 def test_homepage_reuses_the_librarys_comment_summary(studio, web, video_id, monkeypatch):

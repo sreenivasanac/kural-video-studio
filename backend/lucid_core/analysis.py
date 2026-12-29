@@ -40,10 +40,18 @@ SCRIPTS = {
     "english": "Translate everything into clear, natural English. Keep names, and keep key terms with a short gloss.",
 }
 SCRIPT_CHUNK_CHARS = 3000
+SCRIPT_TRIES = 2  # models sometimes skip a line
 OVERVIEW_TOKENS, INSIGHT_TOKENS, COMMENT_TOKENS, ANSWER_TOKENS = 7000, 4000, 400, 1200
 HIGHLIGHTS = range(2, 5)  # marked phrases in each point
 # One extra call may add missing highlights. This much more is reserved for it (answer and prompt).
 MARK_TOKENS, MARK_RESERVE = 2500, 3500
+# Words that aren't worth highlighting by themselves.
+_DULL = (
+    "a an and are as at be but by can do does for from has have he her his how if in is it its just "
+    "me more my no not of on one or our she so than that the their them then there they this to us "
+    "was we what when which who will with you your"
+)
+DULL_WORDS = set(_DULL.split())
 COMMENT_CHARS = 400  # of each comment sent for the TLDR
 
 SYSTEM = (
@@ -92,6 +100,7 @@ GROUP_RULES = (
 # Text clean-up ----------------------------------------------------------------------------------
 
 _BRACKETS = re.compile(r"[\[\]{}]")
+_WORD = re.compile(r"[^\s.,;:!?()\"“”—–]+")
 _MARK = re.compile(r"\[\[(.+?)\]\]|\{\{(.+?)\}\}")
 # Joiners go only when they follow an emoji: Indic scripts use the same character inside words.
 _EMOJI = re.compile("[\U0001f000-\U0001faff\u2600-\u27bf][\ufe0f\u200d]*")
@@ -150,10 +159,50 @@ def _plain(spans: list[dict[str, str]]) -> str:
     return "".join(span["text"] for span in spans)
 
 
+def _phrases(text: str) -> list[tuple[int, int]]:
+    """Where `text` has runs of up to three words that carry meaning. Any word if there are none."""
+    words = list(_WORD.finditer(text))
+    runs: list[tuple[int, int]] = []
+    count = 0  # words in the last run, or 0 when the next word starts a new one
+    for word in words:
+        if word[0].lower() in DULL_WORDS:
+            count = 0
+        elif 0 < count < 3 and text[runs[-1][1] : word.start()] == " ":
+            runs[-1] = (runs[-1][0], word.end())
+            count += 1
+        else:
+            runs.append(word.span())
+            count = 1
+    return runs or [word.span() for word in words]
+
+
+def fill_marks(spans: list[dict[str, str]]) -> list[dict[str, str]]:
+    """Mark the longest phrases until there are enough highlights. The text stays the same."""
+    while _marked(spans) < HIGHLIGHTS[0]:
+        found = [
+            (at, start, end)
+            for at, span in enumerate(spans)
+            if span["kind"] == "plain"
+            for start, end in _phrases(span["text"])
+        ]
+        if not found:
+            break
+        at, start, end = max(found, key=lambda f: f[2] - f[1])
+        text = spans[at]["text"]
+        pieces = [(text[:start], "plain"), (text[start:end], "key"), (text[end:], "plain")]
+        spans = [
+            *spans[:at],
+            *({"text": piece, "kind": kind} for piece, kind in pieces if piece),
+            *spans[at + 1 :],
+        ]
+    return spans
+
+
 def check_highlights(
     user_id: str, model: Model, groups: list[dict[str, Any]], meter: Meter
 ) -> list[dict[str, Any]]:
-    """Give every point 2 to 4 highlights: drop extra ones, and ask once more where too few came."""
+    """Give every point 2 to 4 highlights: drop extra ones, ask once more where too few came, and
+    mark the longest phrases where that didn't help."""
     points = [point for group in groups for point in group["points"]]
     for point in points:
         extra = [s for s in point["spans"] if s["kind"] != "plain"][HIGHLIGHTS[-1] :]
@@ -172,12 +221,13 @@ def check_highlights(
         raw, _ = complete_json(user_id, model, SYSTEM, prompt, schema, MARK_TOKENS, meter)
         marked = [spans(text) for text in raw["texts"]]
     except (LucidError, KeyError, TypeError) as error:
-        # The points are still right without the extra marks, so they aren't thrown away.
         log.warning("Highlights could not be added: %s", error)
-        return groups
+        marked = []
     for point, new in zip(short, marked, strict=False):
         if _plain(new) == _plain(point["spans"]) and _marked(new) in HIGHLIGHTS:
             point["spans"] = new
+    for point in short:
+        point["spans"] = fill_marks(point["spans"])
     return groups
 
 
@@ -373,22 +423,20 @@ def _script_tokens(lines: list[str]) -> int:
     return 500 + 2 * sum(len(line) for line in lines)
 
 
-def _estimate_lines(model: Model, lines: list[str], script: str, lang: str) -> int:
-    return estimate(model, SYSTEM + _script_prompt(script, lang, lines), _script_tokens(lines))
-
-
 def estimate_script(model: Model, texts: list[str], script: str, lang: str) -> int:
-    """The most one full answer for every chunk can cost. A second try is held separately."""
-    return sum(_estimate_lines(model, chunk, script, lang) for chunk in _chunks(texts))
+    """The most it can cost, every second try included. Stopping half-way to ask for more would
+    throw away the chunks already paid for."""
+    return SCRIPT_TRIES * sum(
+        estimate(model, SYSTEM + _script_prompt(script, lang, chunk), _script_tokens(chunk))
+        for chunk in _chunks(texts)
+    )
 
 
 def convert_lines(
     user_id: str, model: Model, lines: list[str], script: str, lang: str, meter: Meter
 ) -> list[str]:
     schema = _object(lines=_array(TEXT))
-    for attempt in range(2):
-        if attempt:
-            meter.hold(_estimate_lines(model, lines, script, lang))
+    for _try in range(SCRIPT_TRIES):
         raw, _ = complete_json(
             user_id,
             model,

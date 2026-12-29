@@ -55,7 +55,7 @@
   .key i.p { height: 5px; border: 1px solid var(--ink-2); background: none; }
   .wave { position: relative; height: 56px; border-radius: 6px; cursor: pointer; touch-action: pan-y; }
   .wave-still { cursor: default; }
-  .wave.wave-line { height: 28px; }
+  .wave.wave-line { height: 44px; }
   .line { position: absolute; inset: calc(50% - 2px) 0 auto; height: 4px; border-radius: 2px; background: var(--bar); overflow: hidden; }
   .line i { display: block; height: 100%; background: var(--cta); transform-origin: left; }
   .wave svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
@@ -87,7 +87,7 @@
   .hero { display: grid; grid-template-columns: minmax(0, 1fr) 410px; align-items: stretch; gap: 20px; }
   .hero > div { min-width: 0; }
   .hero .credit { margin: 12px 0 10px; }
-  .hero .wave { height: 36px; }
+  .hero .wave { height: 44px; }
   .hero .strip-top { margin-bottom: 8px; }
   .side { position: relative; }
   .side .comp { position: absolute; inset: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }

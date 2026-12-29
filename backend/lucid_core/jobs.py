@@ -11,7 +11,16 @@ from lucid_core import budget
 from lucid_core.config import get_settings
 from lucid_core.db import read_session, write_session
 from lucid_core.errors import LucidError
-from lucid_core.models import Job, JobEvent, Transcript, UsageLedger, Video, WorkerHeartbeat, now
+from lucid_core.models import (
+    Job,
+    JobEvent,
+    MediaArtifact,
+    Transcript,
+    UsageLedger,
+    Video,
+    WorkerHeartbeat,
+    now,
+)
 
 MAX_ATTEMPTS = 3
 ACTIVE = ("queued", "running")
@@ -83,6 +92,16 @@ def _still_to_pay(session: Session, job: Job) -> int:
         kept = len(state.get("windows", ())) / state.get("of", 1)
     reading = job.params.get("reading_micro_usd", job.estimated_micro_usd)
     return job.estimated_micro_usd - int(max(0, job.estimated_micro_usd - reading) * kept)
+
+
+def reads_link(session: Session, job: Job) -> bool:
+    """Whether trying this job again opens the YouTube link, not only what is already here."""
+    video, transcript = session.get_one(Video, job.video_id), session.get(Transcript, job.video_id)
+    done = transcript is not None and transcript.job_id == job.id
+    if video.platform != "youtube" or done or (job.provider_state or {}).get("started"):
+        return False
+    saved = select(MediaArtifact.id).where(MediaArtifact.video_id == video.id).limit(1)
+    return "gemini-url" in job.params["engines"] or session.scalar(saved) is None
 
 
 def requeue(session: Session, job: Job, confirmed_max: int | None) -> None:
@@ -222,6 +241,18 @@ def _finish(
         .values(status="settled" if spent else "released", actual_micro_usd=spent)
     )
     add_event(session, job)
+
+
+def overview_written(video_id: str) -> None:
+    """Someone asked for the overview that a failed job still owed, so nothing is left to retry.
+    A job that failed earlier, before its own transcript, stays failed."""
+    with write_session() as session:
+        job = session.scalar(
+            select(Job).where(Job.video_id == video_id).order_by(Job.created_at.desc()).limit(1)
+        )
+        transcript = session.get(Transcript, video_id)
+        if job and job.status == "failed" and transcript and transcript.job_id == job.id:
+            _finish(session, job, "done")
 
 
 def finish(

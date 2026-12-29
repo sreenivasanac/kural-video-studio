@@ -170,27 +170,23 @@ test("Back returns to the previous tab", async ({ page }) => {
   await expect(page.getByRole("tab", { name: "Summary" })).toHaveAttribute("aria-selected", "true");
 });
 
-test("a reading that stopped before the summary spends nothing until asked, then shows both", async ({ page }) => {
+test("a reading that stopped before the summary spends nothing until asked, then shows both and its failure is over", async ({ page }) => {
   const asked: string[] = [];
-  await page.route("**/api/videos/unwritten/analyze", async (route) => {
-    asked.push(route.request().postDataJSON().kind);
-    await route.fulfill({ json: { kind: "summary", model_id: "x" } });
-  });
-  await page.goto("/app/v/unwritten?tab=insights");
+  page.on("request", (request) => request.method() === "POST" && asked.push(new URL(request.url()).pathname));
+  await page.goto("/app/v/half-read?tab=insights");
   await expect(page.getByText("aren't written yet")).toBeVisible();
+  const failure = page.getByRole("alert").filter({ hasText: "Gemini couldn't finish" });
+  await expect(failure).toBeVisible();
   await expect(page.locator(".strip rect")).toHaveCount(0); // no audio, so no made-up bars
   await expect(page.getByText("Long pause")).toHaveCount(0);
   await expect(page.getByRole("slider", { name: "Position in the talk" })).toBeVisible();
-  expect(asked).toEqual([]);
+  expect(asked.filter((path) => path.startsWith("/api/"))).toEqual([]);
 
-  const written = await (await page.request.get("/api/videos/zjkBMFhNj_g")).json();
-  await page.route("**/api/videos/unwritten", async (route) => {
-    const now = await (await route.fetch()).json();
-    await route.fulfill({ json: { ...now, summary: written.summary, insights: written.insights } });
-  });
   await page.getByRole("button", { name: "Write them" }).click();
   await expect(page.locator(".pane .pts li").first()).toBeVisible();
-  expect(asked).toEqual(["summary"]);
+  await expect(failure).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  expect(asked.filter((path) => path.startsWith("/api/"))).toEqual(["/api/videos/half-read/analyze"]);
   await page.getByRole("tab", { name: "Summary" }).click();
   await expect(page.locator(".rows .row").first()).toBeVisible();
 });

@@ -47,7 +47,8 @@ for (const [name, path] of Object.entries(SCREENS)) test.describe(() => {
     await expectPage(page, path);
     await expect(page.locator(".skeleton, .frame-wait, .card-wait")).toHaveCount(name === "working" ? 1 : 0);
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-    if (path === "/" || name === "insights" || name === "x-comments") await outsideDrawn(page);
+    if (await page.locator(".frame iframe, .post iframe").count()) await outsideDrawn(page);
+    else expect(["/", "/app/v/R3No-fFeiKs", "/app/v/on-x"], "a page with a player").not.toContain(path.split("?")[0]);
 
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), "sideways scroll").toBeLessThanOrEqual(0);
     await page.screenshot({ path: `${out}/${name}-${info.project.name}.png`, animations: "disabled" });

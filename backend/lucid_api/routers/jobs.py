@@ -15,14 +15,14 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from lucid_api.routers.videos import ConfirmedMax
+from lucid_api.routers.videos import ConfirmedMax, refresh_source
 from lucid_api.schemas import JobOut
 from lucid_api.security import CurrentUser
 from lucid_core import jobs
 from lucid_core.config import get_settings
 from lucid_core.db import read_session, write_session
 from lucid_core.errors import not_found
-from lucid_core.models import Job, JobEvent
+from lucid_core.models import Job, JobEvent, Video
 
 router = APIRouter(prefix="/api", tags=["jobs"])
 POLL_SEC = 1.0
@@ -64,6 +64,12 @@ def cancel_job(job_id: str, user: CurrentUser) -> JobOut:
 
 @router.post("/jobs/{job_id}/retry", status_code=202)
 def retry_job(job_id: str, body: RetryIn, user: CurrentUser) -> JobOut:
+    with read_session() as session:
+        job = _own(session, job_id, user.id)
+        video = session.get_one(Video, job.video_id)
+        reads_link = jobs.reads_link(session, job)
+    if reads_link:
+        refresh_source(video)
     with write_session() as session:
         job = _own(session, job_id, user.id)
         jobs.requeue(session, job, body.confirmed_max_micro_usd)

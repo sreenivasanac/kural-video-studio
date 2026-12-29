@@ -112,7 +112,7 @@ for (const [name, viewport] of [["200% zoom", { width: 720, height: 450 }], ["32
 
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-  for (const path of ["/", "/login", "/app", "/app/v/R3No-fFeiKs?tab=insights", "/app/v/R3No-fFeiKs?tab=transcript", "/app/settings"]) test.describe(() => {
+  for (const path of ["/", "/login", "/app", "/app/v/R3No-fFeiKs?tab=insights", "/app/v/R3No-fFeiKs?tab=transcript", "/app/v/unwritten", "/app/settings"]) test.describe(() => {
     if (isPublic(path)) test.use({ storageState: SIGNED_OUT });
     test(`${path} has targets a thumb can hit`, async ({ page }) => {
       await page.goto(path);
@@ -120,7 +120,7 @@ test.describe("on a phone", () => {
       await expectPage(page, path);
       await expect(page.locator(".skeleton, .frame-wait, .card-wait")).toHaveCount(0);
       const small = await page.evaluate(() =>
-        [...document.querySelectorAll<HTMLElement>("button, a, input:not([type=file]), [role=switch], [role=combobox]")]
+        [...document.querySelectorAll<HTMLElement>("button, a, input:not([type=file]), [role=switch], [role=combobox], [role=slider]")]
           .filter((el) => el.getClientRects().length && !el.closest(".vh, p, [aria-hidden]") && !el.classList.contains("t"))
           .map((el) => [el.closest("label") ?? el, el] as const)
           .map(([target, el]) => ({ name: (el.getAttribute("aria-label") ?? el.innerText).slice(0, 40), height: Math.round(target.getBoundingClientRect().height), width: Math.round(target.getBoundingClientRect().width) }))

@@ -14,12 +14,13 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 from sqlalchemy import select
 
+from lucid_api.routers.videos import pick_model
 from lucid_api.schemas import Comments, Insights, Lang, Segment, Summary, Waveform
 from lucid_core import analysis, budget, youtube
 from lucid_core.config import get_settings
 from lucid_core.db import read_session
 from lucid_core.errors import LucidError, not_found
-from lucid_core.llm import estimate, find_model
+from lucid_core.llm import estimate
 from lucid_core.models import User
 
 log = logging.getLogger("lucid.showcase")
@@ -132,7 +133,7 @@ def _tldr(video_id: str) -> str | None:
         if owner is None:
             return None
         try:
-            model = find_model(get_settings().default_model)
+            model = pick_model(owner, None)
             prompt = analysis.SYSTEM + analysis.comments_prompt(cache.comments)
             cost = estimate(model, prompt, analysis.COMMENT_TOKENS)
             with budget.paid(owner, "showcase", model.provider, cost) as meter:

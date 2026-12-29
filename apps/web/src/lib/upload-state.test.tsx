@@ -5,8 +5,9 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { UploadTray } from "../components/UploadTray";
 import { UploadProvider, useUploads } from "./upload-state";
 
-vi.mock("./models", () => ({ useModels: () => ({ modelFor: () => "m", engine: "sarvam" }) }));
+vi.mock("./models", () => ({ useModels: () => ({ modelFor: () => "m", engine: picked }) }));
 vi.mock("./paid", () => ({ usePaid: () => paid }));
+let picked = "sarvam";
 const paid = (run: () => Promise<unknown>) => run();
 
 const file = new File(["0123"], "talk.mp4", { lastModified: 7 });
@@ -16,6 +17,7 @@ let completed: Record<string, unknown>[] = [];
 beforeEach(() => {
   localStorage.clear();
   completed = [];
+  picked = "sarvam";
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     if (!url.endsWith("/complete")) return new Response(JSON.stringify(upload));
     completed.push(JSON.parse(init.body as string));
@@ -41,4 +43,13 @@ test("an upload finished after a reload keeps the engine picked at its start", a
   draw();
   await userEvent.click(await screen.findByRole("button", { name: "Read it" }));
   await waitFor(() => expect(completed).toMatchObject([{ engine: "gemini" }]));
+});
+
+test("a file isn't sent when only YouTube captions were asked for", async () => {
+  picked = "captions";
+  draw();
+  await userEvent.click(screen.getByText("Start"));
+  expect(await screen.findByText(/Only YouTube videos have captions/)).toBeTruthy();
+  expect(localStorage.getItem("lucid-upload")).toBeNull();
+  expect(completed).toEqual([]);
 });

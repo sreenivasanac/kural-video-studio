@@ -1,3 +1,4 @@
+import json
 import time
 
 import httpx
@@ -18,6 +19,7 @@ from world import (
 
 from lucid_core import jobs, pipeline, transcribe
 from lucid_core.db import read_session, write_session
+from lucid_core.errors import LucidError
 from lucid_core.models import (
     Analysis,
     CommentsCache,
@@ -227,8 +229,17 @@ def test_youtube_links_try_gemini_first(providers, indic, expected):
 def test_a_file_we_already_have_goes_to_sarvam_first_when_indic():
     both = {"gemini", "sarvam"}
     assert pipeline.plan_engines("auto", "upload", 911, True, both, True)[0] == "sarvam"
-    # YouTube captions can't exist for a file, so that choice means automatic.
-    assert pipeline.plan_engines("captions", "upload", 911, False, both, True)[0] == "gemini-audio"
+
+
+@pytest.mark.parametrize("has_media", [False, True])
+def test_captions_never_turn_into_a_paid_transcription(has_media):
+    both = {"gemini", "sarvam"}
+    plan = pipeline.plan_engines
+    assert plan("captions", "youtube", 911, False, both, has_media) == ["captions"]
+    for platform in ("upload", "x"):
+        with pytest.raises(LucidError) as error:
+            plan("captions", platform, 911, False, both, has_media)
+        assert error.value.code == "no_captions"
 
 
 def test_missing_keys_are_named(web, clips, monkeypatch, api):
@@ -674,3 +685,148 @@ def test_no_sound_was_measured_so_no_bars_are_drawn(studio, work):
     video_id = ingest(studio).json()["video_id"]
     work()
     assert studio.get(f"/api/videos/{video_id}").json()["waveform"] is None
+
+
+# Limits, visibility and length ---------------------------------------------------------------------
+
+
+def long_winded(request):
+    """A model that rambles: every transcript window is cut off at the most it was allowed to write."""
+    from fakes import gemini_reply
+    from world import gemini
+
+    body = json.loads(request.content)
+    if "segments" not in body["generationConfig"]["responseJsonSchema"]["properties"]:
+        return gemini(request)
+    allowed = body["generationConfig"]["maxOutputTokens"]
+    return gemini_reply({}, tokens_in=54_240, tokens_out=allowed, finish="MAX_TOKENS")
+
+
+def held_and_spent():
+    with read_session() as session:
+        rows = session.scalars(select(UsageLedger).where(UsageLedger.endpoint != "x")).all()
+        return [(r.estimated_micro_usd, r.actual_micro_usd) for r in rows]
+
+
+def test_gemini_windows_never_cost_more_than_was_reserved(studio, web, work):
+    web.on("GET", f"{YT_API}/videos", video_item(duration="PT1H"))
+    web.on("POST", GEMINI, long_winded)
+    made = ingest(studio, engine="gemini").json()
+    work()
+    assert studio.get(f"/api/jobs/{made['job_id']}").json()["error_code"] == "too_long"
+    [(held, spent)] = held_and_spent()
+    assert 3 * 54_240 * 0.3 < spent <= held
+
+    # Two windows kept, one missing: its retry stays inside what the retry reserved as well.
+    with write_session() as session:
+        made_window = {"language": "en", "segments": [{"start": "00:01", "text": "Hello."}]}
+        job = session.get(Job, made["job_id"])
+        job.provider_state = {"windows": {"0": made_window, "1": made_window}, "of": 3}
+    assert studio.post(f"/api/jobs/{made['job_id']}/retry", json={}).status_code == 202
+    work()
+    held, spent = held_and_spent()[-1]
+    assert 0 < spent <= held
+
+
+UNLISTED = video_item(status__privacyStatus="unlisted")
+
+
+def test_a_video_that_became_unlisted_is_not_sent_to_a_model_again(studio, web, work, monkeypatch):
+    video_id = ingest(studio).json()["video_id"]
+    work()
+    web.on("GET", f"{YT_API}/videos", UNLISTED)
+    a_month_later(monkeypatch)
+    before = len(web.calls(GEMINI))
+    reply = studio.post(f"/api/videos/{video_id}/transcribe", json={"engine": "gemini"})
+    work()
+    assert (reply.status_code, code(reply)) == (422, "unlisted")
+    assert len(web.calls(GEMINI)) == before
+    assert studio.get(f"/api/videos/{video_id}").json()["transcript"]  # what was read stays
+
+
+def test_retrying_an_old_job_checks_the_video_is_still_public(studio, web, work):
+    web.on("POST", GEMINI, httpx.Response(500))
+    made = ingest(studio, engine="gemini").json()
+    work()
+    web.on("GET", f"{YT_API}/videos", UNLISTED)
+    before = len(web.calls(GEMINI))
+    assert code(studio.post(f"/api/jobs/{made['job_id']}/retry", json={})) == "unlisted"
+    work()
+    assert len(web.calls(GEMINI)) == before
+
+
+def test_without_a_youtube_key_an_unlisted_link_never_reaches_gemini(
+    keyless, web, clips, monkeypatch
+):
+    info = {"title": "T", "duration": 911, "availability": "unlisted"}
+    fake_downloads(monkeypatch, clips, metadata=info)
+    assert code(ingest(keyless)) == "unlisted"
+    assert web.calls(GEMINI) == []
+
+
+@pytest.mark.parametrize("again", ["transcribe", "retry"])
+def test_a_length_that_expired_is_looked_up_before_anything_is_paid(
+    studio, web, work, monkeypatch, again
+):
+    web.on("GET", f"{YT_API}/videos", video_item(duration="PT20M"))
+    web.on("POST", GEMINI, httpx.Response(500))
+    made = ingest(studio, engine="gemini").json()
+    work()
+    web.on("GET", f"{YT_API}/videos", httpx.Response(500))
+    a_month_later(monkeypatch)
+    path = (
+        f"/api/videos/{made['video_id']}/transcribe"
+        if again == "transcribe"
+        else f"/api/jobs/{made['job_id']}/retry"
+    )
+    body = {"engine": "gemini"} if again == "transcribe" else {}
+    before = len(web.calls(GEMINI))
+    assert studio.post(path, json=body).status_code == 502  # the length can't be learned now
+    work()
+    assert len(web.calls(GEMINI)) == before
+
+    from world import gemini
+
+    web.on("GET", f"{YT_API}/videos", video_item(duration="PT20M"))
+    web.on("POST", GEMINI, gemini)
+    assert studio.post(path, json=body).status_code == 202
+    work()
+    clip = web.body(GEMINI, before)["contents"][0]["parts"][0]["videoMetadata"]
+    assert (clip["startOffset"], clip["endOffset"]) == ("0s", "1200s")
+
+
+def test_an_overview_written_later_settles_the_failed_reading(studio, web, work):
+    from world import gemini
+
+    def no_overview(request):
+        fields = json.loads(request.content)["generationConfig"]["responseJsonSchema"]["properties"]
+        return httpx.Response(500) if "chapters" in fields else gemini(request)
+
+    web.on("POST", GEMINI, no_overview)
+    video_id = ingest(studio).json()["video_id"]
+    work()
+    video = studio.get(f"/api/videos/{video_id}").json()
+    assert (video["status"], video["job"]["status"], video["summary"]) == ("ready", "failed", None)
+
+    web.on("POST", GEMINI, gemini)
+    studio.post(f"/api/videos/{video_id}/analyze", json={"kind": "summary"})
+    video = studio.get(f"/api/videos/{video_id}").json()
+    assert video["summary"] and video["insights"]
+    assert (video["job"]["status"], video["job"]["error_code"]) == ("done", None)
+    assert video["error_code"] is None
+    with read_session() as session:  # an open page hears about it
+        last = session.scalar(select(JobEvent).order_by(JobEvent.id.desc()))
+        assert last.payload["status"] == "done"
+
+
+def test_an_overview_does_not_hide_that_reading_again_failed(studio, web, work):
+    from world import gemini
+
+    video_id = ingest(studio).json()["video_id"]
+    work()
+    web.on("POST", GEMINI, httpx.Response(500))
+    again = studio.post(f"/api/videos/{video_id}/transcribe", json={"engine": "gemini"}).json()
+    work()
+    web.on("POST", GEMINI, gemini)
+    studio.post(f"/api/videos/{video_id}/analyze", json={"kind": "summary", "regenerate": True})
+    assert studio.get(f"/api/jobs/{again['job_id']}").json()["status"] == "failed"

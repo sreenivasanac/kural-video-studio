@@ -261,6 +261,16 @@ def _save_unreadable_post(user_id: str, ref: SourceRef, error: LucidError) -> In
     return IngestOut(video_id=video.id, job_id=None, duplicate=False)
 
 
+def refresh_source(video: Video) -> Video:
+    """Look a saved YouTube link up again before it is read again: it may not be public any more,
+    and its length may have been dropped by the 30-day rule. Raises when there is no answer."""
+    ref = parse_source_url(video.source_url or "")
+    info = pipeline.describe(ref, video.user_id)
+    _check_length(info)
+    with write_session() as session:
+        return _upsert_video(session, video.user_id, ref, info)
+
+
 # Reading ----------------------------------------------------------------------------------------
 
 
@@ -411,6 +421,8 @@ def transcribe_again(video_id: str, body: TranscribeIn, user: CurrentUser) -> In
         raise LucidError(
             422, "needs_upload", "Upload the video file first so Lucid can listen to it."
         )
+    if not has_media:
+        video = refresh_source(video)
     params, cost = pipeline.plan_job(
         user.id, body.engine, video.platform, video.duration_sec, video.indic_mode, model, has_media
     )
@@ -463,6 +475,7 @@ def _make(user_id: str, video: Video, model: Model, body: AnalyzeIn) -> dict[str
         if not overview:
             return analysis.make_insights(user_id, video, model, body.style, body.focus, meter)
         analysis.make_overview(user_id, video, model, meter)
+    jobs.overview_written(video.id)
     saved = analysis.latest(
         video.id, body.kind, "" if body.kind == "summary" else "insightful", model.id
     )

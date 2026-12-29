@@ -63,11 +63,25 @@ export async function expectPage(page: Page, path: string) {
     await expect(page.getByRole("link", { name: "Sign in to paste any URL" })).toBeVisible();
 }
 
-/** Wait until what YouTube or X draws inside its frame is there. */
+const COVER = ".ytmVideoCoverThumbnail, .ytp-cued-thumbnail-overlay-image";
+
+/** Wait until a person would see something in the outside frame: YouTube's play button on a cover picture
+ *  that has arrived, a post on X, or the error either of them shows. A black player is none of these. */
 export async function outsideDrawn(page: Page) {
-  const outside = page.locator('.frame iframe, .post iframe').first();
-  const inside = outside.contentFrame().locator('.html5-video-player, article, [data-testid="error-detail"], .ytp-error').first();
-  await expect(inside).toBeVisible({ timeout: 20_000 });
+  const inside = page.locator(".frame iframe, .post iframe").first().contentFrame();
+  const play = inside.locator(".ytmCuedOverlayPlayButton, .ytp-large-play-button");
+  const other = inside.locator('article, [data-testid="error-detail"], .ytp-error');
+  await expect(play.or(other).filter({ visible: true }).first()).toBeVisible({ timeout: 20_000 });
+  if (await other.filter({ visible: true }).count()) return;
+  await expect.poll(() => inside.locator(COVER).first().evaluate(async (el) => {
+    const address = /url\("(.+?)"\)/.exec(getComputedStyle(el).backgroundImage)?.[1];
+    if (!address) return 0;
+    const picture = new Image();
+    picture.src = address;
+    await picture.decode().catch(() => {});
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    return picture.naturalWidth;
+  }), { timeout: 20_000 }).toBeGreaterThan(200); // YouTube's "no picture" stand-in is 120 px wide
 }
 
 /** Milliseconds from `act` until the player really is at `sec`. */

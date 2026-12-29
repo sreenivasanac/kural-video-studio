@@ -1,15 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, statSync } from "node:fs";
-import { resolve } from "node:path";
 import { expect, seekTime, test } from "./base";
-
-/** Give the film a transcript and summary, as if a model had read it: the tests have no real key. */
-const pretendRead = (id: string) =>
-  execFileSync("uv", ["run", "python", "../apps/web/e2e/seed.py", "read", id], {
-    cwd: "../../backend",
-    env: { ...process.env, LUCID_ENV_FILE: "/nonexistent", LUCID_DB_PATH: resolve("e2e/.data/offline/lucid.db") },
-  });
 
 /** About 5 MB of WebM: five pieces at the test server's 1 MB each. */
 function film(name: string, noise: string) {
@@ -43,12 +35,6 @@ test("an interrupted upload carries on after a reload, and the film plays and ju
   await page.screenshot({ path: `${process.env.PROOF_DIR ?? "e2e/.data/screens"}/upload-paused.png` });
 
   cut = false;
-  // A made-up key, so that the upload is accepted. Reading it then fails, but the film itself is kept.
-  await page.goto("/app/settings");
-  await page.getByRole("button", { name: "Add key for Gemini" }).click();
-  await page.getByLabel("Gemini key").fill("not-a-real-key-for-tests");
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.locator("#keys")).toContainText("Your key ending");
   await page.getByLabel(/^Choose .* again$/).setInputFiles(file);
   await expect(page).toHaveURL(/\/app\/v\//, { timeout: 20_000 });
   const pieces = Math.ceil(statSync(file).size / 1024 ** 2);
@@ -61,9 +47,14 @@ test("an interrupted upload carries on after a reload, and the film plays and ju
 
   const parts: string[] = [];
   page.on("response", (reply) => reply.url().endsWith(stream!) && parts.push(`${reply.status()} ${reply.headers()["content-range"]}`));
-  await expect(page.getByRole("alert")).toBeVisible(); // the made-up key was refused, so the reading is over
-  pretendRead(new URL(page.url()).pathname.split("/").at(-1)!);
-  await page.goto(`${new URL(page.url()).pathname}?tab=summary`);
+  // The worker reads the film with the scripted Gemini (offline.py) and the open page shows the result.
+  const id = new URL(page.url()).pathname.split("/").at(-1)!;
+  await page.getByRole("tab", { name: "Summary" }).click();
+  await expect(page.locator(".rows .row")).toHaveCount(2, { timeout: 30_000 });
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  const read = await (await page.request.get(`/api/videos/${id}`)).json();
+  expect([read.status, read.job.status, read.transcript.engine]).toEqual(["ready", "done", "gemini-audio"]);
+  await page.reload();
   const time = () => video.evaluate((v: HTMLVideoElement) => v.currentTime);
   /** The position, but only once pictures arrive there. */
   const shown = () => video.evaluate((v: HTMLVideoElement) => (!v.paused && !v.seeking && v.readyState >= 3 ? v.currentTime : -1));
@@ -75,7 +66,4 @@ test("an interrupted upload carries on after a reload, and the film plays and ju
   expect(took).toBeLessThanOrEqual(1500);
   expect(parts.length).toBeGreaterThan(0);
   expect(parts.every((part) => part.startsWith("206 bytes "))).toBe(true);
-  await page.goto("/app/settings");
-  await page.getByRole("button", { name: "Remove your Gemini key" }).click();
-  await expect(page.getByRole("button", { name: "Add key for Gemini" })).toBeVisible();
 });

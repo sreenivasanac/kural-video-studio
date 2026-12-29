@@ -32,10 +32,3 @@ def text_tokens(text: str) -> int:
 
 def sarvam_cost(seconds: float) -> int:
     return math.ceil(seconds / 60 * SARVAM_MICRO_USD_PER_MINUTE)
-
-
-def gemini_media_cost(price: tuple[float, float], seconds: float, fps: float = 0) -> int:
-    per_second = GEMINI_AUDIO_TOKENS_PER_SEC + GEMINI_FRAME_TOKENS * fps
-    return token_cost(
-        price, math.ceil(seconds * per_second) + 500, math.ceil(seconds * SPOKEN_TOKENS_PER_SEC)
-    )

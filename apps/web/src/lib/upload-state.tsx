@@ -61,6 +61,9 @@ export function UploadProvider({ children }: { children: ReactNode }) {
   }, [modelFor, navigate, paid]);
 
   const start = useCallback(async (file: File, videoId?: string, engine: Engine = picked) => {
+    // Checked before anything is sent: a file can't be read this way, however long it uploads.
+    if (engine === "captions")
+      return setState({ phase: "failed", name: file.name, problem: "Only YouTube videos have captions. Pick another source in the model menu, then choose the file again." });
     running.current?.abort();
     const abort = new AbortController();
     running.current = abort;

@@ -31,7 +31,7 @@ from lucid_core.models import (
     Video,
     now,
 )
-from lucid_core.money import gemini_media_cost, sarvam_cost
+from lucid_core.money import sarvam_cost
 from lucid_core.urls import SourceRef
 from lucid_core.youtube import VideoInfo
 
@@ -46,21 +46,29 @@ FETCH_ERRORS = {"blocked", "fetch_failed", "region_blocked", "too_large"}
 
 
 def describe(ref: SourceRef, user_id: str) -> VideoInfo:
-    """Title, length and embed permission: the Data API with a key, else oEmbed plus the length
-    from Gemini. yt-dlp comes last, because YouTube blocks it on most servers."""
+    """Title, length and embed permission: the Data API with a key, else oEmbed and yt-dlp.
+
+    Without a key only yt-dlp can tell that a video is unlisted, so it is asked before Gemini sees
+    the link. YouTube blocks it on most servers. Then the length comes from Gemini, which itself
+    refuses links that aren't public."""
     known = None
     if ref.platform == "youtube":
         if key := find_key(user_id, "youtube"):
             return youtube.video_details(ref.source_id, key)
         known = youtube.oembed(ref.url)
-        if known and (key := find_key(user_id, "gemini")):
-            try:
-                known.duration_sec = transcribe.youtube_length(key, MODELS[0], ref.url)
-            except LucidError as error:
-                log.info("Gemini could not measure %s (%s)", ref.source_id, error.code)
-            if known.duration_sec:
-                return known
-    info = ytdlp.metadata(ref.url)
+    try:
+        info = ytdlp.metadata(ref.url)
+    except LucidError as error:
+        key = find_key(user_id, "gemini")
+        if not known or not key or error.code not in FETCH_ERRORS:
+            raise
+        try:
+            known.duration_sec = transcribe.youtube_length(key, MODELS[0], ref.url)
+        except LucidError as problem:
+            log.info("Gemini could not measure %s (%s)", ref.source_id, problem.code)
+        if not known.duration_sec:
+            raise
+        return known
     if ref.platform == "youtube":
         if info.get("availability") == "unlisted":
             raise youtube.unlisted()
@@ -113,7 +121,11 @@ def plan_engines(
         return ["sarvam"]
     if engine == "gemini":
         return [gemini]
-    if engine == "captions" and not has_media:
+    if engine == "captions":
+        if platform != "youtube":
+            raise LucidError(
+                422, "no_captions", "Only YouTube videos have captions. Pick another source first."
+            )
         return ["captions"]
     order = [gemini] if "gemini" in providers else []
     if remote:
@@ -134,7 +146,7 @@ def engine_cost(engine: str, model: Model, duration: float) -> int:
     if engine == "captions":
         return 0
     fps = transcribe.GEMINI_VIDEO_FPS if engine == "gemini-url" else 0
-    return gemini_media_cost(media_model(model).price, duration, fps)
+    return transcribe.gemini_cost(media_model(model), duration, fps)
 
 
 def estimate_transcript(engines: list[str], model: Model, duration: float) -> int:
