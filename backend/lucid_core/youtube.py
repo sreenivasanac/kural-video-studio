@@ -52,6 +52,11 @@ def oembed(url: str) -> VideoInfo | None:
     return VideoInfo(title=data["title"], channel=data.get("author_name", ""))
 
 
+def unlisted() -> LucidError:
+    """Someone chose not to publish this link, so it isn't passed on to a model provider."""
+    return LucidError(422, "unlisted", "This video is unlisted, and Lucid only opens public links.")
+
+
 def video_details(source_id: str, key: str) -> VideoInfo:
     """videos.list, turning private, deleted, restricted and unfinished videos into clear errors."""
     reply = http.request(
@@ -68,6 +73,8 @@ def video_details(source_id: str, key: str) -> VideoInfo:
     snippet, details, status = item["snippet"], item["contentDetails"], item["status"]
     if status.get("privacyStatus") == "private":
         raise LucidError(422, "private", "This video is private.")
+    if status.get("privacyStatus") == "unlisted":
+        raise unlisted()
     if details.get("contentRating", {}).get("ytRating") == "ytAgeRestricted":
         raise LucidError(
             422, "age_restricted", "This video is age-restricted, so it can't be opened here."
@@ -101,8 +108,6 @@ def fetch_comments(source_id: str, key: str) -> tuple[list[dict[str, Any]], bool
         raise LucidError(502, "provider_failed", "Couldn't reach YouTube.") from error
     if reply.status_code == 403 and "commentsDisabled" in reply.text:
         return [], True
-    if reply.status_code == 403 and "quotaExceeded" in reply.text:
-        raise http.provider_error("youtube", 429)
     if reply.status_code >= 400:
         raise http.provider_error("youtube", reply.status_code, reply.text)
     comments = []

@@ -18,6 +18,7 @@ import anthropic
 import httpx
 
 from lucid_core import http
+from lucid_core.budget import Meter
 from lucid_core.config import get_settings
 from lucid_core.db import read_session
 from lucid_core.errors import LucidError
@@ -25,7 +26,7 @@ from lucid_core.keys import available_providers, require_key
 from lucid_core.models import UserSettings
 from lucid_core.money import text_tokens, token_cost
 
-GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:{action}"
 Schema = dict[str, Any]
 
 
@@ -200,10 +201,29 @@ def _price(model: Model, prompt_tokens: int) -> tuple[float, float]:
     return model.price
 
 
+@dataclass(frozen=True)
+class Reply:
+    """What a provider sent and will bill for. `problem` is set when the text is no use."""
+
+    text: str
+    tokens_in: int = 0
+    tokens_out: int = 0
+    problem: LucidError | None = None
+
+
 def complete_json(
-    user_id: str, model: Model, system: str, prompt: str, schema: Schema, max_tokens: int
+    user_id: str,
+    model: Model,
+    system: str,
+    prompt: str,
+    schema: Schema,
+    max_tokens: int,
+    meter: Meter,
 ) -> tuple[dict[str, Any], int]:
-    """Ask for JSON matching `schema`. Returns (data, cost in micro-USD)."""
+    """Ask for JSON matching `schema`. Returns (data, cost in micro-USD).
+
+    The cost goes on `meter` before the answer is checked: an unusable answer is billed too.
+    """
     call = {
         "gemini": _gemini,
         "anthropic": _anthropic,
@@ -212,17 +232,25 @@ def complete_json(
         "lmstudio": _local,
         "claude-cli": _claude_cli,
     }[model.provider]
-    text, tokens_in, tokens_out = call(user_id, model, system, prompt, schema, max_tokens)
+    reply = call(user_id, model, system, prompt, schema, max_tokens)
+    cost = token_cost(_price(model, reply.tokens_in), reply.tokens_in, reply.tokens_out)
+    meter.add(cost)
+    return parse_reply(reply, model), cost
+
+
+def parse_reply(reply: Reply, model: Model) -> dict[str, Any]:
+    if reply.problem:
+        raise reply.problem
     try:
-        data = json.loads(text)
+        data = json.loads(reply.text)
     except ValueError as error:
-        raise _bad_answer(model) from error
+        raise bad_answer(model) from error
     if not isinstance(data, dict):
-        raise _bad_answer(model)
-    return data, token_cost(_price(model, tokens_in), tokens_in, tokens_out)
+        raise bad_answer(model)
+    return data
 
 
-def _bad_answer(model: Model) -> LucidError:
+def bad_answer(model: Model) -> LucidError:
     return LucidError(
         502, "bad_answer", f"{model.label} sent an answer Lucid couldn't read. Try again."
     )
@@ -258,7 +286,7 @@ def gemini_generate(
     reply = http.request(
         "gemini",
         "POST",
-        GEMINI_URL.format(model=model),
+        GEMINI_URL.format(model=model, action="generateContent"),
         headers={"x-goog-api-key": key},
         json=body,
         timeout=300,
@@ -266,17 +294,17 @@ def gemini_generate(
     return reply.json()
 
 
-def gemini_text(reply: dict[str, Any], model: Model) -> tuple[str, int, int]:
+def gemini_text(reply: dict[str, Any], model: Model) -> Reply:
     usage = reply.get("usageMetadata", {})
     candidate = (reply.get("candidates") or [{}])[0]
-    finish = candidate.get("finishReason")
-    if finish == "MAX_TOKENS":
-        raise _too_long(model)
     text = "".join(p.get("text", "") for p in candidate.get("content", {}).get("parts", []))
-    if not text:
-        raise _refused(model)
+    problem = None
+    if candidate.get("finishReason") == "MAX_TOKENS":
+        problem = _too_long(model)
+    elif not text:
+        problem = _refused(model)
     tokens_out = usage.get("candidatesTokenCount", 0) + usage.get("thoughtsTokenCount", 0)
-    return text, usage.get("promptTokenCount", 0), tokens_out
+    return Reply(text, usage.get("promptTokenCount", 0), tokens_out, problem)
 
 
 def _gemini(user_id, model, system, prompt, schema, max_tokens):  # noqa: ANN001, ANN202
@@ -310,14 +338,12 @@ def _anthropic(user_id, model, system, prompt, schema, max_tokens):  # noqa: ANN
         raise http.provider_error("anthropic", error.status_code) from error
     except anthropic.APIConnectionError as error:
         raise LucidError(502, "provider_failed", "Couldn't reach Anthropic.") from error
-    if reply.stop_reason == "refusal":
-        raise _refused(model)
-    if reply.stop_reason == "max_tokens":
-        raise _too_long(model)
+    problem = None
     if reply.stop_reason != "end_turn":
-        raise _bad_answer(model)
+        kinds = {"refusal": _refused, "max_tokens": _too_long}
+        problem = kinds.get(reply.stop_reason or "", bad_answer)(model)
     text = "".join(block.text for block in reply.content if block.type == "text")
-    return text, reply.usage.input_tokens, reply.usage.output_tokens
+    return Reply(text, reply.usage.input_tokens, reply.usage.output_tokens, problem)
 
 
 def _openai(user_id, model, system, prompt, schema, max_tokens):  # noqa: ANN001, ANN202
@@ -344,13 +370,15 @@ def _openai(user_id, model, system, prompt, schema, max_tokens):  # noqa: ANN001
             },
         },
     ).json()
-    if reply.get("status") == "incomplete":
-        raise _too_long(model)
     content = [c for item in reply.get("output", []) for c in item.get("content") or []]
     text = "".join(c["text"] for c in content if c.get("type") == "output_text")
-    if not text:
-        raise _refused(model)
-    return text, reply["usage"]["input_tokens"], reply["usage"]["output_tokens"]
+    problem = None
+    if reply.get("status") == "incomplete":
+        problem = _too_long(model)
+    elif not text:
+        problem = _refused(model)
+    usage = reply.get("usage") or {}
+    return Reply(text, usage.get("input_tokens", 0), usage.get("output_tokens", 0), problem)
 
 
 def _local(user_id, model, system, prompt, schema, max_tokens):  # noqa: ANN001, ANN202
@@ -373,7 +401,7 @@ def _local(user_id, model, system, prompt, schema, max_tokens):  # noqa: ANN001,
             },
         },
     ).json()
-    return reply["choices"][0]["message"]["content"], 0, 0
+    return Reply(reply["choices"][0]["message"]["content"])
 
 
 def _claude_cli(user_id, model, system, prompt, schema, max_tokens):  # noqa: ANN001, ANN202, ARG001
@@ -412,4 +440,4 @@ def _claude_cli(user_id, model, system, prompt, schema, max_tokens):  # noqa: AN
             502, "provider_failed", "Claude Code failed. Run `claude` once to check its sign-in."
         )
     structured = reply.get("structured_output")
-    return json.dumps(structured) if structured else reply.get("result", ""), 0, 0
+    return Reply(json.dumps(structured) if structured else reply.get("result", ""))

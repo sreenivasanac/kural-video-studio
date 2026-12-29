@@ -230,22 +230,3 @@ def waveform(source: Path) -> dict[str, Any]:
         peaks.append(max(max(samples), -min(samples)) if samples else 0)
     process.wait()
     return bars_from_peaks(peaks)
-
-
-def waveform_from_speech(spoken: list[dict[str, Any]], duration: float) -> dict[str, Any]:
-    """Stand-in when we have no sound (YouTube videos read by Gemini): how much is said, when.
-
-    `spoken` is timed words when we have them, which show pauses that whole paragraphs hide.
-    """
-    totals = [0.0] * BARS
-    if duration > 0:
-        for part in spoken:
-            low = min(BARS - 1, int(part["start"] / duration * BARS))
-            high = min(BARS - 1, int(part["end"] / duration * BARS))
-            for n in range(low, high + 1):
-                totals[n] += len(part["text"]) / (high - low + 1)
-    top = max(totals) or 1
-    return {
-        "source": "transcript",
-        "bars": [{"level": round(9 * t / top), "pause": False} for t in totals],
-    }

@@ -136,9 +136,10 @@ def excerpt(talk: dict[str, Any], audio: Path | None) -> tuple[Any, int]:
             4000,
             mediaResolution="MEDIA_RESOLUTION_LOW",
         )
-        text, tokens_in, tokens_out = transcribe.gemini_text(reply, LISTENER)
-        job.charge(transcribe.token_cost(LISTENER.price, tokens_in, tokens_out))
-        segments = transcribe.window_segments(json.loads(text)["segments"], start, end)
+        answer = transcribe.gemini_text(reply, LISTENER)
+        job.charge(transcribe.token_cost(LISTENER.price, answer.tokens_in, answer.tokens_out))
+        said = transcribe.parse_reply(answer, LISTENER)["segments"]
+        segments = transcribe.window_segments(said, start, end)
         result, shift = transcribe.Result("gemini-url", "en", segments), 0
     # Short paragraphs read better in a 45-second excerpt.
     words = result.words or result.paragraphs
@@ -182,7 +183,19 @@ def build(talk: dict[str, Any]) -> dict[str, Any]:
     title, made = f"{talk['label']} ({talk['speaker']})", []
 
     def write(prompt: str, schema: dict[str, Any], tokens: int) -> tuple[Any, int]:
-        return complete_json(NOBODY, WRITER, analysis.SYSTEM, prompt, schema, tokens)
+        return complete_json(NOBODY, WRITER, analysis.SYSTEM, prompt, schema, tokens, Meter())
+
+    def mark(style: str) -> dict[str, Any]:
+        """The insights with 2 to 4 highlights in every point."""
+        meter, groups = Meter(), insights[style]["groups"]
+        found, source = step(
+            f"{video_id}.{style}-highlights",
+            WRITER.provider,
+            WRITER.name,
+            lambda: (analysis.check_highlights(NOBODY, WRITER, groups, meter), meter.spent),
+        )
+        made.append(source)
+        return {"groups": found}
 
     raw, source = step(
         f"{video_id}.overview",
@@ -210,6 +223,7 @@ def build(talk: dict[str, Any]) -> dict[str, Any]:
         )
         made.append(source)
         insights[style] = {"groups": analysis._groups(raw["groups"], starts)}
+    insights = {style: mark(style) for style in insights}
 
     engine = (
         ("sarvam", transcribe.SARVAM_MODEL)
@@ -230,9 +244,12 @@ def build(talk: dict[str, Any]) -> dict[str, Any]:
             made.append(source)
 
     duration = talk["duration_sec"]
-    # Without the audio, the strip shows how densely people speak, from the caption timings.
-    wave = media.waveform(audio) if audio else media.waveform_from_speech(words, duration)
-    made.append({"step": "waveform", "source": "audio" if audio else "caption timings"})
+    if audio is None:
+        sys.exit(
+            f"{video_id}: the strip is drawn from the real sound. Try again when it downloads."
+        )
+    wave = media.waveform(audio)
+    made.append({"step": "waveform", "source": "audio"})
     start, end = talk["excerpt"]
     return {
         **{k: talk[k] for k in ("video_id", "label", "speaker", "language", "native_lang")},

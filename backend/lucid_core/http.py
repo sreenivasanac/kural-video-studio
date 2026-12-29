@@ -30,6 +30,8 @@ def client(timeout: float = 30) -> httpx.Client:
 def provider_error(provider: str, status: int, detail: str = "") -> LucidError:
     """Plain-English error for a failed provider call. Never include keys or signed URLs."""
     name = NAMES.get(provider, provider)
+    if "quotaExceeded" in detail:
+        status = 429  # YouTube sends 403 for this, which otherwise means a bad key
     if status in (401, 403) or "API_KEY_INVALID" in detail:
         return LucidError(
             424,

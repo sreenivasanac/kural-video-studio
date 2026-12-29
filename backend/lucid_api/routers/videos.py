@@ -29,7 +29,7 @@ from lucid_core import analysis, budget, jobs, pipeline, youtube
 from lucid_core.config import get_settings
 from lucid_core.db import read_session, write_session
 from lucid_core.errors import LucidError, not_found
-from lucid_core.keys import available_providers, find_key
+from lucid_core.keys import find_key
 from lucid_core.llm import Model, estimate, find_model
 from lucid_core.models import (
     ChannelPreset,
@@ -155,25 +155,6 @@ def pick_model(user_id: str, model_id: str | None) -> Model:
     return find_model(model_id)
 
 
-def _plan(
-    user_id: str,
-    engine: str,
-    platform: str,
-    duration: float,
-    indic: bool,
-    model: Model,
-    has_media: bool,
-) -> tuple[list[str], int]:
-    """(engines to try, estimate for reading the video and writing the overview)"""
-    engines = pipeline.plan_engines(
-        engine, platform, duration, indic, available_providers(user_id), has_media
-    )
-    cost = pipeline.estimate_transcript(engines, model, duration) + pipeline.estimate_reading(
-        model, duration
-    )
-    return engines, cost
-
-
 def _find_existing(user_id: str, ref: SourceRef) -> Video | None:
     with read_session() as session:
         return session.scalar(
@@ -202,7 +183,9 @@ def estimate_video(body: EstimateIn, user: CurrentUser) -> EstimateOut:
     _check_length(info)
     model = pick_model(user.id, body.model_id)
     indic = pipeline.guess_language(user.id, info.title, info.channel) is not None
-    _, cost = _plan(user.id, body.engine, ref.platform, info.duration_sec, indic, model, False)
+    _, cost = pipeline.plan_job(
+        user.id, body.engine, ref.platform, info.duration_sec, indic, model, False
+    )
     settings = get_settings()
     with read_session() as session:
         spent = budget.month_spend(session, user.id)
@@ -233,7 +216,7 @@ def ingest(body: IngestIn, user: CurrentUser) -> IngestOut:
         return _save_unreadable_post(user.id, ref, error)
     _check_length(info)
     language = pipeline.guess_language(user.id, info.title, info.channel)
-    engines, cost = _plan(
+    params, cost = pipeline.plan_job(
         user.id, body.engine, ref.platform, info.duration_sec, language is not None, model, False
     )
     with write_session() as session:
@@ -244,8 +227,8 @@ def ingest(body: IngestIn, user: CurrentUser) -> IngestOut:
             session,
             video,
             "ingest",
-            {"engines": engines, "model_id": model.id},
-            engines[0],
+            params,
+            params["engines"][0],
             cost,
             body.confirmed_max_micro_usd,
         )
@@ -301,24 +284,29 @@ def list_videos(
     cards = []
     for row in rows:
         card = VideoCard.model_validate(row, from_attributes=True)
-        card.match = matches.get(row.id)
+        card.match, card.match_script = matches.get(row.id, (None, None))
         cards.append(card)
     return cards
 
 
-def _search_transcripts(session: Session, user_id: str, words: str) -> dict[str, str]:
-    """First matching line per video. The trigram index needs 3 characters, so shorter searches scan."""
+def _search_transcripts(
+    session: Session, user_id: str, words: str
+) -> dict[str, tuple[str, Script]]:
+    """First matching line per video and its script, as spoken if possible. The trigram index needs
+    3 characters, so shorter searches scan. The other scripts only show on talks with a language."""
     if len(words) >= 3:
         where, value = "transcript_fts MATCH ?", '"' + words.replace('"', '""') + '"'
     else:
         escaped = words.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         where, value = "text LIKE ? ESCAPE '\\'", f"%{escaped}%"
     rows = session.connection().exec_driver_sql(
-        f"SELECT f.video_id, f.text FROM transcript_fts f JOIN videos v ON v.id = f.video_id "
-        f"WHERE v.user_id = ? AND {where} ORDER BY f.seq DESC",
+        f"SELECT f.video_id, f.text, f.script FROM transcript_fts f "
+        f"JOIN videos v ON v.id = f.video_id WHERE v.user_id = ? AND {where} "
+        f"AND (f.script = 'codemix' OR v.native_lang IS NOT NULL) "
+        f"ORDER BY f.script = 'codemix', f.seq DESC",
         (user_id, value),
     )
-    return {video_id: text for video_id, text in rows}
+    return {video_id: (text, script) for video_id, text, script in rows}
 
 
 @router.get("/{video_id}")
@@ -337,6 +325,8 @@ def get_video(video_id: str, user: CurrentUser) -> VideoOut:
     summary = analysis.latest(video_id, "summary", "")
     insights = analysis.latest(video_id, "insights", "insightful")
     card = VideoCard.model_validate(video, from_attributes=True)
+    # Early versions also saved bars guessed from the text. Only measured sound is shown.
+    measured = video.waveform and video.waveform["source"] == "audio"
     return VideoOut(
         **card.model_dump(),
         embeddable=video.embeddable,
@@ -345,7 +335,7 @@ def get_video(video_id: str, user: CurrentUser) -> VideoOut:
         indic_override=video.indic_override,
         error_code=video.error_code,
         error_message=video.error_message,
-        waveform=Waveform.model_validate(video.waveform) if video.waveform else None,
+        waveform=Waveform.model_validate(video.waveform) if measured else None,
         transcript=TranscriptOut.model_validate(transcript, from_attributes=True)
         if transcript
         else None,
@@ -421,15 +411,13 @@ def transcribe_again(video_id: str, body: TranscribeIn, user: CurrentUser) -> In
         raise LucidError(
             422, "needs_upload", "Upload the video file first so Lucid can listen to it."
         )
-    engines, cost = _plan(
+    params, cost = pipeline.plan_job(
         user.id, body.engine, video.platform, video.duration_sec, video.indic_mode, model, has_media
     )
     with write_session() as session:
         row = own_video(session, video_id, user.id)
-        params = {"engines": engines, "model_id": model.id}
-        job = jobs.enqueue(
-            session, row, "transcribe", params, engines[0], cost, body.confirmed_max_micro_usd
-        )
+        provider, agreed = params["engines"][0], body.confirmed_max_micro_usd
+        job = jobs.enqueue(session, row, "transcribe", params, provider, cost, agreed)
     return IngestOut(video_id=video_id, job_id=job.id, duplicate=False)
 
 
@@ -463,11 +451,11 @@ def _make(user_id: str, video: Video, model: Model, body: AnalyzeIn) -> dict[str
     if overview:
         prompt, tokens = (
             analysis.overview_prompt(video.title, video.channel, transcript),
-            analysis.OVERVIEW_TOKENS,
+            analysis.OVERVIEW_TOKENS + analysis.MARK_RESERVE,
         )
     else:
         prompt = analysis.insights_prompt(video.title, transcript, body.style, body.focus)
-        tokens = analysis.INSIGHT_TOKENS
+        tokens = analysis.INSIGHT_TOKENS + analysis.MARK_RESERVE
     cost = estimate(model, analysis.SYSTEM + prompt, tokens)
     with budget.paid(
         user_id, "analyze", model.provider, cost, body.confirmed_max_micro_usd

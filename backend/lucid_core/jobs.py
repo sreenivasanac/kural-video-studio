@@ -72,6 +72,19 @@ def enqueue(
     return job
 
 
+def _still_to_pay(session: Session, job: Job) -> int:
+    """The estimate, minus the part of the transcript a retry can pick up without paying again.
+
+    Money already spent doesn't count by itself: a transcription that failed starts from nothing."""
+    transcript, state = session.get(Transcript, job.video_id), job.provider_state or {}
+    if (transcript and transcript.job_id == job.id) or state.get("started"):
+        kept = 1.0
+    else:
+        kept = len(state.get("windows", ())) / state.get("of", 1)
+    reading = job.params.get("reading_micro_usd", job.estimated_micro_usd)
+    return job.estimated_micro_usd - int(max(0, job.estimated_micro_usd - reading) * kept)
+
+
 def requeue(session: Session, job: Job, confirmed_max: int | None) -> None:
     """Try a failed job again. Steps it already paid for are kept, so only the rest is reserved."""
     if job.status not in ("failed", "cancelled"):
@@ -79,13 +92,12 @@ def requeue(session: Session, job: Job, confirmed_max: int | None) -> None:
     video = session.get_one(Video, job.video_id)
     if session.scalar(select(Job).where(Job.video_id == video.id, Job.status.in_(ACTIVE))):
         raise LucidError(409, "busy", "Lucid is already working on this video.")
-    remaining = max(0, job.estimated_micro_usd - job.actual_micro_usd)
     budget.reserve(
         session,
         job.user_id,
         "retry",
         job.kind,
-        remaining,
+        _still_to_pay(session, job),
         confirmed_max=confirmed_max,
         job_id=job.id,
     )
@@ -161,6 +173,27 @@ def add_charge(job_id: str, worker_id: str, micro: int) -> None:
         _own(session, job_id, worker_id).actual_micro_usd += micro
 
 
+def _unsettled(session: Session, job: Job) -> int:
+    """What this run has spent. Earlier runs of the same job are settled already."""
+    settled = session.scalar(
+        select(func.coalesce(func.sum(UsageLedger.actual_micro_usd), 0)).where(
+            UsageLedger.job_id == job.id, UsageLedger.status == "settled"
+        )
+    )
+    return job.actual_micro_usd - int(settled or 0)
+
+
+def room(job_id: str) -> int:
+    """How much of the running job's reservation is left."""
+    with read_session() as session:
+        held = session.scalar(
+            select(func.coalesce(func.sum(UsageLedger.estimated_micro_usd), 0)).where(
+                UsageLedger.job_id == job_id, UsageLedger.status == "reserved"
+            )
+        )
+        return int(held or 0) - _unsettled(session, session.get_one(Job, job_id))
+
+
 def save_checkpoint(
     job_id: str, worker_id: str, provider_job_id: str | None, state: dict[str, Any]
 ) -> None:
@@ -182,12 +215,7 @@ def _finish(
     video.status = "ready" if session.get(Transcript, video.id) else "failed"
     video.error_code, video.error_message = code, message
 
-    already = session.scalar(
-        select(func.coalesce(func.sum(UsageLedger.actual_micro_usd), 0)).where(
-            UsageLedger.job_id == job.id, UsageLedger.status == "settled"
-        )
-    )
-    spent = job.actual_micro_usd - int(already or 0)
+    spent = _unsettled(session, job)
     session.execute(
         update(UsageLedger)
         .where(UsageLedger.job_id == job.id, UsageLedger.status == "reserved")

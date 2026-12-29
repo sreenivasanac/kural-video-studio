@@ -4,6 +4,7 @@ import httpx
 import pytest
 from sqlalchemy import func, select
 from world import (
+    COUNT,
     GEMINI,
     SARVAM,
     YT_API,
@@ -17,7 +18,15 @@ from world import (
 
 from lucid_core import jobs, pipeline, transcribe
 from lucid_core.db import read_session, write_session
-from lucid_core.models import Analysis, CommentsCache, Job, JobEvent, UsageLedger, Video
+from lucid_core.models import (
+    Analysis,
+    CommentsCache,
+    Job,
+    JobEvent,
+    MediaArtifact,
+    UsageLedger,
+    Video,
+)
 
 X_URL = "https://x.com/GoogleDeepMind/status/2136144985380864079"
 
@@ -84,10 +93,10 @@ def test_same_link_opens_the_saved_video(studio, work):
     assert forced["video_id"] == first["video_id"] and forced["job_id"]
 
 
-def test_tamil_talk_goes_to_sarvam_once_and_stays_tamil(studio, web, work):
+def test_tamil_talk_read_by_sarvam_is_heard_once_and_stays_tamil(studio, web, work):
     web.on("GET", f"{YT_API}/videos", video_item("Thiruppavai pasuram 11"))
     batch = SarvamBatch(web)
-    video_id = ingest(studio).json()["video_id"]
+    video_id = ingest(studio, engine="sarvam").json()["video_id"]
     work()
     video = studio.get(f"/api/videos/{video_id}").json()
     assert video["transcript"]["engine"] == "sarvam"
@@ -115,11 +124,14 @@ def test_a_tamil_word_in_the_title_alone_does_not_stick(studio, web, work):
     assert studio.get(f"/api/videos/{video_id}").json()["native_lang"] is None
 
 
-def test_blocked_download_falls_back_to_gemini(studio, web, work, clips, monkeypatch):
+def test_tamil_talk_on_a_blocked_server_is_read_without_trying_a_download(
+    studio, web, work, clips, monkeypatch
+):
     web.on("GET", f"{YT_API}/videos", video_item("Thiruppavai pasuram 11"))
-    fake_downloads(monkeypatch, clips, blocked=True)
+    asked = fake_downloads(monkeypatch, clips, blocked=True)
     video_id = ingest(studio).json()["video_id"]
     work()
+    assert asked == []
     assert studio.get(f"/api/videos/{video_id}").json()["transcript"]["engine"] == "gemini-url"
 
 
@@ -167,6 +179,7 @@ def test_x_post_without_a_video_still_gets_a_page(studio):
     [
         ({"items": []}, "deleted"),
         (video_item(status__privacyStatus="private"), "private"),
+        (video_item(status__privacyStatus="unlisted"), "unlisted"),
         (
             video_item(contentDetails__contentRating={"ytRating": "ytAgeRestricted"}),
             "age_restricted",
@@ -197,6 +210,25 @@ def test_silence_is_explained(studio, web, work):
     video_id = ingest(studio).json()["video_id"]
     work()
     assert studio.get(f"/api/videos/{video_id}").json()["error_code"] == "no_speech"
+
+
+@pytest.mark.parametrize(
+    ("providers", "indic", "expected"),
+    [
+        ({"gemini", "sarvam"}, True, ["gemini-url", "sarvam", "captions"]),
+        ({"gemini", "sarvam"}, False, ["gemini-url", "captions", "sarvam"]),
+        ({"sarvam"}, True, ["sarvam", "captions"]),
+    ],
+)
+def test_youtube_links_try_gemini_first(providers, indic, expected):
+    assert pipeline.plan_engines("auto", "youtube", 911, indic, providers, False) == expected
+
+
+def test_a_file_we_already_have_goes_to_sarvam_first_when_indic():
+    both = {"gemini", "sarvam"}
+    assert pipeline.plan_engines("auto", "upload", 911, True, both, True)[0] == "sarvam"
+    # YouTube captions can't exist for a file, so that choice means automatic.
+    assert pipeline.plan_engines("captions", "upload", 911, False, both, True)[0] == "gemini-audio"
 
 
 def test_missing_keys_are_named(web, clips, monkeypatch, api):
@@ -232,7 +264,7 @@ class Killed(BaseException):
 def test_worker_killed_while_sarvam_works_resumes_the_same_paid_job(studio, web, work):
     web.on("GET", f"{YT_API}/videos", video_item("Thiruppavai pasuram 11"))
     batch = SarvamBatch(web)
-    video_id = ingest(studio).json()["video_id"]
+    video_id = ingest(studio, engine="sarvam").json()["video_id"]
 
     def die():
         if batch.started:
@@ -282,7 +314,7 @@ def test_retry_keeps_what_was_paid_for(studio, web, work):
     web.on("GET", f"{YT_API}/videos", video_item("Thiruppavai pasuram 11"))
     batch = SarvamBatch(web)
     web.on("POST", GEMINI, httpx.Response(500))
-    made = ingest(studio).json()
+    made = ingest(studio, engine="sarvam").json()
     work()
     video = studio.get(f"/api/videos/{made['video_id']}").json()
     assert (video["status"], video["job"]["status"]) == ("ready", "failed")  # transcript is there
@@ -356,25 +388,54 @@ def test_quiet_stream_sends_heartbeats(studio, settings, monkeypatch):
 # Thirty-day rule --------------------------------------------------------------------------------
 
 
-def test_youtube_api_data_is_gone_after_31_days(studio, web, work, monkeypatch):
+def a_month_later(monkeypatch):
+    later = int(time.time()) + 31 * 86400
+    monkeypatch.setattr(pipeline, "now", lambda: later)
+    pipeline.prune()
+    return later
+
+
+def test_youtube_api_data_is_fetched_afresh_after_31_days(studio, web, work, monkeypatch):
     video_id = ingest(studio).json()["video_id"]
     work()
     pipeline.prune()
     assert studio.get(f"/api/videos/{video_id}").json()["title"] == "Machine learning talk"
 
-    later = int(time.time()) + 31 * 86400
-    monkeypatch.setattr(pipeline, "now", lambda: later)
-    pipeline.prune()
+    web.on("GET", f"{YT_API}/videos", video_item("New title", status__embeddable=False))
+    later = a_month_later(monkeypatch)
     with read_session() as session:
         assert session.scalar(select(func.count()).select_from(CommentsCache)) == 0
         assert not session.scalars(select(Analysis).where(Analysis.kind == "comments")).all()
+        video = session.get(Video, video_id)
+        assert (video.title, video.embeddable) == ("New title", False)
+        assert video.metadata_expires_at == later + 30 * 86400
+    assert studio.get(f"/api/videos/{video_id}").json()["transcript"]  # our own work stays
+
+
+@pytest.mark.parametrize("measured", [False, True])
+def test_youtube_api_data_that_cannot_be_refreshed_is_dropped(studio, web, monkeypatch, measured):
+    web.on("GET", f"{YT_API}/videos", video_item(duration="PT90S", status__embeddable=False))
+    video_id = ingest(studio).json()["video_id"]
+    if measured:
+        with write_session() as session:
+            row = {"kind": "audio", "mime_type": "audio/mpeg", "file_path": "x", "sha256": "x"}
+            user_id = session.get(Video, video_id).user_id
+            session.add(
+                MediaArtifact(
+                    user_id=user_id, video_id=video_id, size_bytes=1, duration_ms=88_000, **row
+                )
+            )
+    web.on("GET", f"{YT_API}/videos", httpx.Response(500))
+    a_month_later(monkeypatch)
+    with read_session() as session:
         video = session.get(Video, video_id)
         assert (video.title, video.description, video.metadata_expires_at) == (
             "oEmbed title",
             "",
             None,
         )
-    assert studio.get(f"/api/videos/{video_id}").json()["transcript"]  # our own work stays
+        # Our own file still says how long it is, and oEmbed only describes embeddable videos.
+        assert (video.duration_sec, video.embeddable) == (88 if measured else 0, True)
 
 
 def test_comments_states(studio, web, work):
@@ -410,3 +471,206 @@ def test_gemini_windows_accept_absolute_and_window_relative_times():
         {"start": "1:00", "text": "back"},
     ]
     assert [s["start"] for s in transcribe.window_segments(messy, 0, 600)] == [540, 540]
+
+
+# Money: retries, partial failures and resuming ---------------------------------------------------
+
+
+def spend_already(micro):
+    from lucid_core.budget import month_key
+
+    with write_session() as session:
+        user_id = session.scalar(select(Video.user_id))
+        session.add(
+            UsageLedger(
+                user_id=user_id, endpoint="x", provider="x", status="settled", month_ym=month_key(),
+                estimated_micro_usd=micro, actual_micro_usd=micro,
+            )
+        )  # fmt: skip
+
+
+def test_retry_after_sarvam_failed_reserves_a_whole_new_transcription(studio, web, work):
+    web.on("GET", f"{YT_API}/videos", video_item("Thiruppavai", duration="PT1H"))
+    batch = SarvamBatch(web)
+    agreed = code_detail(ingest(studio, engine="sarvam"))["estimated_micro_usd"]
+    made = ingest(studio, engine="sarvam", confirmed_max_micro_usd=agreed).json()
+    batch.on_status = lambda: setattr(batch, "state", "Failed" if batch.started else "Accepted")
+    work()
+    assert (batch.created, batch.started) == (1, 1)
+
+    retry = f"/api/jobs/{made['job_id']}/retry"
+    asked = studio.post(retry, json={})
+    assert code(asked) == "needs_confirmation"
+    assert code_detail(asked)["estimated_micro_usd"] == agreed
+    spend_already(14_664_280)
+    assert code(studio.post(retry, json={"confirmed_max_micro_usd": agreed})) == "over_cap"
+    assert batch.created == 1
+
+
+def code_detail(reply):
+    return reply.json()["detail"]
+
+
+def test_retry_while_sarvam_still_works_reserves_only_the_reading(studio, web, work, monkeypatch):
+    web.on("GET", f"{YT_API}/videos", video_item("Thiruppavai", duration="PT1H"))
+    batch = SarvamBatch(web)
+    agreed = code_detail(ingest(studio, engine="sarvam"))["estimated_micro_usd"]
+    made = ingest(studio, engine="sarvam", confirmed_max_micro_usd=agreed).json()
+    monkeypatch.setattr(transcribe, "SARVAM_GIVE_UP_SEC", -1)
+    batch.on_status = lambda: setattr(batch, "state", "Running" if batch.started else "Accepted")
+    work()
+    assert studio.get(f"/api/jobs/{made['job_id']}").json()["error_code"] == "provider_timeout"
+    assert studio.post(f"/api/jobs/{made['job_id']}/retry", json={}).status_code == 202
+    monkeypatch.setattr(transcribe, "SARVAM_GIVE_UP_SEC", 60)
+    batch.on_status = lambda: setattr(batch, "state", "Completed")
+    work()
+    assert studio.get(f"/api/jobs/{made['job_id']}").json()["status"] == "done"
+    assert (batch.created, batch.started) == (1, 1)
+
+
+def test_a_fallback_never_spends_more_than_was_agreed(studio, web, work, clips):
+    """Sarvam takes the money and fails: Gemini isn't paid on top without asking."""
+    batch = SarvamBatch(web)
+    video_id = ingest(studio, X_URL).json()["video_id"]
+    with write_session() as session:
+        video = session.get(Video, video_id)
+        user_id, video.platform = video.user_id, "upload"
+        import shutil
+
+        from lucid_core import media
+
+        media.get_settings().media_dir.mkdir(exist_ok=True)
+        copy = shutil.copy(clips["talk"], media.get_settings().media_dir / "copy.mp3")
+        media.store_artifact(session, user_id, video_id, pipeline.Path(copy))
+        video.native_lang, video.indic_mode, video.duration_sec = "ta", True, 40
+    made = studio.post(f"/api/videos/{video_id}/transcribe", json={}).json()
+    with read_session() as session:
+        assert session.get(Job, made["job_id"]).params["engines"] == ["sarvam", "gemini-audio"]
+    batch.on_status = lambda: setattr(batch, "state", "Failed" if batch.started else "Accepted")
+    work()
+    assert studio.get(f"/api/jobs/{made['job_id']}").json()["error_code"] == "provider_failed"
+    assert web.calls(GEMINI) == []
+
+
+def test_every_gemini_window_is_paid_and_kept_when_one_fails(studio, web, work):
+    from fakes import gemini_reply
+    from world import gemini
+
+    asked = []
+
+    def answer(cut_off):
+        def reply(request):
+            import json
+
+            part = json.loads(request.content)["contents"][0]["parts"][0]
+            if "fileData" not in part:
+                return gemini(request)
+            start = part["videoMetadata"]["startOffset"]
+            asked.append(start)
+            made = {"language": "en", "segments": [{"start": "00:01", "text": "Hello."}]}
+            return gemini_reply(made, finish="MAX_TOKENS" if cut_off and start == "0s" else "STOP")
+
+        return reply
+
+    web.on("GET", f"{YT_API}/videos", video_item(duration="PT1H"))
+    web.on("POST", GEMINI, answer(cut_off=True))
+    made = ingest(studio, engine="gemini").json()
+    work()
+    with read_session() as session:
+        assert sorted(session.scalar(select(Job)).provider_state["windows"]) == ["1", "2"]
+    assert ledger() == [("ingest", "settled", 3 * 550)]
+    assert sorted(asked) == ["0s", "1200s", "2400s"]
+
+    web.on("POST", GEMINI, answer(cut_off=False))
+    studio.post(f"/api/jobs/{made['job_id']}/retry", json={})
+    with read_session() as session:
+        [first, retry] = session.scalars(select(UsageLedger).order_by(UsageLedger.created_at, UsageLedger.endpoint)).all()  # fmt: skip
+        assert 0 < retry.estimated_micro_usd < first.estimated_micro_usd
+    work()
+    assert asked[3:] == ["0s"]
+    assert studio.get(f"/api/jobs/{made['job_id']}").json()["status"] == "done"
+
+
+def test_reclaimed_sarvam_job_does_not_need_the_download_again(
+    studio, web, work, clips, monkeypatch
+):
+    web.on("GET", f"{YT_API}/videos", video_item("Thiruppavai pasuram 11"))
+    batch = SarvamBatch(web)
+    video_id = ingest(studio, engine="sarvam").json()["video_id"]
+
+    def die():
+        if batch.started:
+            raise Killed
+
+    batch.on_status = die
+    with pytest.raises(Killed):
+        work("worker-1")
+    asked = fake_downloads(monkeypatch, clips, blocked=True)
+    batch.on_status = lambda: None
+    expire_lease()
+    work("worker-2")
+    assert studio.get(f"/api/videos/{video_id}").json()["status"] == "ready"
+    assert asked == [] and batch.created == 1
+
+
+def test_short_talk_uses_sarvams_direct_call(studio, web, work, clips, monkeypatch):
+    from lucid_core import media, ytdlp
+
+    def short(_url, folder):
+        folder.mkdir(parents=True)
+        return media.speech_audio(clips["talk"], folder / "short.mp3", 0, 20)
+
+    monkeypatch.setattr(ytdlp, "download_audio", short)
+    video_id = ingest(studio, engine="sarvam").json()["video_id"]
+    work()
+    assert studio.get(f"/api/videos/{video_id}").json()["transcript"]["engine"] == "sarvam"
+    [call] = web.calls(SARVAM)
+    assert b"codemix" in call.content and b"saaras:v4" in call.content
+    # 20 s at 5,167 per minute (the MP3 is a few ms longer), one overview, one comments summary
+    [(_, status, spent)] = ledger()
+    assert status == "settled" and 1723 <= spent - 2 * 550 <= 1735
+
+
+# Without a YouTube key ----------------------------------------------------------------------------
+
+
+@pytest.fixture
+def keyless(keys, monkeypatch, studio):
+    from lucid_core.config import get_settings
+
+    get_settings().provider_keys["youtube"] = ""
+    return studio
+
+
+def test_a_blocked_server_without_a_youtube_key_still_reads_public_links(
+    keyless, web, work, clips, monkeypatch
+):
+    fake_downloads(monkeypatch, clips, blocked=True)
+    video_id = ingest(keyless).json()["video_id"]
+    work()
+    video = keyless.get(f"/api/videos/{video_id}").json()
+    assert (video["title"], video["duration_sec"]) == ("oEmbed title", 911)
+    assert video["transcript"]["engine"] == "gemini-url"
+
+
+def test_without_any_way_to_learn_the_length_nothing_is_spent(keyless, web, clips, monkeypatch):
+    web.on("POST", COUNT, httpx.Response(400))
+    fake_downloads(monkeypatch, clips, blocked=True)
+    assert code(ingest(keyless)) == "blocked"
+    fake_downloads(monkeypatch, clips, metadata={"title": "Talk"})
+    assert code(ingest(keyless)) == "not_ready"
+    fake_downloads(monkeypatch, clips, metadata={"title": "T", "duration": 9, "availability": "unlisted"})  # fmt: skip
+    assert code(ingest(keyless)) == "unlisted"
+    assert ledger() == []
+
+
+def test_a_used_up_youtube_quota_does_not_blame_the_key(studio, web):
+    quota = {"error": {"errors": [{"reason": "quotaExceeded"}]}}
+    web.on("GET", f"{YT_API}/videos", httpx.Response(403, json=quota))
+    assert code(ingest(studio)) == "quota"
+
+
+def test_no_sound_was_measured_so_no_bars_are_drawn(studio, work):
+    video_id = ingest(studio).json()["video_id"]
+    work()
+    assert studio.get(f"/api/videos/{video_id}").json()["waveform"] is None

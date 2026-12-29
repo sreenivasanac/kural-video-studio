@@ -656,7 +656,23 @@
         {
          "spans": [
           {
-           "text": "The cowherd is generous to calves yet fierce toward those who obstruct him, and the speaker reads both as the Lord's qualities.",
+           "text": "The cowherd is ",
+           "kind": "plain"
+          },
+          {
+           "text": "generous to calves",
+           "kind": "key"
+          },
+          {
+           "text": " yet ",
+           "kind": "plain"
+          },
+          {
+           "text": "fierce toward those who obstruct him",
+           "kind": "key"
+          },
+          {
+           "text": ", and the speaker reads both as the Lord's qualities.",
            "kind": "plain"
           }
          ],
@@ -670,7 +686,15 @@
            "kind": "key"
           },
           {
-           "text": " to show that righteousness can win even on enemy ground.",
+           "text": " to show that ",
+           "kind": "plain"
+          },
+          {
+           "text": "righteousness can win even on enemy ground",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -685,7 +709,23 @@
         {
          "spans": [
           {
-           "text": "The land of Kurukshetra was made holy so that even one who attempts wrong is ended, which is why it became Dharmakshetra.",
+           "text": "The land of Kurukshetra was made holy so that ",
+           "kind": "plain"
+          },
+          {
+           "text": "even one who attempts wrong is ended",
+           "kind": "key"
+          },
+          {
+           "text": ", which is why it became ",
+           "kind": "plain"
+          },
+          {
+           "text": "Dharmakshetra",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -700,7 +740,15 @@
         {
          "spans": [
           {
-           "text": "Andal's core message is that the friend should join the group and ",
+           "text": "Andal's core message is that the friend should ",
+           "kind": "plain"
+          },
+          {
+           "text": "join the group",
+           "kind": "key"
+          },
+          {
+           "text": " and ",
            "kind": "plain"
           },
           {
@@ -727,12 +775,20 @@
         {
          "spans": [
           {
-           "text": "Andal uses this pasuram to wake a friend who is a rich man's daughter and urge her to join the others. ",
+           "text": "Andal uses this pasuram to wake a friend who is a rich man's daughter and urge her to ",
+           "kind": "plain"
+          },
+          {
+           "text": "join the others",
+           "kind": "key"
+          },
+          {
+           "text": ". ",
            "kind": "plain"
           },
           {
            "text": "Join us and sing the praises of the Lord together",
-           "kind": "key"
+           "kind": "quote"
           },
           {
            "text": ", she says.",
@@ -745,7 +801,31 @@
         {
          "spans": [
           {
-           "text": "The speaker says the friend should stop sulking and speaking in a sulky way, and come out to sing.",
+           "text": "The speaker says the friend should ",
+           "kind": "plain"
+          },
+          {
+           "text": "stop sulking",
+           "kind": "key"
+          },
+          {
+           "text": " and ",
+           "kind": "plain"
+          },
+          {
+           "text": "speaking in a sulky way",
+           "kind": "quote"
+          },
+          {
+           "text": ", and ",
+           "kind": "plain"
+          },
+          {
+           "text": "come out to sing",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -760,11 +840,19 @@
         {
          "spans": [
           {
-           "text": "The speaker describes a rich man who lets the calves drink their share of milk before taking the rest. ",
+           "text": "The speaker describes a rich man who lets the calves drink their share of milk before taking the rest. This shows ",
            "kind": "plain"
           },
           {
-           "text": "This shows generosity and a humane nature",
+           "text": "generosity",
+           "kind": "key"
+          },
+          {
+           "text": " and a ",
+           "kind": "plain"
+          },
+          {
+           "text": "humane nature",
            "kind": "key"
           },
           {
@@ -778,7 +866,23 @@
         {
          "spans": [
           {
-           "text": "The same man is firm with anyone who blocks his progress and goes to them, which the speaker links to Rama's conduct.",
+           "text": "The same man is ",
+           "kind": "plain"
+          },
+          {
+           "text": "firm with anyone who blocks his progress",
+           "kind": "key"
+          },
+          {
+           "text": " and goes to them, which the speaker links to ",
+           "kind": "plain"
+          },
+          {
+           "text": "Rama's conduct",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -793,7 +897,31 @@
         {
          "spans": [
           {
-           "text": "The speaker tells how Kurukshetra became Dharmakshetra. Kasyapa received the land from Parashurama, and a male snake that tried to break the holy ground was killed.",
+           "text": "The speaker tells how ",
+           "kind": "plain"
+          },
+          {
+           "text": "Kurukshetra became Dharmakshetra",
+           "kind": "key"
+          },
+          {
+           "text": ". ",
+           "kind": "plain"
+          },
+          {
+           "text": "Kasyapa received the land from Parashurama",
+           "kind": "key"
+          },
+          {
+           "text": ", and ",
+           "kind": "plain"
+          },
+          {
+           "text": "a male snake that tried to break the holy ground was killed",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -808,15 +936,23 @@
         {
          "spans": [
           {
-           "text": "The speaker says each generation should discuss, read and enjoy Rama, and ",
+           "text": "The speaker says each generation should ",
            "kind": "plain"
           },
           {
-           "text": "live by the ideals with which Lord Rama lived",
+           "text": "discuss, read and enjoy Rama",
            "kind": "key"
           },
           {
-           "text": ".",
+           "text": ", and ",
+           "kind": "plain"
+          },
+          {
+           "text": "live by the ideals",
+           "kind": "key"
+          },
+          {
+           "text": " with which Lord Rama lived.",
            "kind": "plain"
           }
          ],
@@ -835,12 +971,36 @@
         {
          "spans": [
           {
-           "text": "The speaker addresses a rich man's daughter who is still asleep, and calls her a golden creeper with a snake-like waist, ",
+           "text": "The speaker addresses a rich man's daughter who is still ",
            "kind": "plain"
           },
           {
-           "text": "a peacock of the forest",
+           "text": "asleep",
            "kind": "key"
+          },
+          {
+           "text": ", and calls her a ",
+           "kind": "plain"
+          },
+          {
+           "text": "golden creeper",
+           "kind": "quote"
+          },
+          {
+           "text": " with a ",
+           "kind": "plain"
+          },
+          {
+           "text": "snake-like waist",
+           "kind": "key"
+          },
+          {
+           "text": ", a ",
+           "kind": "plain"
+          },
+          {
+           "text": "peacock of the forest",
+           "kind": "quote"
           },
           {
            "text": " who should come out.",
@@ -853,7 +1013,23 @@
         {
          "spans": [
           {
-           "text": "The first image is cattle: the calves are allowed their share of milk, and then the rest is taken, which the speaker presents as the man's generosity.",
+           "text": "The first image is cattle: the ",
+           "kind": "plain"
+          },
+          {
+           "text": "calves are allowed their share of milk",
+           "kind": "key"
+          },
+          {
+           "text": ", and then the ",
+           "kind": "plain"
+          },
+          {
+           "text": "rest is taken",
+           "kind": "key"
+          },
+          {
+           "text": ", which the speaker presents as the man's generosity.",
            "kind": "plain"
           }
          ],
@@ -863,7 +1039,15 @@
         {
          "spans": [
           {
-           "text": "The same man sets out against anyone who blocks his progress, shown through ",
+           "text": "The same man sets out against anyone who ",
+           "kind": "plain"
+          },
+          {
+           "text": "blocks his progress",
+           "kind": "key"
+          },
+          {
+           "text": ", shown through ",
            "kind": "plain"
           },
           {
@@ -871,7 +1055,15 @@
            "kind": "quote"
           },
           {
-           "text": ", which the speaker ties to Rama going to Lanka.",
+           "text": ", which the speaker ties to ",
+           "kind": "plain"
+          },
+          {
+           "text": "Rama going to Lanka",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -886,7 +1078,23 @@
         {
          "spans": [
           {
-           "text": "Parashurama left his land to Kasyapa, who was afraid to accept blood-stained land, but the land was so holy that a male snake who tried to break dharma died at once in the anthill.",
+           "text": "Parashurama left his land to Kasyapa, who was ",
+           "kind": "plain"
+          },
+          {
+           "text": "afraid to accept blood-stained land",
+           "kind": "key"
+          },
+          {
+           "text": ", but the land was so holy that a ",
+           "kind": "plain"
+          },
+          {
+           "text": "male snake who tried to break dharma died at once",
+           "kind": "key"
+          },
+          {
+           "text": " in the anthill.",
            "kind": "plain"
           }
          ],
@@ -896,7 +1104,23 @@
         {
          "spans": [
           {
-           "text": "The speaker links the snake's hood folding to fit into the hole with the daughter's slim waist.",
+           "text": "The speaker links the snake's hood folding to fit into the ",
+           "kind": "plain"
+          },
+          {
+           "text": "hole",
+           "kind": "key"
+          },
+          {
+           "text": " with the daughter's ",
+           "kind": "plain"
+          },
+          {
+           "text": "slim waist",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -911,7 +1135,23 @@
         {
          "spans": [
           {
-           "text": "In Sri Vaishnava belief, Vishnu or Narayana is like a peacock opening its feathers before Mahalakshmi, who is the peahen.",
+           "text": "In Sri Vaishnava belief, ",
+           "kind": "plain"
+          },
+          {
+           "text": "Vishnu or Narayana",
+           "kind": "key"
+          },
+          {
+           "text": " is like a ",
+           "kind": "plain"
+          },
+          {
+           "text": "peacock opening its feathers",
+           "kind": "key"
+          },
+          {
+           "text": " before Mahalakshmi, who is the peahen.",
            "kind": "plain"
           }
          ],
@@ -926,7 +1166,23 @@
         {
          "spans": [
           {
-           "text": "Friends from the neighbourhood come to her courtyard to sing the praises of Mugilvannan, the cloud-coloured Lord.",
+           "text": "Friends from the neighbourhood come to her courtyard to ",
+           "kind": "plain"
+          },
+          {
+           "text": "sing the praises of Mugilvannan",
+           "kind": "key"
+          },
+          {
+           "text": ", the ",
+           "kind": "plain"
+          },
+          {
+           "text": "cloud-coloured Lord",
+           "kind": "quote"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -936,7 +1192,23 @@
         {
          "spans": [
           {
-           "text": "The speaker asks her to give up her posh, sophisticated life and join the group as a Bhagavata goshti.",
+           "text": "The speaker asks her to ",
+           "kind": "plain"
+          },
+          {
+           "text": "give up her posh, sophisticated life",
+           "kind": "key"
+          },
+          {
+           "text": " and join the group as a ",
+           "kind": "plain"
+          },
+          {
+           "text": "Bhagavata goshti",
+           "kind": "quote"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -1017,6 +1289,27 @@
      "model": "claude-haiku-5-5",
      "generated_at": "2026-12-29T08:31:33+00:00",
      "cost_micro_usd": 874
+    },
+    {
+     "step": "insightful-highlights",
+     "provider": "anthropic",
+     "model": "claude-haiku-5-5",
+     "generated_at": "2026-12-29T14:14:06+00:00",
+     "cost_micro_usd": 156
+    },
+    {
+     "step": "actionable-highlights",
+     "provider": "anthropic",
+     "model": "claude-haiku-5-5",
+     "generated_at": "2026-12-29T14:14:07+00:00",
+     "cost_micro_usd": 379
+    },
+    {
+     "step": "study-highlights",
+     "provider": "anthropic",
+     "model": "claude-haiku-5-5",
+     "generated_at": "2026-12-29T14:14:09+00:00",
+     "cost_micro_usd": 501
     },
     {
      "step": "transcript",
@@ -1747,7 +2040,23 @@
         {
          "spans": [
           {
-           "text": "The speaker says the whole of Vedanta can be packed into \"you are that\", and that the aim is one non-dual reality that is already present in us.",
+           "text": "The speaker says the whole of Vedanta can be packed into ",
+           "kind": "plain"
+          },
+          {
+           "text": "\"you are that\"",
+           "kind": "key"
+          },
+          {
+           "text": ", and that the aim is one non-dual reality that is ",
+           "kind": "plain"
+          },
+          {
+           "text": "already present in us",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -1757,15 +2066,23 @@
         {
          "spans": [
           {
-           "text": "He distinguishes the ",
+           "text": "He ",
            "kind": "plain"
           },
           {
-           "text": "truth itself",
+           "text": "distinguishes the truth itself from the methods used to teach it",
            "kind": "key"
           },
           {
-           "text": " from the methods used to teach it, and warns against confusing the two.",
+           "text": ", and warns against ",
+           "kind": "plain"
+          },
+          {
+           "text": "confusing the two",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -1780,7 +2097,31 @@
         {
          "spans": [
           {
-           "text": "The seer must be separated from the seen, because we already identify with body and mind. The talk uses this separation to move toward oneness.",
+           "text": "The seer must be ",
+           "kind": "plain"
+          },
+          {
+           "text": "separated from the seen",
+           "kind": "key"
+          },
+          {
+           "text": ", because we already ",
+           "kind": "plain"
+          },
+          {
+           "text": "identify with body and mind",
+           "kind": "key"
+          },
+          {
+           "text": ". The talk uses this separation to move toward ",
+           "kind": "plain"
+          },
+          {
+           "text": "oneness",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -1790,7 +2131,23 @@
         {
          "spans": [
           {
-           "text": "The eyes are seen by the mind, the mind is seen by the witness. The seer is relatively unchanging while the seen keep changing.",
+           "text": "The eyes are seen by the mind, the mind is seen by the witness. The seer is ",
+           "kind": "plain"
+          },
+          {
+           "text": "relatively unchanging",
+           "kind": "key"
+          },
+          {
+           "text": " while ",
+           "kind": "plain"
+          },
+          {
+           "text": "the seen keep changing",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -1813,7 +2170,15 @@
            "kind": "key"
           },
           {
-           "text": ", and Advaita is an extraordinary clarification of that experience.",
+           "text": ", and Advaita is ",
+           "kind": "plain"
+          },
+          {
+           "text": "an extraordinary clarification of that experience",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -1823,7 +2188,31 @@
         {
          "spans": [
           {
-           "text": "The speaker says the witness can never be an object, yet it reveals itself as I, so it can be known in a special way.",
+           "text": "The speaker says ",
+           "kind": "plain"
+          },
+          {
+           "text": "the witness can never be an object",
+           "kind": "key"
+          },
+          {
+           "text": ", yet it reveals itself as ",
+           "kind": "plain"
+          },
+          {
+           "text": "I",
+           "kind": "quote"
+          },
+          {
+           "text": ", so ",
+           "kind": "plain"
+          },
+          {
+           "text": "it can be known in a special way",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -1846,7 +2235,23 @@
            "kind": "key"
           },
           {
-           "text": ", since buddhi can move from not understanding to understanding while the same witness observes both.",
+           "text": ", since ",
+           "kind": "plain"
+          },
+          {
+           "text": "buddhi",
+           "kind": "quote"
+          },
+          {
+           "text": " can move from ",
+           "kind": "plain"
+          },
+          {
+           "text": "not understanding to understanding",
+           "kind": "key"
+          },
+          {
+           "text": " while the same witness observes both.",
            "kind": "plain"
           }
          ],
@@ -1873,7 +2278,15 @@
            "kind": "key"
           },
           {
-           "text": ". Brahman is real, the world is an appearance, and the self is none other than Brahman.",
+           "text": ". ",
+           "kind": "plain"
+          },
+          {
+           "text": "Brahman is real",
+           "kind": "key"
+          },
+          {
+           "text": ", the world is an appearance, and the self is none other than Brahman.",
            "kind": "plain"
           }
          ],
@@ -1922,7 +2335,15 @@
            "kind": "key"
           },
           {
-           "text": ". Separating seer from seen is only a step on the way to seeing that oneness.",
+           "text": ". Separating seer from seen is only a step on the way to ",
+           "kind": "plain"
+          },
+          {
+           "text": "seeing that oneness",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -1932,7 +2353,23 @@
         {
          "spans": [
           {
-           "text": "The talk separates the screen from the pictures and the dreamer from the dream figures to show what underlies all appearances.",
+           "text": "The talk ",
+           "kind": "plain"
+          },
+          {
+           "text": "separates the screen from the pictures",
+           "kind": "key"
+          },
+          {
+           "text": " and ",
+           "kind": "plain"
+          },
+          {
+           "text": "the dreamer from the dream figures",
+           "kind": "key"
+          },
+          {
+           "text": " to show what underlies all appearances.",
            "kind": "plain"
           }
          ],
@@ -1947,7 +2384,23 @@
         {
          "spans": [
           {
-           "text": "The seer and the seen are different. The seer is one and relatively unchanging, while the seen are many and keep changing.",
+           "text": "The seer and the seen are different. The seer is ",
+           "kind": "plain"
+          },
+          {
+           "text": "one and relatively unchanging",
+           "kind": "key"
+          },
+          {
+           "text": ", while the seen are ",
+           "kind": "plain"
+          },
+          {
+           "text": "many and keep changing",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -1957,7 +2410,23 @@
         {
          "spans": [
           {
-           "text": "The speaker asks you to notice that the mind can be observed too, so you are not the mind. Thoughts, moods and memories are all experienced by you.",
+           "text": "The speaker asks you to notice that the mind can be observed too, so ",
+           "kind": "plain"
+          },
+          {
+           "text": "you are not the mind",
+           "kind": "key"
+          },
+          {
+           "text": ". Thoughts, moods and memories are all ",
+           "kind": "plain"
+          },
+          {
+           "text": "experienced by you",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -1972,11 +2441,31 @@
         {
          "spans": [
           {
-           "text": "Intelligence is not the same as consciousness.",
+           "text": "Intelligence is not the same as consciousness. The ",
+           "kind": "plain"
+          },
+          {
+           "text": "buddhi",
+           "kind": "quote"
+          },
+          {
+           "text": " shifts from ",
+           "kind": "plain"
+          },
+          {
+           "text": "not understanding to understanding",
            "kind": "key"
           },
           {
-           "text": " The buddhi shifts from not understanding to understanding, and the same witness is aware of both.",
+           "text": ", and ",
+           "kind": "plain"
+          },
+          {
+           "text": "the same witness is aware of both",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -1986,15 +2475,23 @@
         {
          "spans": [
           {
-           "text": "The speaker cites a 2024-era ",
+           "text": "The speaker cites a 2024-era Nature article arguing that AI may be ",
            "kind": "plain"
           },
           {
-           "text": "Nature",
-           "kind": "quote"
+           "text": "intelligent without being conscious",
+           "kind": "key"
           },
           {
-           "text": " article arguing that AI may be intelligent without being conscious, and says Vedanta has taught the same distinction for thousands of years.",
+           "text": ", and says Vedanta has taught ",
+           "kind": "plain"
+          },
+          {
+           "text": "the same distinction for thousands of years",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -2009,7 +2506,23 @@
         {
          "spans": [
           {
-           "text": "The witness self can never become an object of knowledge. You cannot see, hear or think yourself as an object.",
+           "text": "The witness self can ",
+           "kind": "plain"
+          },
+          {
+           "text": "never become an object of knowledge",
+           "kind": "key"
+          },
+          {
+           "text": ". You cannot see, hear or think yourself as ",
+           "kind": "plain"
+          },
+          {
+           "text": "an object",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -2027,7 +2540,15 @@
            "kind": "key"
           },
           {
-           "text": ". It makes every experience possible, as light makes sight possible, and it does not need another light to be seen.",
+           "text": ". It makes every experience possible, as light makes sight possible, and it ",
+           "kind": "plain"
+          },
+          {
+           "text": "does not need another light to be seen",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -2145,15 +2666,31 @@
         {
          "spans": [
           {
-           "text": "The method is to separate the ",
+           "text": "The method is to ",
            "kind": "plain"
           },
           {
-           "text": "seer from the seen",
+           "text": "separate the seer from the seen",
            "kind": "key"
           },
           {
-           "text": ". Seer and seen can never be the same, as the eye cannot see itself.",
+           "text": ". ",
+           "kind": "plain"
+          },
+          {
+           "text": "Seer and seen can never be the same",
+           "kind": "key"
+          },
+          {
+           "text": ", as ",
+           "kind": "plain"
+          },
+          {
+           "text": "the eye cannot see itself",
+           "kind": "quote"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -2163,7 +2700,31 @@
         {
          "spans": [
           {
-           "text": "Step one: the eyes are the seer and the bottle is seen. The same eyes see many things, and the seer stays relatively unchanging while the seen keep changing.",
+           "text": "Step one: ",
+           "kind": "plain"
+          },
+          {
+           "text": "the eyes are the seer and the bottle is seen",
+           "kind": "key"
+          },
+          {
+           "text": ". The same eyes see many things, and ",
+           "kind": "plain"
+          },
+          {
+           "text": "the seer stays relatively unchanging",
+           "kind": "key"
+          },
+          {
+           "text": " while ",
+           "kind": "plain"
+          },
+          {
+           "text": "the seen keep changing",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -2173,12 +2734,20 @@
         {
          "spans": [
           {
-           "text": "Step two: the mind becomes the scene, observed by the seer. Thoughts, memories and feelings are all experienced. Step three: intelligence, ",
+           "text": "Step two: the mind becomes the scene, observed by the seer. ",
+           "kind": "plain"
+          },
+          {
+           "text": "Thoughts, memories and feelings are all experienced.",
+           "kind": "key"
+          },
+          {
+           "text": " Step three: intelligence, ",
            "kind": "plain"
           },
           {
            "text": "buddhi",
-           "kind": "key"
+           "kind": "quote"
           },
           {
            "text": ", is also an object of the witness.",
@@ -2196,15 +2765,23 @@
         {
          "spans": [
           {
-           "text": "The speaker cites a ",
+           "text": "The speaker cites a Nature article arguing that ",
            "kind": "plain"
           },
           {
-           "text": "Nature",
+           "text": "intelligence and consciousness are not the same",
            "kind": "key"
           },
           {
-           "text": " article arguing that intelligence and consciousness are not the same. Intelligence can be dull while consciousness stays the same, as with Helen Keller's early years.",
+           "text": ". Intelligence can be dull while consciousness stays the same, as with ",
+           "kind": "plain"
+          },
+          {
+           "text": "Helen Keller's early years",
+           "kind": "quote"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -2219,11 +2796,15 @@
           },
           {
            "text": "sakshi",
-           "kind": "key"
+           "kind": "quote"
           },
           {
-           "text": ", the witness. You are not body or mind. Since subject and object cannot be the same, the self is distinct from body and mind.",
+           "text": ", the witness. You are not body or mind. ",
            "kind": "plain"
+          },
+          {
+           "text": "Since subject and object cannot be the same, the self is distinct from body and mind.",
+           "kind": "key"
           }
          ],
          "start": 3253,
@@ -2232,7 +2813,27 @@
         {
          "spans": [
           {
-           "text": "The self can never be made an object of knowledge. It is known only as self-shining, like light that reveals everything and also itself.",
+           "text": "The self can never be made an object of knowledge",
+           "kind": "key"
+          },
+          {
+           "text": ". It is known only as ",
+           "kind": "plain"
+          },
+          {
+           "text": "self-shining",
+           "kind": "quote"
+          },
+          {
+           "text": ", like light that ",
+           "kind": "plain"
+          },
+          {
+           "text": "reveals everything and also itself",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -2321,6 +2922,27 @@
      "model": "claude-haiku-5-5",
      "generated_at": "2026-12-29T08:31:59+00:00",
      "cost_micro_usd": 2214
+    },
+    {
+     "step": "insightful-highlights",
+     "provider": "anthropic",
+     "model": "claude-haiku-5-5",
+     "generated_at": "2026-12-29T14:14:09+00:00",
+     "cost_micro_usd": 336
+    },
+    {
+     "step": "actionable-highlights",
+     "provider": "anthropic",
+     "model": "claude-haiku-5-5",
+     "generated_at": "2026-12-29T14:14:09+00:00",
+     "cost_micro_usd": 399
+    },
+    {
+     "step": "study-highlights",
+     "provider": "anthropic",
+     "model": "claude-haiku-5-5",
+     "generated_at": "2026-12-29T14:14:09+00:00",
+     "cost_micro_usd": 434
     },
     {
      "step": "transcript",
@@ -3024,7 +3646,15 @@
            "kind": "key"
           },
           {
-           "text": ": a parameter file and a program that runs it. Running it needs no internet connection.",
+           "text": ": a parameter file and a program that runs it. ",
+           "kind": "plain"
+          },
+          {
+           "text": "Running it needs no internet connection",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -3038,11 +3668,19 @@
            "kind": "plain"
           },
           {
-           "text": "lossy compression of internet text",
+           "text": "lossy compression",
            "kind": "key"
           },
           {
-           "text": " into the parameters, not an exact copy.",
+           "text": " of internet text into the ",
+           "kind": "plain"
+          },
+          {
+           "text": "parameters",
+           "kind": "key"
+          },
+          {
+           "text": ", not an exact copy.",
            "kind": "plain"
           }
          ],
@@ -3061,11 +3699,19 @@
            "kind": "plain"
           },
           {
-           "text": "predict the next word",
+           "text": "predict the next word in a sequence",
            "kind": "key"
           },
           {
-           "text": " in a sequence. Predicting well forces it to store a lot of knowledge about the world.",
+           "text": ". Predicting well forces it to ",
+           "kind": "plain"
+          },
+          {
+           "text": "store a lot of knowledge about the world",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -3075,15 +3721,27 @@
         {
          "spans": [
           {
-           "text": "Fine-tuning on human-written questions and answers turns a document generator into an ",
-           "kind": "plain"
-          },
-          {
-           "text": "helpful assistant",
+           "text": "Fine-tuning",
            "kind": "key"
           },
           {
-           "text": ".",
+           "text": " on ",
+           "kind": "plain"
+          },
+          {
+           "text": "human-written questions and answers",
+           "kind": "key"
+          },
+          {
+           "text": " turns a document generator into an ",
+           "kind": "plain"
+          },
+          {
+           "text": "helpful",
+           "kind": "quote"
+          },
+          {
+           "text": " assistant.",
            "kind": "plain"
           }
          ],
@@ -3098,7 +3756,19 @@
         {
          "spans": [
           {
-           "text": "Scaling laws mean bigger models trained on more text reliably get better, and tool use is becoming central.",
+           "text": "Scaling laws",
+           "kind": "key"
+          },
+          {
+           "text": " mean bigger models trained on more text reliably get better, and ",
+           "kind": "plain"
+          },
+          {
+           "text": "tool use is becoming central",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -3108,15 +3778,23 @@
         {
          "spans": [
           {
-           "text": "Open problems include giving models slow, deliberate thinking and ",
+           "text": "Open problems include giving models ",
            "kind": "plain"
           },
           {
-           "text": "self-improvement",
+           "text": "slow, deliberate thinking",
            "kind": "key"
           },
           {
-           "text": " in general domains.",
+           "text": " and ",
+           "kind": "plain"
+          },
+          {
+           "text": "self-improvement in general domains",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -3139,7 +3817,15 @@
            "kind": "key"
           },
           {
-           "text": " show new security risks that resemble traditional security cat-and-mouse games.",
+           "text": " show new security risks that resemble ",
+           "kind": "plain"
+          },
+          {
+           "text": "traditional security cat-and-mouse games",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -3158,15 +3844,23 @@
         {
          "spans": [
           {
-           "text": "A large language model is ",
+           "text": "A large language model is two files: a ",
            "kind": "plain"
           },
           {
-           "text": "two files",
+           "text": "parameters file",
            "kind": "key"
           },
           {
-           "text": ": a parameters file and a run file that holds the code to run it.",
+           "text": " and a ",
+           "kind": "plain"
+          },
+          {
+           "text": "run file",
+           "kind": "key"
+          },
+          {
+           "text": " that holds the code to run it.",
            "kind": "plain"
           }
          ],
@@ -3184,7 +3878,15 @@
            "kind": "key"
           },
           {
-           "text": ", since each parameter is stored as 2 bytes.",
+           "text": ", since each parameter is stored as ",
+           "kind": "plain"
+          },
+          {
+           "text": "2 bytes",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -3202,7 +3904,15 @@
            "kind": "key"
           },
           {
-           "text": " with no other dependencies, so the model runs offline on a laptop.",
+           "text": " with ",
+           "kind": "plain"
+          },
+          {
+           "text": "no other dependencies",
+           "kind": "key"
+          },
+          {
+           "text": ", so the model runs offline on a laptop.",
            "kind": "plain"
           }
          ],
@@ -3225,7 +3935,15 @@
            "kind": "key"
           },
           {
-           "text": " of a large chunk of the internet, using about 6,000 GPUs for about 12 days at a cost near $2 million.",
+           "text": " of a large chunk of the internet, using about 6,000 GPUs for about 12 days at a cost near ",
+           "kind": "plain"
+          },
+          {
+           "text": "$2 million",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -3235,15 +3953,23 @@
         {
          "spans": [
           {
-           "text": "The core task is ",
+           "text": "The ",
            "kind": "plain"
           },
           {
-           "text": "predicting the next word",
+           "text": "core task is predicting the next word",
            "kind": "key"
           },
           {
-           "text": " in a sequence, and learning that task forces the model to store a lot of knowledge about the world.",
+           "text": " in a sequence, and learning that task forces the model to ",
+           "kind": "plain"
+          },
+          {
+           "text": "store a lot of knowledge about the world",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -3292,7 +4018,15 @@
            "kind": "key"
           },
           {
-           "text": " work together, so the models are studied mostly by testing their behavior.",
+           "text": " work together, so the models are studied mostly by ",
+           "kind": "plain"
+          },
+          {
+           "text": "testing their behavior",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -3302,15 +4036,23 @@
         {
          "spans": [
           {
-           "text": "Outputs can be ",
+           "text": "Outputs can be hallucinated, such as a made-up ",
            "kind": "plain"
           },
           {
-           "text": "hallucinated",
+           "text": "ISBN number",
+           "kind": "quote"
+          },
+          {
+           "text": ", so ",
+           "kind": "plain"
+          },
+          {
+           "text": "answers need checking",
            "kind": "key"
           },
           {
-           "text": ", such as a made-up ISBN number, so answers need checking.",
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -3320,7 +4062,23 @@
         {
          "spans": [
           {
-           "text": "Some knowledge is one-directional: the model may answer who Tom Cruise's mother is but not who her son is.",
+           "text": "Some knowledge is ",
+           "kind": "plain"
+          },
+          {
+           "text": "one-directional",
+           "kind": "key"
+          },
+          {
+           "text": ": the model may answer who Tom Cruise's mother is but ",
+           "kind": "plain"
+          },
+          {
+           "text": "not who her son is",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -3339,11 +4097,19 @@
            "kind": "plain"
           },
           {
-           "text": "parameters and training text",
+           "text": "parameters and training text grow",
            "kind": "key"
           },
           {
-           "text": " grow, which drives large spending on bigger compute and data.",
+           "text": ", which drives ",
+           "kind": "plain"
+          },
+          {
+           "text": "large spending on bigger compute and data",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -3357,11 +4123,19 @@
            "kind": "plain"
           },
           {
-           "text": "tools",
+           "text": "tools such as a browser, a calculator, Python and image generation",
            "kind": "key"
           },
           {
-           "text": " such as a browser, a calculator, Python and image generation to solve tasks.",
+           "text": " to ",
+           "kind": "plain"
+          },
+          {
+           "text": "solve tasks",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -3376,10 +4150,18 @@
           },
           {
            "text": "system two",
+           "kind": "quote"
+          },
+          {
+           "text": " mode that ",
+           "kind": "plain"
+          },
+          {
+           "text": "trades time for accuracy",
            "kind": "key"
           },
           {
-           "text": " mode that trades time for accuracy, and self-improvement in narrow domains with a clear reward.",
+           "text": ", and self-improvement in narrow domains with a clear reward.",
            "kind": "plain"
           }
          ],
@@ -3398,7 +4180,15 @@
            "kind": "key"
           },
           {
-           "text": " use role play or encoded text such as base 64 to get refused content out of the model.",
+           "text": " use ",
+           "kind": "plain"
+          },
+          {
+           "text": "role play or encoded text such as base 64",
+           "kind": "key"
+          },
+          {
+           "text": " to get refused content out of the model.",
            "kind": "plain"
           }
          ],
@@ -3412,7 +4202,15 @@
            "kind": "key"
           },
           {
-           "text": " hides new instructions in a web page or document, so the model may follow them and leak data.",
+           "text": " hides new instructions in a web page or document, so the model may follow them and ",
+           "kind": "plain"
+          },
+          {
+           "text": "leak data",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -3426,7 +4224,15 @@
            "kind": "key"
           },
           {
-           "text": " with a trigger phrase in training text could corrupt the model when that phrase appears.",
+           "text": " with a ",
+           "kind": "plain"
+          },
+          {
+           "text": "trigger phrase in training text",
+           "kind": "key"
+          },
+          {
+           "text": " could corrupt the model when that phrase appears.",
            "kind": "plain"
           }
          ],
@@ -3502,15 +4308,23 @@
         {
          "spans": [
           {
-           "text": "The core task is ",
+           "text": "The core task is predicting the next word in a sequence. The speaker says this objective ",
            "kind": "plain"
           },
           {
-           "text": "predicting the next word",
+           "text": "forces the network to learn a lot about the world",
            "kind": "key"
           },
           {
-           "text": " in a sequence. The speaker says this objective forces the network to learn a lot about the world, which is stored in its weights.",
+           "text": ", which is ",
+           "kind": "plain"
+          },
+          {
+           "text": "stored in its weights",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -3520,7 +4334,15 @@
         {
          "spans": [
           {
-           "text": "Nobody fully understands what the 100 billion parameters do. The model can make things up, as with the made-up ISBN example, and it has a strange ",
+           "text": "Nobody fully understands what the 100 billion parameters do. The model can ",
+           "kind": "plain"
+          },
+          {
+           "text": "make things up",
+           "kind": "key"
+          },
+          {
+           "text": ", as with the made-up ISBN example, and it has a strange ",
            "kind": "plain"
           },
           {
@@ -3528,7 +4350,15 @@
            "kind": "key"
           },
           {
-           "text": ": it answers who Tom Cruise's mother is but not who her son is.",
+           "text": ": it answers who Tom Cruise's mother is but ",
+           "kind": "plain"
+          },
+          {
+           "text": "not who her son is",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -3569,15 +4399,23 @@
         {
          "spans": [
           {
-           "text": "Optional stage three uses ",
+           "text": "Optional stage three uses comparison labels, where labelers pick the better of two candidate answers. The speaker says this is ",
            "kind": "plain"
           },
           {
-           "text": "comparison labels",
+           "text": "easier than writing answers",
            "kind": "key"
           },
           {
-           "text": ", where labelers pick the better of two candidate answers. The speaker says this is easier than writing answers, and the method is called reinforcement learning from human feedback.",
+           "text": ", and the method is called ",
+           "kind": "plain"
+          },
+          {
+           "text": "reinforcement learning from human feedback",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -3592,7 +4430,23 @@
         {
          "spans": [
           {
-           "text": "Performance on next-word prediction follows a smooth, predictable curve based on the number of parameters and the amount of training text. The speaker says the trend shows no sign of topping out.",
+           "text": "Performance on next-word prediction follows a ",
+           "kind": "plain"
+          },
+          {
+           "text": "smooth, predictable curve",
+           "kind": "key"
+          },
+          {
+           "text": " based on the number of parameters and the amount of training text. The speaker says the trend shows ",
+           "kind": "plain"
+          },
+          {
+           "text": "no sign of topping out",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -3610,7 +4464,15 @@
            "kind": "key"
           },
           {
-           "text": " a major direction.",
+           "text": " a ",
+           "kind": "plain"
+          },
+          {
+           "text": "major direction",
+           "kind": "key"
+          },
+          {
+           "text": ".",
            "kind": "plain"
           }
          ],
@@ -3710,6 +4572,27 @@
      "model": "claude-haiku-5-5",
      "generated_at": "2026-12-29T08:32:22+00:00",
      "cost_micro_usd": 2356
+    },
+    {
+     "step": "insightful-highlights",
+     "provider": "anthropic",
+     "model": "claude-haiku-5-5",
+     "generated_at": "2026-12-29T14:14:11+00:00",
+     "cost_micro_usd": 397
+    },
+    {
+     "step": "actionable-highlights",
+     "provider": "anthropic",
+     "model": "claude-haiku-5-5",
+     "generated_at": "2026-12-29T14:14:15+00:00",
+     "cost_micro_usd": 1082
+    },
+    {
+     "step": "study-highlights",
+     "provider": "anthropic",
+     "model": "claude-haiku-5-5",
+     "generated_at": "2026-12-29T14:14:15+00:00",
+     "cost_micro_usd": 339
     },
     {
      "step": "transcript",

@@ -9,7 +9,7 @@ from world import fake_downloads, open_world
 
 from lucid_core import media
 from lucid_core.db import read_session, write_session
-from lucid_core.models import MediaArtifact, UploadSession, User, Video
+from lucid_core.models import Job, MediaArtifact, UploadSession, User, Video
 
 
 @pytest.fixture
@@ -186,6 +186,65 @@ def test_size_limit_and_disk_floor(studio, monkeypatch):
     assert studio.post("/api/uploads/init", json={"name": "a.mp4", "size": 50}).status_code == 201
     full = studio.post("/api/uploads/init", json={"name": "a.mp4", "size": 51})
     assert (full.status_code, code(full)) == (507, "disk_full")
+
+
+def test_uploads_in_progress_hold_their_space(studio, monkeypatch):
+    """Free space only covers the first upload's parts and joined file."""
+    media.get_settings().disk_free_floor_gb = 2
+    folder = media.get_settings().media_dir
+    room = [100]
+
+    class Usage:
+        @property
+        def free(self):
+            stored = sum(f.stat().st_size for f in folder.rglob("*") if f.is_file())
+            return 2 * 1024**3 + room[0] - stored
+
+    monkeypatch.setattr(media.shutil, "disk_usage", lambda _path: Usage())
+    begin_one = lambda: studio.post(  # noqa: E731
+        "/api/uploads/init", json={"name": "a.mp4", "size": 50}
+    )
+    first = begin_one()
+    assert first.status_code == 201
+    assert code(begin_one()) == "disk_full"
+    url = f"/api/uploads/{first.json()['upload_id']}"
+    assert studio.put(f"{url}/chunk/0", content=b"x" * 50).status_code == 200
+    assert code(begin_one()) == "disk_full"  # the joined file still needs its half
+    room[0] = 99  # something else on the server used the space
+    assert code(studio.post(f"{url}/complete", json={})) == "disk_full"
+    assert studio.get(url).json()["status"] == "open"
+    room[0] = 40
+    assert code(studio.put(f"{url}/chunk/0", content=b"x" * 50)) == "disk_full"
+    studio.delete(url)
+    room[0] = 100
+    assert begin_one().status_code == 201
+
+
+def test_upload_that_was_finishing_when_the_server_died_can_be_finished(
+    studio, clips, make_client, owner_env
+):
+    data = clips["talk"].read_bytes()
+    upload = begin(studio, data).json()
+    url = f"/api/uploads/{upload['upload_id']}"
+    studio.put(f"{url}/chunk/0", content=data)
+    with write_session() as session:
+        session.scalar(select(UploadSession)).status = "completing"
+    assert code(studio.post(f"{url}/complete", json={})) == "busy"
+    make_client(**owner_env)  # the server starts again
+    assert studio.post(f"{url}/complete", json={}).status_code == 202
+
+
+@pytest.mark.parametrize(
+    ("engine", "first"), [("sarvam", ["sarvam"]), (None, ["gemini-audio", "sarvam"])]
+)
+def test_upload_uses_the_source_the_person_picked(studio, clips, engine, first):
+    data = clips["talk"].read_bytes()
+    upload = begin(studio, data).json()
+    studio.put(f"/api/uploads/{upload['upload_id']}/chunk/0", content=data)
+    body = {"engine": engine} if engine else {}
+    done = studio.post(f"/api/uploads/{upload['upload_id']}/complete", json=body).json()
+    with read_session() as session:
+        assert session.get(Job, done["job_id"]).params["engines"] == first
 
 
 def test_abandoned_uploads_are_cleaned(studio, clips):

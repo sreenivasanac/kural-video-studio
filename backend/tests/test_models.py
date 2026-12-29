@@ -5,6 +5,7 @@ import pytest
 from fakes import GEMINI, gemini_reply
 
 from lucid_core import config, llm
+from lucid_core.budget import Meter
 from lucid_core.db import read_session
 from lucid_core.errors import LucidError
 from lucid_core.models import ProviderCredential
@@ -89,7 +90,7 @@ def test_hosted_mode_refuses_blocked_models_even_if_asked_directly(make_client, 
         llm.find_model("claude-cli:sonnet")
     assert error.value.status == 403
     with pytest.raises(LucidError):
-        llm.complete_json("nobody", llm.find_model("ollama:x"), "s", "p", SCHEMA, 10)
+        llm.complete_json("nobody", llm.find_model("ollama:x"), "s", "p", SCHEMA, 10, Meter())
     assert web.requests == []
 
 
@@ -106,14 +107,14 @@ def test_saved_key_is_encrypted_used_and_never_echoed(api, web):
         row = session.query(ProviderCredential).one()
         assert secret.encode() not in row.ciphertext
     web.on("POST", GEMINI, gemini_reply({"ok": True}, 1000, 100))
-    data, cost = llm.complete_json(row.user_id, llm.MODELS[0], "sys", "hi", SCHEMA, 50)
+    data, cost = llm.complete_json(row.user_id, llm.MODELS[0], "sys", "hi", SCHEMA, 50, Meter())
     assert data == {"ok": True}
     assert cost == 550  # 1000 x $0.30/M + 100 x $2.50/M
     assert web.calls(GEMINI)[0].headers["x-goog-api-key"] == secret
     assert secret not in str(web.calls(GEMINI)[0].url)
     assert api.delete("/api/settings/providers/gemini").status_code == 204
     with pytest.raises(LucidError) as error:
-        llm.complete_json(row.user_id, llm.MODELS[0], "sys", "hi", SCHEMA, 50)
+        llm.complete_json(row.user_id, llm.MODELS[0], "sys", "hi", SCHEMA, 50, Meter())
     assert error.value.code == "missing_key"
 
 
@@ -135,7 +136,9 @@ def test_provider_failures_become_plain_errors(api, web, status, code):
     )
     user_id = api.get("/api/auth/me").json()["user"]["id"]
     with pytest.raises(LucidError) as error:
-        llm.complete_json(user_id, llm.find_model("openai:gpt-6-luna"), "s", "p", SCHEMA, 10)
+        llm.complete_json(
+            user_id, llm.find_model("openai:gpt-6-luna"), "s", "p", SCHEMA, 10, Meter()
+        )
     assert error.value.code == code
     assert "secret" not in error.value.message
 
@@ -159,7 +162,7 @@ def test_openai_reads_text_after_a_reasoning_item(api, web):
     )
     user_id = api.get("/api/auth/me").json()["user"]["id"]
     model = llm.find_model("openai:gpt-6.1-terra")
-    assert llm.complete_json(user_id, model, "s", "p", SCHEMA, 10) == ({"ok": True}, 30)
+    assert llm.complete_json(user_id, model, "s", "p", SCHEMA, 10, Meter()) == ({"ok": True}, 30)
 
 
 def test_cut_off_answer_is_reported_not_parsed(api, web):
@@ -167,7 +170,7 @@ def test_cut_off_answer_is_reported_not_parsed(api, web):
     web.on("POST", GEMINI, gemini_reply({"ok": True}, finish="MAX_TOKENS"))
     user_id = api.get("/api/auth/me").json()["user"]["id"]
     with pytest.raises(LucidError) as error:
-        llm.complete_json(user_id, llm.MODELS[0], "s", "p", SCHEMA, 10)
+        llm.complete_json(user_id, llm.MODELS[0], "s", "p", SCHEMA, 10, Meter())
     assert error.value.code == "too_long"
 
 
@@ -210,7 +213,9 @@ def claude(user, monkeypatch):
             return reply
 
         monkeypatch.setattr(http, "anthropic_transport", httpx2.MockTransport(answer))
-        return llm.complete_json(user.id, llm.find_model(model), "be brief", "hi", SCHEMA, 100)
+        return llm.complete_json(
+            user.id, llm.find_model(model), "be brief", "hi", SCHEMA, 100, Meter()
+        )
 
     ask.sent = sent
     return ask

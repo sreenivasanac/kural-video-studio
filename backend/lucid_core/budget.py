@@ -54,26 +54,7 @@ def reserve(
     job_id: str | None = None,
 ) -> str:
     """Hold `estimate` against the monthly cap. `session` must come from `write_session`."""
-    settings = get_settings()
-    spent, cap = month_spend(session, user_id), settings.monthly_cost_cap_micro_usd
-    if estimate and spent + estimate > cap:
-        raise LucidError(
-            402,
-            "over_cap",
-            f"This would pass your {usd(cap)} monthly limit. You have {usd(max(0, cap - spent))} left.",
-            estimated_micro_usd=estimate,
-            spent_micro_usd=spent,
-            cap_micro_usd=cap,
-        )
-    if estimate > settings.confirm_cost_threshold_micro_usd and estimate > (confirmed_max or 0):
-        raise LucidError(
-            409,
-            "needs_confirmation",
-            f"This will cost about {usd(estimate)}.",
-            estimated_micro_usd=estimate,
-            spent_micro_usd=spent,
-            cap_micro_usd=cap,
-        )
+    _check(session, user_id, estimate, estimate, confirmed_max or 0)
     row = UsageLedger(
         user_id=user_id,
         job_id=job_id,
@@ -85,6 +66,30 @@ def reserve(
     session.add(row)
     session.flush()
     return row.id
+
+
+def _check(session: Session, user_id: str, new: int, estimate: int, agreed: int) -> None:
+    """Refuse `new` spending past the cap, or a step whose whole `estimate` nobody agreed to."""
+    settings = get_settings()
+    spent, cap = month_spend(session, user_id), settings.monthly_cost_cap_micro_usd
+    if new and spent + new > cap:
+        raise LucidError(
+            402,
+            "over_cap",
+            f"This would pass your {usd(cap)} monthly limit. You have {usd(max(0, cap - spent))} left.",
+            estimated_micro_usd=estimate,
+            spent_micro_usd=spent,
+            cap_micro_usd=cap,
+        )
+    if estimate > settings.confirm_cost_threshold_micro_usd and estimate > agreed:
+        raise LucidError(
+            409,
+            "needs_confirmation",
+            f"This will cost about {usd(estimate)}.",
+            estimated_micro_usd=estimate,
+            spent_micro_usd=spent,
+            cap_micro_usd=cap,
+        )
 
 
 def _finish(ledger_id: str, **values: object) -> None:
@@ -113,6 +118,22 @@ class Meter:
     def add(self, micro: int) -> None:
         self.spent += micro
 
+    def hold(self, micro: int) -> None:
+        """Ask before a call the first estimate didn't include. Only `paid` has a limit to check."""
+
+
+@dataclass
+class _Reservation(Meter):
+    user_id: str = ""
+    ledger_id: str = ""
+    agreed: int = 0
+
+    def hold(self, micro: int) -> None:
+        with write_session() as session:
+            row = session.get_one(UsageLedger, self.ledger_id)
+            _check(session, self.user_id, micro, row.estimated_micro_usd + micro, self.agreed)
+            row.estimated_micro_usd += micro
+
 
 @contextmanager
 def paid(
@@ -123,7 +144,7 @@ def paid(
         ledger_id = reserve(
             session, user_id, endpoint, provider, estimate, confirmed_max=confirmed_max
         )
-    meter = Meter()
+    meter = _Reservation(user_id=user_id, ledger_id=ledger_id, agreed=confirmed_max or 0)
     try:
         yield meter
     finally:

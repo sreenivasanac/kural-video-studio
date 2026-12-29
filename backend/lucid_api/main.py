@@ -16,7 +16,7 @@ from lucid_api.routers import auth, jobs, media, settings, showcase, videos
 from lucid_api.schemas import ErrorOut
 from lucid_api.security import bootstrap_owner
 from lucid_core import jobs as job_queue
-from lucid_core import ytdlp
+from lucid_core import pipeline, ytdlp
 from lucid_core.config import APP_NAME, get_settings
 from lucid_core.db import migrate
 from lucid_core.errors import LucidError
@@ -37,6 +37,8 @@ CSP = "; ".join(
         "object-src 'none'",
     ]
 )
+# no-transform stops a proxy from rewriting the page and breaking the script policy.
+HTML_CACHE = "no-cache, no-transform"
 SECURITY_HEADERS = {
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "X-Content-Type-Options": "nosniff",
@@ -56,6 +58,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     get_settings().validate_startup()
     migrate()
     bootstrap_owner()
+    pipeline.reopen_uploads()
     yield
 
 
@@ -111,16 +114,15 @@ def create_app() -> FastAPI:
         root = get_settings().web_dist_dir.resolve()
         file = (root / path).resolve()
         if path and file.is_relative_to(root) and file.is_file():
-            cache = (
-                "public, max-age=31536000, immutable" if path.startswith("assets/") else "no-cache"
-            )
+            cache = "no-cache"
+            if path.startswith("assets/"):
+                cache = "public, max-age=31536000, immutable"
+            elif file.suffix == ".html":
+                cache = HTML_CACHE
             return FileResponse(file, headers={"Cache-Control": cache})
         if not (root / "index.html").is_file():
             raise HTTPException(404, "The web app isn't built yet. Run `pnpm build`.")
-        # no-transform stops a proxy from rewriting the page and breaking the script policy.
-        return FileResponse(
-            root / "index.html", headers={"Cache-Control": "no-cache, no-transform"}
-        )
+        return FileResponse(root / "index.html", headers={"Cache-Control": HTML_CACHE})
 
     return app
 

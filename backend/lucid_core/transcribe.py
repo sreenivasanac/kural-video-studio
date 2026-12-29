@@ -7,7 +7,7 @@ import json
 import re
 import time
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
@@ -15,9 +15,9 @@ from typing import Any, Protocol
 from lucid_core import http
 from lucid_core.captions import Word, paragraphs
 from lucid_core.errors import LucidError
-from lucid_core.llm import Model, gemini_generate, gemini_text
+from lucid_core.llm import GEMINI_URL, Model, bad_answer, gemini_generate, gemini_text, parse_reply
 from lucid_core.media import speech_audio
-from lucid_core.money import sarvam_cost, token_cost
+from lucid_core.money import GEMINI_AUDIO_TOKENS_PER_SEC, sarvam_cost, token_cost
 
 SARVAM = "https://api.sarvam.ai/speech-to-text"
 SARVAM_BATCH = SARVAM + "/job/v1"
@@ -107,6 +107,11 @@ def _sarvam_options(terms: list[str]) -> dict[str, Any]:
     }
 
 
+def sarvam_resume(key: str, job: Progress) -> Result:
+    """Collect a Batch job that was already paid for. The sound itself isn't needed again."""
+    return _sarvam_batch(key, None, job.provider_state["duration"], [], job)
+
+
 def sarvam(key: str, audio: Path, duration: float, terms: list[str], job: Progress) -> Result:
     if duration <= SARVAM_REST_MAX_SEC:
         options = _sarvam_options(terms)
@@ -130,7 +135,7 @@ def sarvam(key: str, audio: Path, duration: float, terms: list[str], job: Progre
 
 
 def _sarvam_batch(
-    key: str, audio: Path, duration: float, terms: list[str], job: Progress
+    key: str, audio: Path | None, duration: float, terms: list[str], job: Progress
 ) -> Result:
     """Create, upload, start, poll, download.
 
@@ -149,7 +154,7 @@ def _sarvam_batch(
         options = _sarvam_options(terms) | {"with_diarization": False}
         job_id = call("POST", "", {"job_parameters": options})["job_id"]
         job.checkpoint(job_id, {})
-    if not job.provider_state.get("started"):
+    if audio and not job.provider_state.get("started"):
         links = call("POST", "/upload-files", {"job_id": job_id, "files": [audio.name]})
         # The upload link is already signed: the API key must not go to the storage host.
         http.request(
@@ -162,7 +167,7 @@ def _sarvam_batch(
         )
         # Recorded before starting, so a crash in between can't lead to a second charge. The loop
         # below starts a job that Sarvam still reports as only "Accepted".
-        job.checkpoint(job_id, {"started": True})
+        job.checkpoint(job_id, {"started": True, "duration": duration})
         job.charge(sarvam_cost(duration))
 
     asked_to_start = False
@@ -248,7 +253,7 @@ def _gemini(
     done: dict[str, Any] = dict(job.provider_state.get("windows", {}))
     prompt = {"text": GEMINI_PROMPT.format(source=source)}
 
-    def read(index: int) -> tuple[int, dict[str, Any], int]:
+    def read(index: int) -> tuple[dict[str, Any] | None, int, LucidError | None]:
         reply = gemini_generate(
             key,
             model.name,
@@ -257,22 +262,39 @@ def _gemini(
             32_000,
             mediaResolution="MEDIA_RESOLUTION_LOW",
         )
-        text, tokens_in, tokens_out = gemini_text(reply, model)
+        answer = gemini_text(reply, model)
+        cost = token_cost(model.price, answer.tokens_in, answer.tokens_out)
         try:
-            data = json.loads(text)
-        except ValueError as error:
-            raise LucidError(
-                502, "bad_answer", "Gemini's transcript couldn't be read. Try again."
-            ) from error
-        return index, data, token_cost(model.price, tokens_in, tokens_out)
+            data = parse_reply(answer, model)
+        except LucidError as error:
+            return None, cost, error
+        if not isinstance(data.get("segments"), list):
+            return None, cost, bad_answer(model)
+        return data, cost, None
 
     todo = [i for i in range(len(windows)) if str(i) not in done]
+    failure: Exception | None = None
     with ThreadPoolExecutor(max_workers=3) as pool:
-        for index, data, cost in pool.map(read, todo):
-            job.charge(cost)
-            done[str(index)] = data
-            job.checkpoint(None, {"windows": done})
-            job.progress(15 + 45 * len(done) // len(windows), "Listening to the talk")
+        waiting: dict[Future[Any], int] = {pool.submit(read, i): i for i in todo}
+        # After a failure nothing new is sent, but answers already on their way are paid for: each
+        # one is charged and kept, so a retry only asks for what is missing.
+        for future in as_completed(waiting):
+            if future.cancelled():
+                continue
+            try:
+                data, cost, problem = future.result()
+                job.charge(cost)
+                if problem:
+                    raise problem
+                done[str(waiting[future])] = data
+                job.checkpoint(None, {"windows": done, "of": len(windows)})
+                job.progress(15 + 45 * len(done) // len(windows), "Listening to the talk")
+            except Exception as error:
+                failure = failure or error
+                for other in waiting:
+                    other.cancel()
+    if failure:
+        raise failure
 
     pieces: list[Word] = []
     for i, (start, end) in enumerate(windows):
@@ -280,6 +302,26 @@ def _gemini(
     if not pieces:
         raise no_speech()
     return Result(engine, done["0"].get("language"), paragraphs(pieces), approx=True)
+
+
+def youtube_length(key: str, model: Model, url: str) -> int:
+    """Seconds of sound in a public YouTube video, from Gemini's free token counter."""
+    body = {
+        "model": f"models/{model.name}",
+        "contents": [
+            {"role": "user", "parts": [{"fileData": {"fileUri": url, "mimeType": "video/mp4"}}]}
+        ],
+    }
+    reply = http.request(
+        "gemini",
+        "POST",
+        GEMINI_URL.format(model=model.name, action="countTokens"),
+        headers={"x-goog-api-key": key},
+        json={"generateContentRequest": body},
+        timeout=60,
+    ).json()
+    counts = {d["modality"]: d["tokenCount"] for d in reply.get("promptTokensDetails", [])}
+    return round(counts.get("AUDIO", 0) / GEMINI_AUDIO_TOKENS_PER_SEC)
 
 
 def gemini_youtube(key: str, model: Model, url: str, duration: float, job: Progress) -> Result:

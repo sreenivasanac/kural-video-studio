@@ -10,6 +10,7 @@ from lucid_core import ytdlp
 from lucid_core.errors import LucidError
 
 SARVAM = "https://api.sarvam.ai/speech-to-text"
+COUNT = f"{GEMINI}v1beta/models/gemini-3.5-flash-lite:countTokens"
 YT_URL = "https://www.youtube.com/watch?v=R3No-fFeiKs"
 YT_API = "https://www.googleapis.com/youtube/v3"
 
@@ -113,6 +114,7 @@ def open_world(web, video=None):
         {"title": "oEmbed title", "author_name": "oEmbed channel"},
     )
     web.on("POST", GEMINI, gemini)
+    web.on("POST", COUNT, {"promptTokensDetails": [{"modality": "AUDIO", "tokenCount": 911 * 32}]})
     web.on("POST", f"{SARVAM}", sarvam_words())
     return web
 

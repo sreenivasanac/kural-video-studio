@@ -10,7 +10,7 @@ from world import YT_URL, fake_downloads, gemini, open_world
 
 from lucid_core import analysis
 from lucid_core.db import read_session, write_session
-from lucid_core.models import Job, UsageLedger, Video
+from lucid_core.models import Job, Transcript, UsageLedger, Video
 
 
 @pytest.fixture
@@ -97,7 +97,7 @@ def test_language_choice_is_remembered_for_the_channel(studio, video_id, web, wo
     made = studio.post("/api/videos/ingest", json={"url": "https://youtu.be/kRVveygyTfw"}).json()
     with read_session() as session:
         assert session.get(Video, made["video_id"]).native_lang == "ta"
-        assert session.get(Job, made["job_id"]).params["engines"][0] == "sarvam"
+        assert "sarvam" in session.get(Job, made["job_id"]).params["engines"][:2]
 
 
 def test_a_model_that_drops_lines_is_not_saved(studio, web, video_id):
@@ -108,6 +108,186 @@ def test_a_model_that_drops_lines_is_not_saved(studio, web, video_id):
     assert list(studio.get(f"/api/videos/{video_id}").json()["transcript"]["scripts"]) == [
         "codemix"
     ]
+
+
+def six_long_lines(video_id):
+    lines = ["word " * 100] * 6
+    with write_session() as session:
+        row = session.get(Transcript, video_id)
+        row.scripts = {"codemix": [line.strip() for line in lines]}
+        row.segments = [{"start": i, "end": i + 1} for i in range(6)]
+
+
+def test_script_retries_stay_inside_the_monthly_cap(studio, web, video_id):
+    """The model skips a line, and there is room for one full answer but not for a second."""
+    from lucid_core import budget
+    from lucid_core.config import get_settings
+    from lucid_core.llm import MODELS
+
+    studio.patch(f"/api/videos/{video_id}", json={"native_lang": "ta"})
+    six_long_lines(video_id)
+    with read_session() as session:
+        texts = session.get(Transcript, video_id).scripts["codemix"]
+        spent = budget.month_spend(session, session.get(Video, video_id).user_id)
+    replies = iter([5, 6])
+    web.on("POST", GEMINI, lambda _r: gemini_reply({"lines": ["வரி"] * next(replies)}, 1000, 2000))
+    before = len(web.calls(GEMINI))
+    first_try = analysis.estimate_script(MODELS[0], texts, "native", "ta")
+    get_settings().monthly_cost_cap_micro_usd = spent + first_try
+    ask = lambda: studio.post(  # noqa: E731
+        f"/api/videos/{video_id}/transcript/script", json={"script": "native"}
+    )
+    assert code(ask()) == "over_cap"
+    assert len(web.calls(GEMINI)) == before + 1
+    with read_session() as session:
+        rows = [
+            r for r in session.scalars(select(UsageLedger)) if r.endpoint == "transcript/script"
+        ]
+        assert [(r.status, r.actual_micro_usd) for r in rows] == [("settled", 5_300)]
+
+    get_settings().monthly_cost_cap_micro_usd = 15_000_000
+    replies = iter([5, 6])
+    assert len(ask().json()["lines"]) == 6
+
+
+def test_script_finished_after_the_language_changed_is_not_kept(studio, web, video_id):
+    studio.patch(f"/api/videos/{video_id}", json={"native_lang": "ta"})
+
+    def switch_then_answer(request):
+        studio.patch(f"/api/videos/{video_id}", json={"native_lang": "hi"})
+        return gemini(request)
+
+    web.on("POST", GEMINI, switch_then_answer)
+    reply = studio.post(f"/api/videos/{video_id}/transcript/script", json={"script": "native"})
+    assert (reply.status_code, code(reply)) == (409, "changed")
+    saved = studio.get(f"/api/videos/{video_id}").json()
+    assert saved["native_lang"] == "hi" and "native" not in saved["transcript"]["scripts"]
+
+
+BROKEN = {
+    "invalid JSON": {"content": {"parts": [{"text": "{oops"}]}, "finishReason": "STOP"},
+    "cut off": {"content": {"parts": [{"text": "{"}]}, "finishReason": "MAX_TOKENS"},
+    "refused": {"finishReason": "SAFETY"},
+}
+
+
+@pytest.mark.parametrize("candidate", BROKEN.values(), ids=BROKEN)
+def test_an_unusable_answer_is_still_paid_for(studio, web, video_id, candidate):
+    usage = {"promptTokenCount": 1000, "candidatesTokenCount": 100}
+    web.on("POST", GEMINI, {"candidates": [candidate], "usageMetadata": usage})
+    assert studio.post(f"/api/videos/{video_id}/ask", json={"question": "Why?"}).status_code == 502
+    with read_session() as session:
+        rows = {r.endpoint: r for r in session.scalars(select(UsageLedger))}
+    assert (rows["ask"].status, rows["ask"].actual_micro_usd) == ("settled", 550)
+
+
+def points(*texts):
+    made = [{"text": t, "start": 0, "question": "Q?"} for t in texts]
+    return {"groups": [{"heading": "H", "points": made}]}
+
+
+def marked(insights):
+    return [
+        sum(s["kind"] != "plain" for s in p["spans"])
+        for g in insights["groups"]
+        for p in g["points"]
+    ]
+
+
+def test_every_point_gets_two_to_four_highlights(studio, web, video_id):
+    few, many = "The [[herd]] feeds others first.", "[[a]] [[b]] [[c]] {{d}} [[e]] end"
+    asked = []
+
+    def reply(request):
+        import json
+
+        body = json.loads(request.content)
+        if "groups" in body["generationConfig"]["responseJsonSchema"]["properties"]:
+            return gemini_reply(points(few, many, "One [[two]] {{three}}."))
+        asked.append(body["contents"][0]["parts"][0]["text"])
+        return gemini_reply({"texts": ["The [[herd]] feeds [[others first]]."]})
+
+    web.on("POST", GEMINI, reply)
+    body = {"kind": "insights", "style": "study"}
+    made = studio.post(f"/api/videos/{video_id}/analyze", json=body).json()["insights"]
+    assert marked(made) == [2, 4, 2]
+    assert len(asked) == 1 and "end" not in asked[0]  # only the point that needed it
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        {"texts": ["The [[herd]] eats [[everything]]."]},  # changed the words
+        {"texts": []},
+        {"nonsense": 1},
+    ],
+)
+def test_highlight_repair_never_changes_the_words(studio, web, video_id, answer):
+    replies = iter([gemini_reply(points("The [[herd]] feeds others first.")), gemini_reply(answer)])
+    web.on("POST", GEMINI, lambda _r: next(replies))
+    body = {"kind": "insights", "style": "study"}
+    made = studio.post(f"/api/videos/{video_id}/analyze", json=body).json()["insights"]
+    [point] = made["groups"][0]["points"]
+    assert "".join(s["text"] for s in point["spans"]) == "The herd feeds others first."
+
+
+def test_homepage_samples_have_two_to_four_highlights_per_point():
+    from lucid_api.routers.showcase import showcase_data
+
+    counts = [n for v in showcase_data() for made in v["insights"].values() for n in marked(made)]
+    assert len(counts) > 60 and all(2 <= n <= 4 for n in counts)
+
+
+SHOWN = "/api/showcase/R3No-fFeiKs/comments"
+
+
+def test_homepage_comments_have_a_summary_made_once(studio, web, monkeypatch):
+    from lucid_api.routers import showcase
+
+    monkeypatch.setattr(showcase, "_failed_at", {})
+    first = studio.get(SHOWN).json()
+    assert (first["status"], first["tldr"]) == ("ok", "Viewers loved it.")
+    before = len(web.calls(GEMINI))
+    assert studio.get(SHOWN).json()["tldr"] == "Viewers loved it."
+    assert len(web.calls(GEMINI)) == before
+    with read_session() as session:
+        rows = [(r.endpoint, r.status) for r in session.scalars(select(UsageLedger))]
+    assert rows == [("showcase", "settled")]
+
+
+def test_homepage_reuses_the_librarys_comment_summary(studio, web, video_id, monkeypatch):
+    before = len(web.calls(GEMINI))
+    assert studio.get(SHOWN).json()["tldr"] == "Viewers loved it."
+    assert len(web.calls(GEMINI)) == before
+
+
+def test_homepage_comments_survive_a_failed_summary(studio, web, monkeypatch):
+    from lucid_api.routers import showcase
+
+    monkeypatch.setattr(showcase, "_failed_at", {})
+    web.on("POST", GEMINI, httpx.Response(500))
+    for _visit in range(2):
+        reply = studio.get(SHOWN).json()
+        assert (reply["status"], reply["tldr"], len(reply["comments"])) == ("ok", None, 1)
+    assert len(web.calls(GEMINI)) == 1  # the second visitor doesn't try again
+
+
+def test_library_search_says_which_script_matched(studio, video_id):
+    studio.patch(f"/api/videos/{video_id}", json={"native_lang": "ta"})
+    studio.post(f"/api/videos/{video_id}/transcript/script", json={"script": "native"})
+
+    def found(words):
+        return [
+            (v["match"], v["match_script"])
+            for v in studio.get("/api/videos", params={"q": words}).json()
+        ]
+
+    assert found("வரி") == [("வரி 0", "native")]
+    assert found("calves")[0][1] == "codemix"
+    # Without a language the page has no script switcher, so other scripts can't be opened.
+    studio.post(f"/api/videos/{video_id}/transcript/script", json={"script": "english"})
+    studio.patch(f"/api/videos/{video_id}", json={"native_lang": None})
+    assert found("வரி") == []
 
 
 def test_answers_cite_real_moments(studio, web, video_id):
@@ -242,7 +422,7 @@ def test_html_headers_and_app_routes(anon, settings):
     (dist / "assets").mkdir(parents=True)
     (dist / "index.html").write_text("<!doctype html><title>Lucid</title>")
     (dist / "assets/app.js").write_text("1")
-    for path in ("/", "/app/v/abc?tab=summary", "/login"):
+    for path in ("/", "/app/v/abc?tab=summary", "/login", "/index.html"):
         page = anon.get(path)
         assert page.status_code == 200 and "Lucid" in page.text
         assert page.headers["cache-control"] == "no-cache, no-transform"

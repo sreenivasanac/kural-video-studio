@@ -12,15 +12,17 @@ from fastapi import APIRouter, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from lucid_api.routers.videos import ConfirmedMax, IngestOut, own_video, pick_model
+from lucid_api.schemas import Engine
 from lucid_api.security import CurrentUser
 from lucid_core import jobs, media, pipeline
 from lucid_core.config import get_settings
 from lucid_core.db import read_session, write_session
 from lucid_core.errors import LucidError, not_found
-from lucid_core.keys import available_providers
+from lucid_core.llm import Model
 from lucid_core.models import MediaArtifact, UploadSession, Video, new_id, now
 
 router = APIRouter(prefix="/api", tags=["media"])
@@ -63,6 +65,7 @@ class UploadOut(BaseModel):
 
 class CompleteIn(BaseModel):
     model_id: str | None = None
+    engine: Engine = "auto"
     confirmed_max_micro_usd: ConfirmedMax = None
 
 
@@ -93,14 +96,25 @@ def _out(row: UploadSession) -> UploadOut:
     )
 
 
+def _space_promised(session: Session) -> int:
+    """Bytes that unfinished uploads will still write: missing parts, then the joined file."""
+    rows = session.scalars(
+        select(UploadSession).where(
+            UploadSession.status != "complete", UploadSession.expires_at > now()
+        )
+    )
+    return sum(row.expected_size * 2 - _out(row).received_bytes for row in rows)
+
+
 @router.post("/uploads/init", status_code=201)
 def upload_init(body: UploadIn, user: CurrentUser) -> UploadOut:
     settings = get_settings()
     if body.size > settings.upload_max_mb * MB:
         raise LucidError(413, "too_large", f"Files can be up to {settings.upload_max_mb} MB.")
-    media.check_disk(body.size * 2)  # the chunks and the joined file exist together for a moment
     upload_id = new_id()
-    with write_session() as session:
+    with write_session() as session:  # one at a time, so two uploads can't be promised one space
+        # The chunks and the joined file exist together for a moment.
+        media.check_disk(body.size * 2 + _space_promised(session))
         if body.video_id:
             own_video(session, body.video_id, user.id)
         row = UploadSession(
@@ -154,6 +168,7 @@ async def upload_chunk(
 
 
 def _store_chunk(upload_id: str, index: int, data: bytes, user_id: str) -> UploadOut:
+    media.check_disk(len(data))
     folder = pipeline.upload_folder(upload_id)
     partial = folder / f"{index}.{new_id()}.tmp"
     partial.write_bytes(data)
@@ -180,7 +195,7 @@ def upload_complete(upload_id: str, body: CompleteIn, user: CurrentUser) -> Inge
             raise LucidError(409, "incomplete", "Some parts haven't arrived yet.")
         row.status = "completing"
     try:
-        result = _finish_upload(row, model, body.confirmed_max_micro_usd, user.id)
+        result = _finish_upload(row, model, body, user.id)
     except BaseException:
         # Leave the parts in place: after confirming a cost the same upload can be completed.
         with write_session() as session:
@@ -190,9 +205,11 @@ def upload_complete(upload_id: str, body: CompleteIn, user: CurrentUser) -> Inge
     return result
 
 
-def _finish_upload(row: UploadSession, model, confirmed_max: int | None, user_id: str) -> IngestOut:  # noqa: ANN001
+def _finish_upload(row: UploadSession, model: Model, body: CompleteIn, user_id: str) -> IngestOut:
     folder = pipeline.upload_folder(row.id)
     joined = folder / row.server_filename
+    joined.unlink(missing_ok=True)  # left behind when the server stopped half-way
+    media.check_disk(row.expected_size)
     digest = hashlib.sha256()
     with joined.open("wb") as target:
         for index in range(_chunk_count(row)):
@@ -214,11 +231,8 @@ def _finish_upload(row: UploadSession, model, confirmed_max: int | None, user_id
         if target_video and target_video.indic_override
         else pipeline.guess_language(user_id, title, channel)
     )
-    engines = pipeline.plan_engines(
-        "auto", "upload", duration, language is not None, available_providers(user_id), True
-    )
-    cost = pipeline.estimate_transcript(engines, model, duration) + pipeline.estimate_reading(
-        model, duration
+    params, cost = pipeline.plan_job(
+        user_id, body.engine, "upload", duration, language is not None, model, True
     )
 
     with write_session() as session:
@@ -230,8 +244,8 @@ def _finish_upload(row: UploadSession, model, confirmed_max: int | None, user_id
         video.native_lang, video.indic_mode = language, language is not None
         video.duration_sec = round(duration)
         session.flush()
-        params = {"engines": engines, "model_id": model.id}
-        job = jobs.enqueue(session, video, "ingest", params, engines[0], cost, confirmed_max)
+        provider, agreed = params["engines"][0], body.confirmed_max_micro_usd
+        job = jobs.enqueue(session, video, "ingest", params, provider, cost, agreed)
         media.store_artifact(session, user_id, video.id, joined, checksum)
         done = session.get_one(UploadSession, row.id)
         done.status = "complete"

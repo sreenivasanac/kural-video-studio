@@ -204,7 +204,7 @@ class CommentsCache(Base):
     source_id: Mapped[str] = mapped_column(primary_key=True)  # YouTube video ID
     comments: Mapped[list[Any]]
     disabled: Mapped[bool] = mapped_column(default=False)
-    tldr: Mapped[str | None]  # showcase only; a user's own TLDR is an Analysis
+    tldr: Mapped[str | None]  # for the homepage; a user's own TLDR is an Analysis
     fetched_at: Mapped[int] = mapped_column(default=now)
     expires_at: Mapped[int] = mapped_column(index=True)
 

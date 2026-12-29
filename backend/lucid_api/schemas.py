@@ -83,7 +83,7 @@ class Bar(BaseModel):
 
 
 class Waveform(BaseModel):
-    source: Literal["audio", "transcript"]
+    source: Literal["audio"]
     bars: list[Bar]
 
 
@@ -116,6 +116,7 @@ class VideoCard(BaseModel):
     status: Literal["queued", "working", "ready", "failed"]
     created_at: int
     match: str | None = Field(None, description="Transcript line that matched the search")
+    match_script: Script | None = Field(None, description="The script that line is written in")
 
 
 class VideoOut(VideoCard):

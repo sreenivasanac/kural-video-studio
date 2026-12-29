@@ -18,7 +18,7 @@ from lucid_core.config import get_settings
 from lucid_core.db import read_session, write_session
 from lucid_core.errors import LucidError
 from lucid_core.indic import classify, classify_transcript
-from lucid_core.keys import find_key, require_key
+from lucid_core.keys import available_providers, find_key, require_key
 from lucid_core.keyterms import keyterms
 from lucid_core.llm import MODELS, Model, find_model
 from lucid_core.models import (
@@ -46,13 +46,27 @@ FETCH_ERRORS = {"blocked", "fetch_failed", "region_blocked", "too_large"}
 
 
 def describe(ref: SourceRef, user_id: str) -> VideoInfo:
-    """Title, length and embed permission: Data API first, then oEmbed plus yt-dlp."""
-    if ref.platform == "youtube" and (key := find_key(user_id, "youtube")):
-        return youtube.video_details(ref.source_id, key)
+    """Title, length and embed permission: the Data API with a key, else oEmbed plus the length
+    from Gemini. yt-dlp comes last, because YouTube blocks it on most servers."""
+    known = None
+    if ref.platform == "youtube":
+        if key := find_key(user_id, "youtube"):
+            return youtube.video_details(ref.source_id, key)
+        known = youtube.oembed(ref.url)
+        if known and (key := find_key(user_id, "gemini")):
+            try:
+                known.duration_sec = transcribe.youtube_length(key, MODELS[0], ref.url)
+            except LucidError as error:
+                log.info("Gemini could not measure %s (%s)", ref.source_id, error.code)
+            if known.duration_sec:
+                return known
     info = ytdlp.metadata(ref.url)
-    if ref.platform == "youtube" and info.get("live_status") in ("is_live", "is_upcoming"):
-        raise LucidError(422, "not_ready", "This live stream hasn't finished yet.")
-    known = youtube.oembed(ref.url) if ref.platform == "youtube" else None
+    if ref.platform == "youtube":
+        if info.get("availability") == "unlisted":
+            raise youtube.unlisted()
+        # Without a length there is no honest price to show, so nothing may start.
+        if info.get("live_status") in ("is_live", "is_upcoming") or not info.get("duration"):
+            raise LucidError(422, "not_ready", "This live stream hasn't finished yet.")
     return VideoInfo(
         title=known.title if known else (info.get("title") or "Untitled video"),
         channel=known.channel if known else (info.get("uploader") or ""),
@@ -89,7 +103,9 @@ def plan_engines(
     engine: str, platform: str, duration: float, indic: bool, providers: set[str], has_media: bool
 ) -> list[str]:
     """Engines to try, in order. YouTube follows the measured order: Gemini reads the link itself
-    first (no download, so no bot check), then yt-dlp, and an upload when both fail."""
+    first (no download, so no bot check), then yt-dlp, and an upload when both fail. With the sound
+    at hand Indic talks go to Sarvam, which alone writes Tamil, Hindi and Sanskrit mixed with
+    English the way it was said."""
     remote = platform == "youtube" and not has_media
     can_sarvam = "sarvam" in providers and duration <= transcribe.SARVAM_BATCH_MAX_SEC
     gemini = "gemini-url" if remote else "gemini-audio"
@@ -97,14 +113,14 @@ def plan_engines(
         return ["sarvam"]
     if engine == "gemini":
         return [gemini]
-    if engine == "captions":
+    if engine == "captions" and not has_media:
         return ["captions"]
     order = [gemini] if "gemini" in providers else []
     if remote:
         order.append("captions")
     if can_sarvam:
-        # Only Sarvam writes Tamil, Hindi and Sanskrit mixed with English the way it was said.
-        order.insert(0 if indic else len(order), "sarvam")
+        after_gemini = 1 if remote and "gemini" in providers else 0
+        order.insert(after_gemini if indic else len(order), "sarvam")
     if not order:
         raise LucidError(
             424, "missing_key", "Add a Gemini or Sarvam key in Settings first.", provider="gemini"
@@ -131,6 +147,23 @@ def estimate_reading(model: Model, duration: float) -> int:
     return analysis.estimate_from_duration(model, duration) + analysis.estimate_from_duration(
         model, 800, analysis.COMMENT_TOKENS
     )
+
+
+def plan_job(
+    user_id: str,
+    engine: str,
+    platform: str,
+    duration: float,
+    indic: bool,
+    model: Model,
+    has_media: bool,
+) -> tuple[dict[str, Any], int]:
+    """(the job's params, estimate for reading the video and writing the overview)"""
+    providers = available_providers(user_id)
+    engines = plan_engines(engine, platform, duration, indic, providers, has_media)
+    reading = estimate_reading(model, duration)
+    params = {"engines": engines, "model_id": model.id, "reading_micro_usd": reading}
+    return params, estimate_transcript(engines, model, duration) + reading
 
 
 # The worker's side ------------------------------------------------------------------------------
@@ -209,6 +242,8 @@ def _run_engine(
         return transcribe.gemini_youtube(key, media_model(model), url, video.duration_sec, context)
 
     key = require_key(video.user_id, "sarvam" if engine == "sarvam" else "gemini")
+    if engine == "sarvam" and context.provider_state.get("started"):
+        return transcribe.sarvam_resume(key, context)
     artifact = _artifact(video.id)
     if artifact:
         source = media.artifact_path(artifact)
@@ -235,8 +270,17 @@ def _transcribe(
     video: Video, engines: list[str], model: Model, folder: Path, context: JobContext
 ) -> None:
     context.progress(12, "Listening to the talk")
+    # What an earlier attempt paid for comes first: a started Sarvam job, or finished Gemini windows.
+    paid = "sarvam" if context.provider_state.get("started") else "gemini"
+    if context.provider_state:
+        engines = sorted(engines, key=lambda engine: not engine.startswith(paid))
     result, blocked = None, None
     for engine in engines:
+        cost = engine_cost(engine, model, video.duration_sec)
+        needed = cost + estimate_reading(model, video.duration_sec)
+        if blocked and cost and needed > jobs.room(context.job_id):
+            log.info("%s would cost more than was agreed for %s", engine, video.source_id)
+            continue
         try:
             result = _run_engine(engine, video, model, folder, context)
             break
@@ -280,10 +324,6 @@ def _store_transcript(video: Video, result: transcribe.Result, job_id: str) -> N
             row.native_lang = classify_transcript(result.language, " ".join(texts), row.native_lang)
             row.indic_mode = row.native_lang is not None
         row.duration_sec = row.duration_sec or round(segments[-1]["end"])
-        if not row.waveform or row.waveform["source"] == "transcript":
-            row.waveform = media.waveform_from_speech(
-                result.words or result.paragraphs, row.duration_sec
-            )
 
 
 def _read(video: Video, model: Model, context: JobContext) -> None:
@@ -356,6 +396,15 @@ def upload_folder(upload_id: str) -> Path:
     return get_settings().media_dir / "staging" / upload_id
 
 
+def reopen_uploads() -> None:
+    """At startup nobody can be finishing an upload, so one marked that way was cut off by a crash.
+    Its parts are still there and finishing starts over from them."""
+    with write_session() as session:
+        session.execute(
+            update(UploadSession).where(UploadSession.status == "completing").values(status="open")
+        )
+
+
 def prune() -> None:
     """Delete YouTube API data older than 30 days, and uploads nobody finished."""
     with write_session() as session:
@@ -380,19 +429,42 @@ def prune() -> None:
 
 
 def _expire_metadata() -> None:
-    """Swap titles that came from the Data API for oEmbed's, which carries no storage limit."""
+    """Fetch Data API details afresh when they turn 30 days old, or drop every one of them.
+
+    What replaces them carries no storage limit: oEmbed's title, and the length we measured."""
     with read_session() as session:
         rows = session.scalars(select(Video).where(Video.metadata_expires_at <= now())).all()
     for video in rows:
-        fresh = youtube.oembed(video.source_url or "")
+        fresh, expires = None, None
+        try:
+            if key := find_key(video.user_id, "youtube"):
+                fresh = youtube.video_details(video.source_id, key)
+                expires = now() + youtube.ttl()
+        except LucidError as error:
+            log.info("Details of %s could not be refreshed (%s)", video.source_id, error.code)
+        if fresh is None:
+            # oEmbed only describes videos that can be embedded.
+            fresh = youtube.oembed(video.source_url or "")
+            fresh = fresh or VideoInfo(title="YouTube video", embeddable=False)
+            fresh.duration_sec = _measured_length(video.id)
         with write_session() as session:
             session.execute(
                 update(Video)
                 .where(Video.id == video.id)
                 .values(
-                    title=fresh.title if fresh else "YouTube video",
-                    channel=fresh.channel if fresh else "",
-                    description="",
-                    metadata_expires_at=None,
+                    title=fresh.title,
+                    channel=fresh.channel,
+                    description=fresh.description,
+                    duration_sec=fresh.duration_sec,
+                    embeddable=fresh.embeddable,
+                    metadata_expires_at=expires,
                 )
             )
+
+
+def _measured_length(video_id: str) -> int:
+    if artifact := _artifact(video_id):
+        return round(artifact.duration_ms / 1000)
+    with read_session() as session:
+        transcript = session.get(Transcript, video_id)
+    return round(transcript.segments[-1]["end"]) if transcript else 0
