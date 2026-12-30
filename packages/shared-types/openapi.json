@@ -1091,6 +1091,291 @@
         }
       }
     },
+    "/api/videos/{video_id}/pace/analyze": {
+      "post": {
+        "tags": [
+          "pacing"
+        ],
+        "summary": "Analyze Pauses",
+        "operationId": "analyze_pauses_api_videos__video_id__pace_analyze_post",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobOut"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        }
+      }
+    },
+    "/api/videos/{video_id}/pace/render": {
+      "post": {
+        "tags": [
+          "pacing"
+        ],
+        "summary": "Render",
+        "operationId": "render_api_videos__video_id__pace_render_post",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenderIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobOut"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        }
+      }
+    },
+    "/api/videos/{video_id}/overrides": {
+      "patch": {
+        "tags": [
+          "pacing"
+        ],
+        "summary": "Set Overrides",
+        "description": "Change some settings for this video only. Send null to go back to the channel's or your\ndefaults, for one setting or for all of them.",
+        "operationId": "set_overrides_api_videos__video_id__overrides_patch",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Overrides"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoOut"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        }
+      }
+    },
+    "/api/artifacts/{artifact_id}": {
+      "patch": {
+        "tags": [
+          "pacing"
+        ],
+        "summary": "Pin",
+        "operationId": "pin_api_artifacts__artifact_id__patch",
+        "parameters": [
+          {
+            "name": "artifact_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Artifact Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PinIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rendered"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        }
+      }
+    },
+    "/api/artifacts/{artifact_id}/time-map": {
+      "get": {
+        "tags": [
+          "pacing"
+        ],
+        "summary": "Time Map",
+        "description": "Where each part of the talk is in a rendered file.",
+        "operationId": "time_map_api_artifacts__artifact_id__time_map_get",
+        "parameters": [
+          {
+            "name": "artifact_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Artifact Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimeMap"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        }
+      }
+    },
+    "/api/car/episodes": {
+      "get": {
+        "tags": [
+          "pacing"
+        ],
+        "summary": "Car Episodes",
+        "description": "Every car audio file, newest first, with its text at the times it has in the file.",
+        "operationId": "car_episodes_api_car_episodes_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CarEpisode"
+                  },
+                  "type": "array",
+                  "title": "Response Car Episodes Api Car Episodes Get"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/artifacts/{artifact_id}/stream": {
       "get": {
         "tags": [
@@ -1630,6 +1915,69 @@
         }
       }
     },
+    "/api/settings/storage": {
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Read Storage",
+        "operationId": "read_storage_api_settings_storage_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageOut"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/settings/storage/purge": {
+      "post": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Purge Storage",
+        "description": "Delete everything that can be fetched or rendered again. Uploads and pinned episodes stay.",
+        "operationId": "purge_storage_api_settings_storage_purge_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageOut"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/settings/providers": {
       "get": {
         "tags": [
@@ -1768,6 +2116,228 @@
                   },
                   "type": "array",
                   "title": "Response List Models Api Settings Models Get"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/presets": {
+      "get": {
+        "tags": [
+          "presets"
+        ],
+        "summary": "List Presets",
+        "operationId": "list_presets_api_presets_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PresetOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Presets Api Presets Get"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "presets"
+        ],
+        "summary": "Add Preset",
+        "operationId": "add_preset_api_presets_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresetIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresetOut"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/presets/{preset_id}": {
+      "patch": {
+        "tags": [
+          "presets"
+        ],
+        "summary": "Change Preset",
+        "operationId": "change_preset_api_presets__preset_id__patch",
+        "parameters": [
+          {
+            "name": "preset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Preset Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresetIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresetOut"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "presets"
+        ],
+        "summary": "Delete Preset",
+        "operationId": "delete_preset_api_presets__preset_id__delete",
+        "parameters": [
+          {
+            "name": "preset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Preset Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        }
+      }
+    },
+    "/api/rss": {
+      "get": {
+        "tags": [
+          "rss"
+        ],
+        "summary": "Read Feed",
+        "operationId": "read_feed_api_rss_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedOut"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rss/rotate": {
+      "post": {
+        "tags": [
+          "rss"
+        ],
+        "summary": "Rotate",
+        "description": "Make a new link. The old feed and its episode links stop working at once.",
+        "operationId": "rotate_api_rss_rotate_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedOut"
                 }
               }
             }
@@ -2038,6 +2608,82 @@
         ],
         "title": "Bar"
       },
+      "CarEpisode": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "video_id": {
+            "type": "string",
+            "title": "Video Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "speaker": {
+            "type": "string",
+            "title": "Speaker"
+          },
+          "native_lang": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ta",
+                  "hi",
+                  "sa"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Native Lang"
+          },
+          "duration_ms": {
+            "type": "integer",
+            "title": "Duration Ms"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "title": "Size Bytes"
+          },
+          "pinned": {
+            "type": "boolean",
+            "title": "Pinned"
+          },
+          "chapters": {
+            "items": {
+              "$ref": "#/components/schemas/EpisodeChapter"
+            },
+            "type": "array",
+            "title": "Chapters"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/Moment"
+            },
+            "type": "array",
+            "title": "Lines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "video_id",
+          "title",
+          "speaker",
+          "native_lang",
+          "duration_ms",
+          "size_bytes",
+          "pinned",
+          "chapters",
+          "lines"
+        ],
+        "title": "CarEpisode"
+      },
       "Chapter": {
         "properties": {
           "start": {
@@ -2251,6 +2897,24 @@
         ],
         "title": "DubSample"
       },
+      "EpisodeChapter": {
+        "properties": {
+          "start": {
+            "type": "number",
+            "title": "Start"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "title"
+        ],
+        "title": "EpisodeChapter"
+      },
       "ErrorDetail": {
         "properties": {
           "code": {
@@ -2439,6 +3103,58 @@
         ],
         "title": "EstimateOut"
       },
+      "FeedOut": {
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Why there is no feed"
+          },
+          "feed_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feed Url"
+          },
+          "episode_count": {
+            "type": "integer",
+            "title": "Episode Count"
+          },
+          "rotated_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rotated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "available",
+          "episode_count"
+        ],
+        "title": "FeedOut"
+      },
       "Group": {
         "properties": {
           "heading": {
@@ -2477,6 +3193,10 @@
           "ytdlp_plugin_dir": {
             "type": "string",
             "title": "Ytdlp Plugin Dir"
+          },
+          "ffmpeg_filter_flag": {
+            "type": "string",
+            "title": "Ffmpeg Filter Flag"
           }
         },
         "type": "object",
@@ -2484,7 +3204,8 @@
           "ok",
           "worker_alive",
           "deployment_mode",
-          "ytdlp_plugin_dir"
+          "ytdlp_plugin_dir",
+          "ffmpeg_filter_flag"
         ],
         "title": "Health"
       },
@@ -2622,6 +3343,17 @@
             "type": "string",
             "title": "Label"
           },
+          "eta_sec": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eta Sec"
+          },
           "error_code": {
             "anyOf": [
               {
@@ -2674,6 +3406,38 @@
         ],
         "title": "KeyIn"
       },
+      "Limits": {
+        "properties": {
+          "confirm_micro_usd": {
+            "type": "integer",
+            "maximum": 1000000000.0,
+            "minimum": 0.0,
+            "title": "Confirm Micro Usd",
+            "description": "Micro-USD"
+          },
+          "per_job_micro_usd": {
+            "type": "integer",
+            "maximum": 1000000000.0,
+            "minimum": 0.0,
+            "title": "Per Job Micro Usd",
+            "description": "Micro-USD"
+          },
+          "monthly_micro_usd": {
+            "type": "integer",
+            "maximum": 1000000000.0,
+            "minimum": 0.0,
+            "title": "Monthly Micro Usd",
+            "description": "Micro-USD"
+          }
+        },
+        "type": "object",
+        "required": [
+          "confirm_micro_usd",
+          "per_job_micro_usd",
+          "monthly_micro_usd"
+        ],
+        "title": "Limits"
+      },
       "Login": {
         "properties": {
           "email": {
@@ -2693,6 +3457,39 @@
           "password"
         ],
         "title": "Login"
+      },
+      "MapSegment": {
+        "properties": {
+          "src_start_ms": {
+            "type": "number",
+            "title": "Src Start Ms"
+          },
+          "src_end_ms": {
+            "type": "number",
+            "title": "Src End Ms"
+          },
+          "out_start_ms": {
+            "type": "number",
+            "title": "Out Start Ms"
+          },
+          "out_end_ms": {
+            "type": "number",
+            "title": "Out End Ms"
+          },
+          "rate": {
+            "type": "number",
+            "title": "Rate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "src_start_ms",
+          "src_end_ms",
+          "out_start_ms",
+          "out_end_ms",
+          "rate"
+        ],
+        "title": "MapSegment"
       },
       "ModelOut": {
         "properties": {
@@ -2791,6 +3588,25 @@
         ],
         "title": "ModelOut"
       },
+      "Moment": {
+        "properties": {
+          "start": {
+            "type": "number",
+            "title": "Start",
+            "description": "Seconds in the paced audio"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "text"
+        ],
+        "title": "Moment"
+      },
       "NewTokenOut": {
         "properties": {
           "id": {
@@ -2849,6 +3665,111 @@
         ],
         "title": "NewTokenOut"
       },
+      "Overrides": {
+        "properties": {
+          "pause_threshold_sec": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 0.5,
+                "minimum": 0.15
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pause Threshold Sec"
+          },
+          "kept_breath_sec": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 0.3,
+                "minimum": 0.08
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kept Breath Sec"
+          },
+          "speech_speed": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 2.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speech Speed"
+          },
+          "silence_speed": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 4.0,
+                "minimum": 1.5
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Silence Speed"
+          },
+          "keep_music": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keep Music"
+          },
+          "chapter_start_sec": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chapter Start Sec"
+          },
+          "chapter_end_sec": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chapter End Sec"
+          },
+          "focus": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Focus"
+          }
+        },
+        "type": "object",
+        "title": "Overrides"
+      },
       "PaceSample": {
         "properties": {
           "start_sec": {
@@ -2874,6 +3795,164 @@
           "paced"
         ],
         "title": "PaceSample"
+      },
+      "PacingChange": {
+        "properties": {
+          "pause_threshold_sec": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 0.5,
+                "minimum": 0.15
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pause Threshold Sec"
+          },
+          "kept_breath_sec": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 0.3,
+                "minimum": 0.08
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kept Breath Sec"
+          },
+          "speech_speed": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 2.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speech Speed"
+          },
+          "silence_speed": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 4.0,
+                "minimum": 1.5
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Silence Speed"
+          },
+          "keep_music": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keep Music"
+          },
+          "chapter_start_sec": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chapter Start Sec"
+          },
+          "chapter_end_sec": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chapter End Sec"
+          }
+        },
+        "type": "object",
+        "title": "PacingChange",
+        "description": "Only the settings that differ from the level below."
+      },
+      "PacingConfig": {
+        "properties": {
+          "pause_threshold_sec": {
+            "type": "number",
+            "maximum": 0.5,
+            "minimum": 0.15,
+            "title": "Pause Threshold Sec",
+            "default": 0.3
+          },
+          "kept_breath_sec": {
+            "type": "number",
+            "maximum": 0.3,
+            "minimum": 0.08,
+            "title": "Kept Breath Sec",
+            "default": 0.15
+          },
+          "speech_speed": {
+            "type": "number",
+            "maximum": 2.0,
+            "minimum": 1.0,
+            "title": "Speech Speed",
+            "default": 1.25
+          },
+          "silence_speed": {
+            "type": "number",
+            "maximum": 4.0,
+            "minimum": 1.5,
+            "title": "Silence Speed",
+            "description": "While playing live; files cut pauses",
+            "default": 2.5
+          },
+          "keep_music": {
+            "type": "boolean",
+            "title": "Keep Music",
+            "default": true
+          },
+          "chapter_start_sec": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chapter Start Sec"
+          },
+          "chapter_end_sec": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chapter End Sec"
+          }
+        },
+        "type": "object",
+        "title": "PacingConfig"
       },
       "PasskeyAnswer": {
         "properties": {
@@ -2997,6 +4076,60 @@
         ],
         "title": "PatchIn"
       },
+      "PinIn": {
+        "properties": {
+          "pinned": {
+            "type": "boolean",
+            "title": "Pinned",
+            "description": "Keep the episode, and list it in the podcast feed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pinned"
+        ],
+        "title": "PinIn"
+      },
+      "PinnedEpisode": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "native_lang": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ta",
+                  "hi",
+                  "sa"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Native Lang"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "title": "Size Bytes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "native_lang",
+          "size_bytes"
+        ],
+        "title": "PinnedEpisode"
+      },
       "Point": {
         "properties": {
           "spans": {
@@ -3022,6 +4155,228 @@
           "question"
         ],
         "title": "Point"
+      },
+      "PresetIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "handle": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "[^\\s*]",
+            "title": "Handle",
+            "description": "The channel's @handle or name. * stands for anything: *vedanta*"
+          },
+          "native_lang": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ta",
+                  "hi",
+                  "sa"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Native Lang"
+          },
+          "keyterms": {
+            "items": {
+              "type": "string",
+              "maxLength": 64,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Keyterms",
+            "default": []
+          },
+          "pacing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PacingConfig"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null uses your default pacing"
+          },
+          "focus": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Focus",
+            "default": ""
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          },
+          "engine": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "captions",
+                  "gemini",
+                  "sarvam"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engine"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "handle"
+        ],
+        "title": "PresetIn"
+      },
+      "PresetOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "handle": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "[^\\s*]",
+            "title": "Handle",
+            "description": "The channel's @handle or name. * stands for anything: *vedanta*"
+          },
+          "native_lang": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ta",
+                  "hi",
+                  "sa"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Native Lang"
+          },
+          "keyterms": {
+            "items": {
+              "type": "string",
+              "maxLength": 64,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Keyterms",
+            "default": []
+          },
+          "pacing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PacingConfig"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null uses your default pacing"
+          },
+          "focus": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Focus",
+            "default": ""
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          },
+          "engine": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "captions",
+                  "gemini",
+                  "sarvam"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engine"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "handle",
+          "id"
+        ],
+        "title": "PresetOut"
+      },
+      "Prompts": {
+        "properties": {
+          "summary": {
+            "type": "string",
+            "maxLength": 600,
+            "title": "Summary",
+            "default": ""
+          },
+          "insights": {
+            "type": "string",
+            "maxLength": 600,
+            "title": "Insights",
+            "default": ""
+          },
+          "comments": {
+            "type": "string",
+            "maxLength": 600,
+            "title": "Comments",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "Prompts",
+        "description": "What to keep in mind when writing each text. Added to Lucid's own instructions."
       },
       "Provenance": {
         "properties": {
@@ -3126,6 +4481,96 @@
           "key_hint"
         ],
         "title": "ProviderOut"
+      },
+      "RenderIn": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "pace_mp4",
+              "car_m4a"
+            ],
+            "title": "Kind"
+          },
+          "overrides": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PacingChange"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For this file only"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "RenderIn"
+      },
+      "Rendered": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "mime_type": {
+            "type": "string",
+            "title": "Mime Type"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "title": "Size Bytes"
+          },
+          "duration_ms": {
+            "type": "integer",
+            "title": "Duration Ms"
+          },
+          "pinned": {
+            "type": "boolean",
+            "title": "Pinned"
+          },
+          "lufs": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lufs"
+          },
+          "true_peak_dbtp": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "True Peak Dbtp"
+          },
+          "pacing": {
+            "$ref": "#/components/schemas/PacingConfig"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "mime_type",
+          "size_bytes",
+          "duration_ms",
+          "pinned",
+          "lufs",
+          "true_peak_dbtp",
+          "pacing"
+        ],
+        "title": "Rendered",
+        "description": "A faster MP4 or car audio file made from the talk."
       },
       "RetryIn": {
         "properties": {
@@ -3253,6 +4698,57 @@
       },
       "SettingsIn": {
         "properties": {
+          "pacing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PacingConfig"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prompts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Prompts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "limits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Limits"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "modules": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "boolean"
+                },
+                "propertyNames": {
+                  "enum": [
+                    "car",
+                    "pace",
+                    "files"
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Modules"
+          },
           "default_model": {
             "anyOf": [
               {
@@ -3344,6 +4840,33 @@
           "confirm_above_micro_usd": {
             "type": "integer",
             "title": "Confirm Above Micro Usd"
+          },
+          "pacing": {
+            "$ref": "#/components/schemas/PacingConfig"
+          },
+          "prompts": {
+            "$ref": "#/components/schemas/Prompts"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/Limits"
+          },
+          "ceilings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Limits"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The most this server allows. Null on a server you run yourself."
+          },
+          "modules": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "type": "object",
+            "title": "Modules"
           }
         },
         "type": "object",
@@ -3354,7 +4877,12 @@
           "voice_provider",
           "spent_micro_usd",
           "cap_micro_usd",
-          "confirm_above_micro_usd"
+          "confirm_above_micro_usd",
+          "pacing",
+          "prompts",
+          "limits",
+          "ceilings",
+          "modules"
         ],
         "title": "SettingsOut"
       },
@@ -3493,6 +5021,72 @@
         ],
         "title": "ShowcaseVideo"
       },
+      "SilenceMap": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "vad",
+              "transcript"
+            ],
+            "title": "Source"
+          },
+          "music_analyzed": {
+            "type": "boolean",
+            "title": "Music Analyzed",
+            "description": "False when only the words' times were known"
+          },
+          "min_pause_sec": {
+            "type": "number",
+            "title": "Min Pause Sec"
+          },
+          "pauses": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Pauses",
+            "description": "[start, end] in ms"
+          },
+          "protected": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Protected",
+            "description": "Music and chanting, in ms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "music_analyzed",
+          "min_pause_sec",
+          "pauses",
+          "protected"
+        ],
+        "title": "SilenceMap"
+      },
       "Span": {
         "properties": {
           "text": {
@@ -3515,6 +5109,78 @@
           "kind"
         ],
         "title": "Span"
+      },
+      "StorageOut": {
+        "properties": {
+          "used_bytes": {
+            "type": "integer",
+            "title": "Used Bytes"
+          },
+          "max_bytes": {
+            "type": "integer",
+            "title": "Max Bytes"
+          },
+          "upload_bytes": {
+            "type": "integer",
+            "title": "Upload Bytes"
+          },
+          "pinned_bytes": {
+            "type": "integer",
+            "title": "Pinned Bytes"
+          },
+          "evictable_bytes": {
+            "type": "integer",
+            "title": "Evictable Bytes"
+          },
+          "disk_free_bytes": {
+            "type": "integer",
+            "title": "Disk Free Bytes"
+          },
+          "disk_floor_bytes": {
+            "type": "integer",
+            "title": "Disk Floor Bytes"
+          },
+          "pinned_warn": {
+            "type": "boolean",
+            "title": "Pinned Warn",
+            "description": "Files Lucid may not delete fill most of the space"
+          },
+          "artifact_count": {
+            "type": "integer",
+            "title": "Artifact Count"
+          },
+          "upload_count": {
+            "type": "integer",
+            "title": "Upload Count"
+          },
+          "pinned_count": {
+            "type": "integer",
+            "title": "Pinned Count"
+          },
+          "pinned": {
+            "items": {
+              "$ref": "#/components/schemas/PinnedEpisode"
+            },
+            "type": "array",
+            "title": "Pinned"
+          }
+        },
+        "type": "object",
+        "required": [
+          "used_bytes",
+          "max_bytes",
+          "upload_bytes",
+          "pinned_bytes",
+          "evictable_bytes",
+          "disk_free_bytes",
+          "disk_floor_bytes",
+          "pinned_warn",
+          "artifact_count",
+          "upload_count",
+          "pinned_count",
+          "pinned"
+        ],
+        "title": "StorageOut"
       },
       "Summary": {
         "properties": {
@@ -3562,6 +5228,32 @@
           "text"
         ],
         "title": "SummaryRow"
+      },
+      "TimeMap": {
+        "properties": {
+          "source_duration_ms": {
+            "type": "integer",
+            "title": "Source Duration Ms"
+          },
+          "output_duration_ms": {
+            "type": "integer",
+            "title": "Output Duration Ms"
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/MapSegment"
+            },
+            "type": "array",
+            "title": "Segments"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_duration_ms",
+          "output_duration_ms",
+          "segments"
+        ],
+        "title": "TimeMap"
       },
       "TokenIn": {
         "properties": {
@@ -4162,6 +5854,55 @@
                 "type": "null"
               }
             ]
+          },
+          "silence_map": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SilenceMap"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "effective_pacing": {
+            "$ref": "#/components/schemas/PacingConfig"
+          },
+          "based_on": {
+            "type": "string",
+            "title": "Based On",
+            "description": "Where those settings come from: \"your default pacing\""
+          },
+          "overrides": {
+            "$ref": "#/components/schemas/Overrides"
+          },
+          "render_jobs": {
+            "items": {
+              "$ref": "#/components/schemas/JobOut"
+            },
+            "type": "array",
+            "title": "Render Jobs",
+            "description": "The newest job of each kind of render"
+          },
+          "paced_mp4": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Rendered"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "car_m4a": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Rendered"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -4187,7 +5928,14 @@
           "insights",
           "model_id",
           "artifact",
-          "job"
+          "job",
+          "silence_map",
+          "effective_pacing",
+          "based_on",
+          "overrides",
+          "render_jobs",
+          "paced_mp4",
+          "car_m4a"
         ],
         "title": "VideoOut"
       },

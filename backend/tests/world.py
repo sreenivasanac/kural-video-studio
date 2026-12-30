@@ -169,7 +169,7 @@ def fake_downloads(monkeypatch, clips, blocked=False, metadata=None):
         raise LucidError(422, "blocked", "YouTube blocked this server from downloading the video.")
 
     def download(kind):
-        def run(url, folder):
+        def run(url, folder, tick=None):
             asked.append((kind, url))
             if blocked:
                 fail()

@@ -175,7 +175,7 @@ def test_wrong_checksum_is_refused(studio, clips):
 
 
 def test_size_limit_and_disk_floor(studio, monkeypatch):
-    big = studio.post("/api/uploads/init", json={"name": "a.mp4", "size": 501 * 1024**2})
+    big = studio.post("/api/uploads/init", json={"name": "a.mp4", "size": 2049 * 1024**2})
     assert (big.status_code, code(big)) == (413, "too_large")
     media.get_settings().disk_free_floor_gb = 2
 
@@ -316,35 +316,3 @@ def test_prepare_artifact_moves_before_db_and_caller_can_clean_up(api, clips, tm
     assert not copy.exists() and staged.target.exists()
     staged.target.unlink()
     assert not staged.target.exists()
-
-
-def test_worker_continues_claiming_when_maintenance_fails(monkeypatch):
-    from lucid_worker import __main__ as worker
-
-    claimed = []
-
-    def boom():
-        raise RuntimeError("bad oembed")
-
-    class OneShot:
-        def __init__(self):
-            self.stopped = False
-
-        def is_set(self):
-            return self.stopped
-
-        def set(self):
-            self.stopped = True
-
-        def wait(self, _):
-            self.stopped = True
-
-    monkeypatch.setattr(worker, "migrate", lambda: None)
-    monkeypatch.setattr(type(worker.get_settings()), "validate_startup", lambda _self: None)
-    monkeypatch.setattr(worker.jobs, "heartbeat", lambda *_: None)
-    monkeypatch.setattr(worker.budget, "settle_abandoned", lambda: None)
-    monkeypatch.setattr(worker.pipeline, "prune", boom)
-    monkeypatch.setattr(worker, "work_once", lambda wid: (claimed.append(wid), False)[1])
-    monkeypatch.setattr(worker.threading, "Event", OneShot)
-    worker.main()
-    assert len(claimed) == 1

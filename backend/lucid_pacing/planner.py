@@ -135,6 +135,22 @@ def to_source(mapping: dict[str, Any], out_ms: float) -> float:
     return row["src_start_ms"] + inside * row["rate"]
 
 
+def map_chapters(
+    mapping: dict[str, Any], chapters: list[tuple[str, float]]
+) -> list[tuple[str, float]]:
+    """(title, ms in the talk) to (title, ms in the finished file). When only part of the talk was
+    rendered, the chapter it begins in keeps its name."""
+    begin = mapping["segments"][0]["src_start_ms"]
+    earlier = [name for name, at in chapters if at <= begin]
+    marks = [(earlier[-1], 0.0)] if earlier else []
+    marks += [
+        (name, to_output(mapping, at))
+        for name, at in chapters
+        if at > begin and covers(mapping, at)
+    ]
+    return marks
+
+
 def covers(mapping: dict[str, Any], src_ms: float) -> bool:
     """Whether a moment is inside the part that was rendered (cut pauses count as inside)."""
     rows = mapping["segments"]

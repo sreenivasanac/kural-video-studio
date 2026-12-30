@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException
 
-from lucid_api.routers import auth, jobs, media, settings, showcase, videos
+from lucid_api.routers import auth, jobs, media, pacing, presets, rss, settings, showcase, videos
 from lucid_api.schemas import ErrorOut
 from lucid_api.security import bootstrap_owner
 from lucid_core import jobs as job_queue
@@ -20,6 +20,8 @@ from lucid_core import pipeline, ytdlp
 from lucid_core.config import APP_NAME, get_settings
 from lucid_core.db import migrate
 from lucid_core.errors import LucidError
+from lucid_core.rss import HideTokens
+from lucid_pacing.ffmpeg import RenderError, filter_flag
 
 CSP = "; ".join(
     [
@@ -35,6 +37,8 @@ CSP = "; ".join(
         "base-uri 'self'",
         "form-action 'self'",
         "object-src 'none'",
+        "worker-src 'self'",
+        "manifest-src 'self'",
     ]
 )
 # no-transform stops a proxy from rewriting the page and breaking the script policy.
@@ -51,15 +55,27 @@ class Health(BaseModel):
     worker_alive: bool
     deployment_mode: str
     ytdlp_plugin_dir: str
+    ffmpeg_filter_flag: str
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     get_settings().validate_startup()
+    # Here and not in run(), so it also holds when uvicorn is started directly.
+    access = logging.getLogger("uvicorn.access")
+    if not any(isinstance(f, HideTokens) for f in access.filters):
+        access.addFilter(HideTokens())
     migrate()
     bootstrap_owner()
     pipeline.reopen_uploads()
     yield
+
+
+def _filter_flag() -> str:
+    try:
+        return filter_flag()
+    except (RenderError, OSError):
+        return "missing"
 
 
 async def _lucid_error(_request: Request, error: Exception) -> JSONResponse:
@@ -94,7 +110,7 @@ def create_app() -> FastAPI:
             response.headers.setdefault("Cache-Control", "no-store")
         return response
 
-    for module in (auth, showcase, videos, media, jobs, settings):
+    for module in (auth, showcase, videos, pacing, media, jobs, settings, presets, rss):
         app.include_router(module.router)
 
     @app.get("/api/health", tags=["health"])
@@ -104,12 +120,13 @@ def create_app() -> FastAPI:
             worker_alive=job_queue.worker_alive(),
             deployment_mode=get_settings().deployment_mode,
             ytdlp_plugin_dir=ytdlp.plugin_status(),
+            ffmpeg_filter_flag=_filter_flag(),
         )
 
     @app.get("/{path:path}", include_in_schema=False)
     def web_app(path: str) -> FileResponse:
         """A built file if there is one, otherwise the app shell (the browser does the routing)."""
-        if path.startswith("api/"):
+        if path.startswith(("api/", "rss/")):
             raise HTTPException(404)
         root = get_settings().web_dist_dir.resolve()
         file = (root / path).resolve()

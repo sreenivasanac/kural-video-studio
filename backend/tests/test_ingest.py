@@ -458,7 +458,7 @@ def test_youtube_api_data_that_cannot_be_refreshed_is_dropped(studio, web, monke
     video_id = ingest(studio).json()["video_id"]
     if measured:
         with write_session() as session:
-            row = {"kind": "audio", "mime_type": "audio/mpeg", "file_path": "x", "sha256": "x"}
+            row = {"kind": "audio", "mime_type": "audio/mpeg", "file_path": "x", "sha256": "x", "origin": "fetched"}  # fmt: skip
             user_id = session.get(Video, video_id).user_id
             session.add(
                 MediaArtifact(

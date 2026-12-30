@@ -2,21 +2,65 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from dataclasses import asdict
+from typing import Annotated, Literal
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 
+from lucid_api.schemas import Lang
 from lucid_api.security import BrowserSession, CurrentUser
-from lucid_core import budget, llm
+from lucid_core import budget, cache, llm
 from lucid_core.config import PROVIDER_ENV, get_settings
 from lucid_core.db import read_session, write_session
 from lucid_core.errors import LucidError, not_found
 from lucid_core.keys import save_key
 from lucid_core.models import ProviderCredential, UserSettings
+from lucid_pacing.config import PacingConfig
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
+
+
+Micro = Annotated[int, Field(ge=0, le=1_000_000_000, description="Micro-USD")]
+Wish = Annotated[str, Field(max_length=600)]
+Module = Literal["car", "pace", "files"]
+
+
+class Limits(BaseModel):
+    confirm_micro_usd: Micro
+    per_job_micro_usd: Micro
+    monthly_micro_usd: Micro
+
+
+class Prompts(BaseModel):
+    """What to keep in mind when writing each text. Added to Lucid's own instructions."""
+
+    summary: Wish = ""
+    insights: Wish = ""
+    comments: Wish = ""
+
+
+class PinnedEpisode(BaseModel):
+    id: str
+    title: str
+    native_lang: Lang | None
+    size_bytes: int
+
+
+class StorageOut(BaseModel):
+    used_bytes: int
+    max_bytes: int
+    upload_bytes: int
+    pinned_bytes: int
+    evictable_bytes: int
+    disk_free_bytes: int
+    disk_floor_bytes: int
+    pinned_warn: bool = Field(description="Files Lucid may not delete fill most of the space")
+    artifact_count: int
+    upload_count: int
+    pinned_count: int
+    pinned: list[PinnedEpisode]
 
 
 class SettingsOut(BaseModel):
@@ -27,9 +71,20 @@ class SettingsOut(BaseModel):
     spent_micro_usd: int
     cap_micro_usd: int
     confirm_above_micro_usd: int
+    pacing: PacingConfig
+    prompts: Prompts
+    limits: Limits
+    ceilings: Limits | None = Field(
+        description="The most this server allows. Null on a server you run yourself."
+    )
+    modules: dict[str, bool]
 
 
 class SettingsIn(BaseModel):
+    pacing: PacingConfig | None = None
+    prompts: Prompts | None = None
+    limits: Limits | None = None
+    modules: dict[Module, bool] | None = None
     default_model: str | None = None
     ollama_url: str | None = Field(None, max_length=200)
     voice_provider: (
@@ -67,14 +122,20 @@ def read_settings(user: CurrentUser) -> SettingsOut:
     with read_session() as session:
         row = session.get(UserSettings, user.id)
         spent = budget.month_spend(session, user.id)
+        allowed = budget.limits(session, user.id)
     return SettingsOut(
         deployment_mode=settings.deployment_mode,
         default_model=(row.default_model if row else None) or settings.default_model,
         ollama_url=row.ollama_url if row else None,
         voice_provider=row.voice_provider if row else None,
         spent_micro_usd=spent,
-        cap_micro_usd=settings.monthly_cost_cap_micro_usd,
-        confirm_above_micro_usd=settings.confirm_cost_threshold_micro_usd,
+        cap_micro_usd=allowed.monthly_micro_usd,
+        confirm_above_micro_usd=allowed.confirm_micro_usd,
+        pacing=PacingConfig(**((row.pacing if row else None) or {})),
+        prompts=Prompts(**((row.prompts if row else None) or {})),
+        limits=Limits(**asdict(allowed)),
+        ceilings=Limits(**asdict(budget.ceilings())) if settings.hosted else None,
+        modules=(row.modules if row else None) or {},
     )
 
 
@@ -85,6 +146,12 @@ def update_settings(body: SettingsIn, user: CurrentUser) -> SettingsOut:
         llm.find_model(body.default_model)
     if body.ollama_url:
         llm.check_local_url(body.ollama_url)
+    if body.limits and get_settings().hosted:
+        for name, most in asdict(budget.ceilings()).items():
+            if getattr(body.limits, name) > most:
+                raise LucidError(
+                    422, "over_ceiling", f"This server allows at most {budget.usd(most)} there."
+                )
     with write_session() as session:
         row = session.get(UserSettings, user.id)
         if row is None:
@@ -93,6 +160,19 @@ def update_settings(body: SettingsIn, user: CurrentUser) -> SettingsOut:
         for name, value in changes.items():
             setattr(row, name, value or None)
     return read_settings(user)
+
+
+@router.get("/storage")
+def read_storage(user: CurrentUser) -> StorageOut:
+    with read_session() as session:
+        return StorageOut(**cache.stats(session))
+
+
+@router.post("/storage/purge")
+def purge_storage(principal: BrowserSession) -> StorageOut:
+    """Delete everything that can be fetched or rendered again. Uploads and pinned episodes stay."""
+    cache.purge()
+    return read_storage(principal.user)
 
 
 @router.get("/providers")

@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import shutil
 import tempfile
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -12,7 +13,17 @@ from typing import Any
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
-from lucid_core import analysis, jobs, media, transcribe, youtube, ytdlp
+from lucid_core import (
+    analysis,
+    cache,
+    jobs,
+    media,
+    renders,
+    settings_resolver,
+    transcribe,
+    youtube,
+    ytdlp,
+)
 from lucid_core.budget import Meter
 from lucid_core.captions import paragraphs, parse_json3
 from lucid_core.config import get_settings
@@ -24,8 +35,8 @@ from lucid_core.keyterms import keyterms
 from lucid_core.llm import MODELS, Model, find_model
 from lucid_core.models import (
     Analysis,
-    ChannelPreset,
     CommentsCache,
+    Job,
     MediaArtifact,
     Transcript,
     UploadSession,
@@ -35,6 +46,7 @@ from lucid_core.models import (
 from lucid_core.money import sarvam_cost
 from lucid_core.urls import SourceRef
 from lucid_core.youtube import VideoInfo
+from lucid_pacing.ffmpeg import RenderError
 
 log = logging.getLogger("lucid.pipeline")
 
@@ -49,13 +61,17 @@ FETCH_ERRORS = {"blocked", "fetch_failed", "region_blocked", "too_large"}
 def describe(ref: SourceRef, user_id: str) -> VideoInfo:
     """Title, length and embed permission: the Data API with a key, else oEmbed and yt-dlp.
 
+    The Data API names the channel but not its @handle, so oEmbed is asked for that.
     Without a key only yt-dlp can tell that a video is unlisted, so it is asked before Gemini sees
     the link. YouTube blocks it on most servers. Then the length comes from Gemini, which itself
     refuses links that aren't public."""
     known = None
     if ref.platform == "youtube":
         if key := find_key(user_id, "youtube"):
-            return youtube.video_details(ref.source_id, key)
+            info = youtube.video_details(ref.source_id, key)
+            named = youtube.oembed(ref.url)
+            info.handle = named.handle if named else ""
+            return info
         known = youtube.oembed(ref.url)
     try:
         info = ytdlp.metadata(ref.url)
@@ -86,6 +102,7 @@ def describe(ref: SourceRef, user_id: str) -> VideoInfo:
     return VideoInfo(
         title=known.title if known else (info.get("title") or "Untitled video"),
         channel=known.channel if known else (info.get("uploader") or ""),
+        handle=(known.handle if known else "") or _handle(info),
         description=(info.get("description") or "")[:4000],
         duration_sec=round(info.get("duration") or 0),
         # oEmbed answers 401 for videos whose owner has turned embedding off.
@@ -93,18 +110,15 @@ def describe(ref: SourceRef, user_id: str) -> VideoInfo:
     )
 
 
-def channel_preset(user_id: str, channel: str) -> ChannelPreset | None:
-    with read_session() as session:
-        return session.scalar(
-            select(ChannelPreset).where(
-                ChannelPreset.user_id == user_id, ChannelPreset.channel == channel
-            )
-        )
+def _handle(info: dict[str, Any]) -> str:
+    name = str(info.get("uploader_id") or "")
+    return f"@{name.lstrip('@')}" if name else ""
 
 
-def guess_language(user_id: str, title: str, channel: str) -> str | None:
-    preset = channel_preset(user_id, channel) if channel else None
-    return classify(title, channel, preset.native_lang if preset else None)
+def guess_language(user_id: str, title: str, channel: str, handle: str = "") -> str | None:
+    return classify(
+        title, channel, settings_resolver.for_channel(user_id, channel, handle).native_lang
+    )
 
 
 # Choosing an engine -----------------------------------------------------------------------------
@@ -162,11 +176,13 @@ def estimate_transcript(engines: list[str], model: Model, duration: float) -> in
     return max(engine_cost(e, model, duration) for e in engines)
 
 
-def estimate_reading(model: Model, duration: float) -> int:
-    """Overview plus the comments summary."""
-    return analysis.estimate_from_duration(model, duration) + analysis.estimate_from_duration(
-        model, 800, analysis.COMMENT_TOKENS
-    )
+def estimate_reading(model: Model, duration: float, choices: settings_resolver.Choices) -> int:
+    """Overview plus the comments summary, with the wishes that are added to both prompts."""
+    overview = settings_resolver.guidance(choices, "summary", "insights")
+    comments = settings_resolver.guidance(choices, "comments")
+    return analysis.estimate_from_duration(
+        model, duration, wishes=overview
+    ) + analysis.estimate_from_duration(model, 800, analysis.COMMENT_TOKENS, comments)
 
 
 def plan_job(
@@ -177,11 +193,12 @@ def plan_job(
     indic: bool,
     model: Model,
     has_media: bool,
+    choices: settings_resolver.Choices,
 ) -> tuple[dict[str, Any], int]:
     """(the job's params, estimate for reading the video and writing the overview)"""
     providers = available_providers(user_id)
     engines = plan_engines(engine, platform, duration, indic, providers, has_media)
-    reading = estimate_reading(model, duration)
+    reading = estimate_reading(model, duration, choices)
     params = {"engines": engines, "model_id": model.id, "reading_micro_usd": reading}
     return params, estimate_transcript(engines, model, duration) + reading
 
@@ -197,13 +214,18 @@ class JobContext:
     worker_id: str
     provider_job_id: str | None = None
     provider_state: dict[str, Any] = field(default_factory=dict)
+    stopping: threading.Event = field(default_factory=threading.Event)
 
     def check_lease(self, session: Session) -> None:
         """For the pipeline's own writes: call it first, inside the same transaction."""
         jobs.own(session, self.job_id, self.worker_id)
 
-    def progress(self, percent: int, label: str) -> None:
-        jobs.set_progress(self.job_id, self.worker_id, percent, label)
+    def progress(self, percent: int, label: str, eta_sec: int | None = None) -> None:
+        jobs.set_progress(self.job_id, self.worker_id, percent, label, eta_sec)
+
+    def check_stopping(self) -> None:
+        if self.stopping.is_set():
+            raise jobs.Interrupted
 
     def charge(self, micro: int) -> None:
         jobs.add_charge(self.job_id, self.worker_id, micro)
@@ -227,11 +249,7 @@ class _JobMeter(Meter):
 
 def _artifact(video_id: str) -> MediaArtifact | None:
     with read_session() as session:
-        return session.scalar(
-            select(MediaArtifact)
-            .where(MediaArtifact.video_id == video_id)
-            .order_by(MediaArtifact.created_at.desc())
-        )
+        return media.source_artifact(session, video_id)
 
 
 def _fetch_media(video: Video, folder: Path, context: JobContext) -> None:
@@ -241,13 +259,13 @@ def _fetch_media(video: Video, folder: Path, context: JobContext) -> None:
         return
     context.progress(5, "Getting the video")
     try:
-        media.check_disk(get_settings().upload_max_mb * 1024**2)
+        media.check_disk(get_settings().render_source_max_mb * 1024**2)
         path = ytdlp.download_video(video.source_url or "", folder / "video")
         staged = media.prepare_artifact(path)
         try:
             with write_session() as session:
                 context.check_lease(session)
-                media.record_artifact(session, video.user_id, video.id, staged)
+                media.record_artifact(session, video.user_id, video.id, staged, "fetched")
         except BaseException:
             staged.target.unlink(missing_ok=True)
             raise
@@ -283,11 +301,12 @@ def _run_engine(
         source = ytdlp.download_audio(url, folder / "audio")
         duration = media.probe(source)["duration_ms"] / 1000
     _save_waveform(video.id, media.waveform(source), context)
+    _find_pauses(video, source, duration, context)
     if engine == "gemini-audio":
         return transcribe.gemini_audio(key, media_model(model), source, duration, folder, context)
     speech = media.speech_audio(source, folder / "speech.mp3")
-    preset = channel_preset(video.user_id, video.channel)
-    terms = keyterms(video.native_lang, preset.keyterms if preset else [])
+    preset = settings_resolver.for_channel(video.user_id, video.channel, video.channel_handle)
+    terms = keyterms(video.native_lang, preset.keyterms)
     return transcribe.sarvam(key, speech, duration, terms, context)
 
 
@@ -295,6 +314,18 @@ def _save_waveform(video_id: str, waveform: dict[str, Any], context: JobContext)
     with write_session() as session:
         context.check_lease(session)
         session.execute(update(Video).where(Video.id == video_id).values(waveform=waveform))
+
+
+def _find_pauses(video: Video, source: Path, duration: float, context: JobContext) -> None:
+    """A bonus while the sound is at hand: pacing then works right away. It never costs the job."""
+
+    def tick(share: float) -> None:
+        context.progress(12 + round(8 * share), "Finding the pauses")
+
+    try:
+        renders.listen(video, source, duration, context, tick)
+    except RenderError as error:
+        log.warning("Pauses of %s not found: %s", video.id, error)
 
 
 def _transcribe(
@@ -306,9 +337,11 @@ def _transcribe(
     if context.provider_state:
         engines = sorted(engines, key=lambda engine: not engine.startswith(paid))
     result, blocked = None, None
+    with read_session() as session:
+        choices = settings_resolver.for_video(session, video)
     for engine in engines:
         cost = engine_cost(engine, model, video.duration_sec)
-        needed = cost + estimate_reading(model, video.duration_sec)
+        needed = cost + estimate_reading(model, video.duration_sec, choices)
         if blocked and cost and needed > jobs.room(context.job_id):
             log.info("%s would cost more than was agreed for %s", engine, video.source_id)
             continue
@@ -389,26 +422,46 @@ def _comments(video: Video, model: Model, context: JobContext) -> None:
         log.info("Comments skipped for %s: %s", video.source_id, error.code)
 
 
-def run_job(job: Any, worker_id: str) -> None:
-    """Do one claimed job. Steps finished by an earlier attempt are not repeated."""
-    context = JobContext(job.id, worker_id, job.provider_job_id, job.provider_state or {})
-    folder = Path(tempfile.mkdtemp(prefix="lucid-"))
+def _read_talk(job: Job, video: Video, folder: Path, context: JobContext) -> None:
+    with read_session() as session:
+        transcript = session.get(Transcript, job.video_id)
+    model = find_model(job.params["model_id"])
+    if job.kind == "ingest":
+        _fetch_media(video, folder, context)
+    if transcript is None or transcript.job_id != job.id:
+        _transcribe(video, job.params["engines"], model, folder, context)
+    with read_session() as session:
+        video = session.get_one(Video, job.video_id)
+    if not analysis.latest(video.id, "summary", "", model.id):
+        _read(video, model, context)
+    if job.kind == "ingest":
+        _comments(video, model, context)
+
+
+def run_job(job: Job, worker_id: str, stopping: threading.Event | None = None) -> None:
+    """Do one claimed job. Steps finished by an earlier attempt are not repeated. Media jobs also
+    stop when `stopping` is set, and go back in the queue."""
+    context = JobContext(
+        job.id,
+        worker_id,
+        job.provider_job_id,
+        job.provider_state or {},
+        stopping or threading.Event(),
+    )
+    if job.kind in jobs.MEDIA:
+        # Beside the finished files: the space was checked there, and /tmp may be memory.
+        folder = cache.scratch_folder(job.id)
+        shutil.rmtree(folder, ignore_errors=True)
+        folder.mkdir(parents=True)
+    else:
+        folder = Path(tempfile.mkdtemp(prefix="lucid-"))
     try:
         with read_session() as session:
             video = session.get_one(Video, job.video_id)
-            transcript = session.get(Transcript, job.video_id)
-        model = find_model(job.params["model_id"])
-        if job.kind == "ingest":
-            _fetch_media(video, folder, context)
-        if transcript is None or transcript.job_id != job.id:
-            _transcribe(video, job.params["engines"], model, folder, context)
-        with read_session() as session:
-            video = session.get_one(Video, job.video_id)
-        if not analysis.latest(video.id, "summary", "", model.id):
-            _read(video, model, context)
-        if job.kind == "ingest":
-            _comments(video, model, context)
+        (renders.run if job.kind in jobs.MEDIA else _read_talk)(job, video, folder, context)
         jobs.finish(job.id, worker_id, "done")
+    except jobs.Interrupted:
+        jobs.hand_back(job.id, worker_id)
     except jobs.LostLease:
         log.warning("Job %s was taken over by another worker", job.id)
     except jobs.Cancelled:
@@ -460,6 +513,7 @@ def prune() -> None:
             session.delete(row)
     for folder in folders:
         shutil.rmtree(folder, ignore_errors=True)
+    cache.evict_if_needed()
     _expire_metadata()
 
 
@@ -500,6 +554,7 @@ def _expire_metadata() -> None:
                 .values(
                     title=fresh.title,
                     channel=fresh.channel,
+                    channel_handle=fresh.handle,
                     description=fresh.description,
                     duration_sec=fresh.duration_sec,
                     embeddable=fresh.embeddable,

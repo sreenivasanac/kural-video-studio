@@ -427,6 +427,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/videos/{video_id}/pace/analyze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Analyze Pauses */
+        post: operations["analyze_pauses_api_videos__video_id__pace_analyze_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/videos/{video_id}/pace/render": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Render */
+        post: operations["render_api_videos__video_id__pace_render_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/videos/{video_id}/overrides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set Overrides
+         * @description Change some settings for this video only. Send null to go back to the channel's or your
+         *     defaults, for one setting or for all of them.
+         */
+        patch: operations["set_overrides_api_videos__video_id__overrides_patch"];
+        trace?: never;
+    };
+    "/api/artifacts/{artifact_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Pin */
+        patch: operations["pin_api_artifacts__artifact_id__patch"];
+        trace?: never;
+    };
+    "/api/artifacts/{artifact_id}/time-map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Time Map
+         * @description Where each part of the talk is in a rendered file.
+         */
+        get: operations["time_map_api_artifacts__artifact_id__time_map_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/car/episodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Car Episodes
+         * @description Every car audio file, newest first, with its text at the times it has in the file.
+         */
+        get: operations["car_episodes_api_car_episodes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/artifacts/{artifact_id}/stream": {
         parameters: {
             query?: never;
@@ -622,6 +734,43 @@ export interface paths {
         patch: operations["update_settings_api_settings_patch"];
         trace?: never;
     };
+    "/api/settings/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Storage */
+        get: operations["read_storage_api_settings_storage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/storage/purge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Purge Storage
+         * @description Delete everything that can be fetched or rendered again. Uploads and pinned episodes stay.
+         */
+        post: operations["purge_storage_api_settings_storage_purge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settings/providers": {
         parameters: {
             query?: never;
@@ -668,6 +817,79 @@ export interface paths {
         get: operations["list_models_api_settings_models_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Presets */
+        get: operations["list_presets_api_presets_get"];
+        put?: never;
+        /** Add Preset */
+        post: operations["add_preset_api_presets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/presets/{preset_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Preset */
+        delete: operations["delete_preset_api_presets__preset_id__delete"];
+        options?: never;
+        head?: never;
+        /** Change Preset */
+        patch: operations["change_preset_api_presets__preset_id__patch"];
+        trace?: never;
+    };
+    "/api/rss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Feed */
+        get: operations["read_feed_api_rss_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rss/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rotate
+         * @description Make a new link. The old feed and its episode links stop working at once.
+         */
+        post: operations["rotate_api_rss_rotate_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -777,6 +999,29 @@ export interface components {
             /** Pause */
             pause: boolean;
         };
+        /** CarEpisode */
+        CarEpisode: {
+            /** Id */
+            id: string;
+            /** Video Id */
+            video_id: string;
+            /** Title */
+            title: string;
+            /** Speaker */
+            speaker: string;
+            /** Native Lang */
+            native_lang: ("ta" | "hi" | "sa") | null;
+            /** Duration Ms */
+            duration_ms: number;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Pinned */
+            pinned: boolean;
+            /** Chapters */
+            chapters: components["schemas"]["EpisodeChapter"][];
+            /** Lines */
+            lines: components["schemas"]["Moment"][];
+        };
         /** Chapter */
         Chapter: {
             /** Start */
@@ -852,6 +1097,13 @@ export interface components {
             /** Voice */
             voice: string;
         };
+        /** EpisodeChapter */
+        EpisodeChapter: {
+            /** Start */
+            start: number;
+            /** Title */
+            title: string;
+        };
         /** ErrorDetail */
         ErrorDetail: {
             /** Code */
@@ -905,6 +1157,22 @@ export interface components {
             /** Existing Video Id */
             existing_video_id: string | null;
         };
+        /** FeedOut */
+        FeedOut: {
+            /** Available */
+            available: boolean;
+            /**
+             * Reason
+             * @description Why there is no feed
+             */
+            reason?: string | null;
+            /** Feed Url */
+            feed_url?: string | null;
+            /** Episode Count */
+            episode_count: number;
+            /** Rotated At */
+            rotated_at?: number | null;
+        };
         /** Group */
         Group: {
             /** Heading */
@@ -922,6 +1190,8 @@ export interface components {
             deployment_mode: string;
             /** Ytdlp Plugin Dir */
             ytdlp_plugin_dir: string;
+            /** Ffmpeg Filter Flag */
+            ffmpeg_filter_flag: string;
         };
         /** IngestIn */
         IngestIn: {
@@ -978,6 +1248,8 @@ export interface components {
             progress: number;
             /** Label */
             label: string;
+            /** Eta Sec */
+            eta_sec?: number | null;
             /** Error Code */
             error_code: string | null;
             /** Error Message */
@@ -988,12 +1260,43 @@ export interface components {
             /** Key */
             key: string;
         };
+        /** Limits */
+        Limits: {
+            /**
+             * Confirm Micro Usd
+             * @description Micro-USD
+             */
+            confirm_micro_usd: number;
+            /**
+             * Per Job Micro Usd
+             * @description Micro-USD
+             */
+            per_job_micro_usd: number;
+            /**
+             * Monthly Micro Usd
+             * @description Micro-USD
+             */
+            monthly_micro_usd: number;
+        };
         /** Login */
         Login: {
             /** Email */
             email: string;
             /** Password */
             password: string;
+        };
+        /** MapSegment */
+        MapSegment: {
+            /** Src Start Ms */
+            src_start_ms: number;
+            /** Src End Ms */
+            src_end_ms: number;
+            /** Out Start Ms */
+            out_start_ms: number;
+            /** Out End Ms */
+            out_end_ms: number;
+            /** Rate */
+            rate: number;
         };
         /** ModelOut */
         ModelOut: {
@@ -1028,6 +1331,16 @@ export interface components {
             /** Has Key */
             has_key?: boolean | null;
         };
+        /** Moment */
+        Moment: {
+            /**
+             * Start
+             * @description Seconds in the paced audio
+             */
+            start: number;
+            /** Text */
+            text: string;
+        };
         /** NewTokenOut */
         NewTokenOut: {
             /** Id */
@@ -1047,6 +1360,25 @@ export interface components {
             /** Token */
             token: string;
         };
+        /** Overrides */
+        Overrides: {
+            /** Pause Threshold Sec */
+            pause_threshold_sec?: number | null;
+            /** Kept Breath Sec */
+            kept_breath_sec?: number | null;
+            /** Speech Speed */
+            speech_speed?: number | null;
+            /** Silence Speed */
+            silence_speed?: number | null;
+            /** Keep Music */
+            keep_music?: boolean | null;
+            /** Chapter Start Sec */
+            chapter_start_sec?: number | null;
+            /** Chapter End Sec */
+            chapter_end_sec?: number | null;
+            /** Focus */
+            focus?: string | null;
+        };
         /** PaceSample */
         PaceSample: {
             /** Start Sec */
@@ -1055,6 +1387,59 @@ export interface components {
             end_sec: number;
             original: components["schemas"]["Clip"];
             paced: components["schemas"]["Clip"];
+        };
+        /**
+         * PacingChange
+         * @description Only the settings that differ from the level below.
+         */
+        PacingChange: {
+            /** Pause Threshold Sec */
+            pause_threshold_sec?: number | null;
+            /** Kept Breath Sec */
+            kept_breath_sec?: number | null;
+            /** Speech Speed */
+            speech_speed?: number | null;
+            /** Silence Speed */
+            silence_speed?: number | null;
+            /** Keep Music */
+            keep_music?: boolean | null;
+            /** Chapter Start Sec */
+            chapter_start_sec?: number | null;
+            /** Chapter End Sec */
+            chapter_end_sec?: number | null;
+        };
+        /** PacingConfig */
+        PacingConfig: {
+            /**
+             * Pause Threshold Sec
+             * @default 0.3
+             */
+            pause_threshold_sec: number;
+            /**
+             * Kept Breath Sec
+             * @default 0.15
+             */
+            kept_breath_sec: number;
+            /**
+             * Speech Speed
+             * @default 1.25
+             */
+            speech_speed: number;
+            /**
+             * Silence Speed
+             * @description While playing live; files cut pauses
+             * @default 2.5
+             */
+            silence_speed: number;
+            /**
+             * Keep Music
+             * @default true
+             */
+            keep_music: boolean;
+            /** Chapter Start Sec */
+            chapter_start_sec?: number | null;
+            /** Chapter End Sec */
+            chapter_end_sec?: number | null;
         };
         /** PasskeyAnswer */
         PasskeyAnswer: {
@@ -1100,6 +1485,25 @@ export interface components {
             /** Keyterms */
             keyterms?: string[] | null;
         };
+        /** PinIn */
+        PinIn: {
+            /**
+             * Pinned
+             * @description Keep the episode, and list it in the podcast feed
+             */
+            pinned: boolean;
+        };
+        /** PinnedEpisode */
+        PinnedEpisode: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Native Lang */
+            native_lang: ("ta" | "hi" | "sa") | null;
+            /** Size Bytes */
+            size_bytes: number;
+        };
         /** Point */
         Point: {
             /** Spans */
@@ -1108,6 +1512,85 @@ export interface components {
             start: number;
             /** Question */
             question: string;
+        };
+        /** PresetIn */
+        PresetIn: {
+            /** Name */
+            name: string;
+            /**
+             * Handle
+             * @description The channel's @handle or name. * stands for anything: *vedanta*
+             */
+            handle: string;
+            /** Native Lang */
+            native_lang?: ("ta" | "hi" | "sa") | null;
+            /**
+             * Keyterms
+             * @default []
+             */
+            keyterms: string[];
+            /** @description Null uses your default pacing */
+            pacing?: components["schemas"]["PacingConfig"] | null;
+            /**
+             * Focus
+             * @default
+             */
+            focus: string;
+            /** Model Id */
+            model_id?: string | null;
+            /** Engine */
+            engine?: ("auto" | "captions" | "gemini" | "sarvam") | null;
+        };
+        /** PresetOut */
+        PresetOut: {
+            /** Name */
+            name: string;
+            /**
+             * Handle
+             * @description The channel's @handle or name. * stands for anything: *vedanta*
+             */
+            handle: string;
+            /** Native Lang */
+            native_lang?: ("ta" | "hi" | "sa") | null;
+            /**
+             * Keyterms
+             * @default []
+             */
+            keyterms: string[];
+            /** @description Null uses your default pacing */
+            pacing?: components["schemas"]["PacingConfig"] | null;
+            /**
+             * Focus
+             * @default
+             */
+            focus: string;
+            /** Model Id */
+            model_id?: string | null;
+            /** Engine */
+            engine?: ("auto" | "captions" | "gemini" | "sarvam") | null;
+            /** Id */
+            id: string;
+        };
+        /**
+         * Prompts
+         * @description What to keep in mind when writing each text. Added to Lucid's own instructions.
+         */
+        Prompts: {
+            /**
+             * Summary
+             * @default
+             */
+            summary: string;
+            /**
+             * Insights
+             * @default
+             */
+            insights: string;
+            /**
+             * Comments
+             * @default
+             */
+            comments: string;
         };
         /**
          * Provenance
@@ -1138,6 +1621,37 @@ export interface components {
             source: "saved" | "server" | "none";
             /** Key Hint */
             key_hint: string | null;
+        };
+        /** RenderIn */
+        RenderIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pace_mp4" | "car_m4a";
+            /** @description For this file only */
+            overrides?: components["schemas"]["PacingChange"] | null;
+        };
+        /**
+         * Rendered
+         * @description A faster MP4 or car audio file made from the talk.
+         */
+        Rendered: {
+            /** Id */
+            id: string;
+            /** Mime Type */
+            mime_type: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Duration Ms */
+            duration_ms: number;
+            /** Pinned */
+            pinned: boolean;
+            /** Lufs */
+            lufs: number | null;
+            /** True Peak Dbtp */
+            true_peak_dbtp: number | null;
+            pacing: components["schemas"]["PacingConfig"];
         };
         /** RetryIn */
         RetryIn: {
@@ -1187,6 +1701,13 @@ export interface components {
         };
         /** SettingsIn */
         SettingsIn: {
+            pacing?: components["schemas"]["PacingConfig"] | null;
+            prompts?: components["schemas"]["Prompts"] | null;
+            limits?: components["schemas"]["Limits"] | null;
+            /** Modules */
+            modules?: {
+                [key: string]: boolean;
+            } | null;
             /** Default Model */
             default_model?: string | null;
             /** Ollama Url */
@@ -1213,6 +1734,15 @@ export interface components {
             cap_micro_usd: number;
             /** Confirm Above Micro Usd */
             confirm_above_micro_usd: number;
+            pacing: components["schemas"]["PacingConfig"];
+            prompts: components["schemas"]["Prompts"];
+            limits: components["schemas"]["Limits"];
+            /** @description The most this server allows. Null on a server you run yourself. */
+            ceilings: components["schemas"]["Limits"] | null;
+            /** Modules */
+            modules: {
+                [key: string]: boolean;
+            };
         };
         /** ShowcaseTranscript */
         ShowcaseTranscript: {
@@ -1253,6 +1783,37 @@ export interface components {
             /** Provenance */
             provenance: components["schemas"]["Provenance"][];
         };
+        /** SilenceMap */
+        SilenceMap: {
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "vad" | "transcript";
+            /**
+             * Music Analyzed
+             * @description False when only the words' times were known
+             */
+            music_analyzed: boolean;
+            /** Min Pause Sec */
+            min_pause_sec: number;
+            /**
+             * Pauses
+             * @description [start, end] in ms
+             */
+            pauses: [
+                number,
+                number
+            ][];
+            /**
+             * Protected
+             * @description Music and chanting, in ms
+             */
+            protected: [
+                number,
+                number
+            ][];
+        };
         /** Span */
         Span: {
             /** Text */
@@ -1262,6 +1823,36 @@ export interface components {
              * @enum {string}
              */
             kind: "plain" | "key" | "quote";
+        };
+        /** StorageOut */
+        StorageOut: {
+            /** Used Bytes */
+            used_bytes: number;
+            /** Max Bytes */
+            max_bytes: number;
+            /** Upload Bytes */
+            upload_bytes: number;
+            /** Pinned Bytes */
+            pinned_bytes: number;
+            /** Evictable Bytes */
+            evictable_bytes: number;
+            /** Disk Free Bytes */
+            disk_free_bytes: number;
+            /** Disk Floor Bytes */
+            disk_floor_bytes: number;
+            /**
+             * Pinned Warn
+             * @description Files Lucid may not delete fill most of the space
+             */
+            pinned_warn: boolean;
+            /** Artifact Count */
+            artifact_count: number;
+            /** Upload Count */
+            upload_count: number;
+            /** Pinned Count */
+            pinned_count: number;
+            /** Pinned */
+            pinned: components["schemas"]["PinnedEpisode"][];
         };
         /** Summary */
         Summary: {
@@ -1278,6 +1869,15 @@ export interface components {
             start: number;
             /** Text */
             text: string;
+        };
+        /** TimeMap */
+        TimeMap: {
+            /** Source Duration Ms */
+            source_duration_ms: number;
+            /** Output Duration Ms */
+            output_duration_ms: number;
+            /** Segments */
+            segments: components["schemas"]["MapSegment"][];
         };
         /** TokenIn */
         TokenIn: {
@@ -1473,6 +2073,21 @@ export interface components {
             model_id: string | null;
             artifact: components["schemas"]["Artifact"] | null;
             job: components["schemas"]["JobOut"] | null;
+            silence_map: components["schemas"]["SilenceMap"] | null;
+            effective_pacing: components["schemas"]["PacingConfig"];
+            /**
+             * Based On
+             * @description Where those settings come from: "your default pacing"
+             */
+            based_on: string;
+            overrides: components["schemas"]["Overrides"];
+            /**
+             * Render Jobs
+             * @description The newest job of each kind of render
+             */
+            render_jobs: components["schemas"]["JobOut"][];
+            paced_mp4: components["schemas"]["Rendered"] | null;
+            car_m4a: components["schemas"]["Rendered"] | null;
         };
         /** Waveform */
         Waveform: {
@@ -2338,6 +2953,202 @@ export interface operations {
             };
         };
     };
+    analyze_pauses_api_videos__video_id__pace_analyze_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    render_api_videos__video_id__pace_render_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    set_overrides_api_videos__video_id__overrides_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Overrides"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoOut"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    pin_api_artifacts__artifact_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                artifact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PinIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rendered"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    time_map_api_artifacts__artifact_id__time_map_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                artifact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeMap"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    car_episodes_api_car_episodes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarEpisode"][];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
     stream_api_artifacts__artifact_id__stream_get: {
         parameters: {
             query?: never;
@@ -2744,6 +3555,64 @@ export interface operations {
             };
         };
     };
+    read_storage_api_settings_storage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageOut"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    purge_storage_api_settings_storage_purge_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageOut"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
     list_providers_api_settings_providers_get: {
         parameters: {
             query?: never;
@@ -2853,6 +3722,190 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModelOut"][];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    list_presets_api_presets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresetOut"][];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    add_preset_api_presets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PresetIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresetOut"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    delete_preset_api_presets__preset_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                preset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    change_preset_api_presets__preset_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                preset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PresetIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresetOut"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    read_feed_api_rss_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedOut"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    rotate_api_rss_rotate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedOut"];
                 };
             };
             /** @description Client Error */

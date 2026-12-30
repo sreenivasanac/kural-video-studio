@@ -7,14 +7,18 @@ import logging
 import os
 import re
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from lucid_core import media
 from lucid_core.config import get_settings
 from lucid_core.errors import LucidError
+from lucid_pacing.process import run_watched
 
 log = logging.getLogger("lucid.ytdlp")
+
+DOWNLOAD_SEC = 7200
 
 SAFE_FLAGS = [
     "--ignore-config",
@@ -83,19 +87,31 @@ def classify_error(stderr: str) -> LucidError:
     return LucidError(502, "fetch_failed", "That video couldn't be fetched.")
 
 
-def run(args: list[str], url: str, timeout: int = 1800) -> str:
-    """Try the optional proxy first, then a direct connection."""
+Tick = Callable[[float], None]
+_PERCENT = re.compile(r"([\d.]+)%")
+
+
+def _start(command: list[str], timeout: int, tick: Tick | None) -> subprocess.CompletedProcess[str]:
+    if tick is None:
+        return subprocess.run(
+            command, capture_output=True, text=True, timeout=timeout, env=_environment()
+        )
+
+    def watch(output: str) -> None:
+        shown = _PERCENT.findall(output)
+        tick(float(shown[-1]) / 100 if shown else 0)
+
+    return run_watched(command, watch, timeout, env=_environment())
+
+
+def run(args: list[str], url: str, timeout: int = 1800, tick: Tick | None = None) -> str:
+    """Try the optional proxy first, then a direct connection. `tick` hears how far a download is,
+    and stops it by raising."""
     proxy = get_settings().ytdlp_proxy_url
     failure = LucidError(502, "fetch_failed", "That video couldn't be fetched.")
     for route in dict.fromkeys([proxy, ""]):
         try:
-            done = subprocess.run(
-                build_command(args, url, route),
-                capture_output=True,
-                text=True,
-                timeout=timeout,
-                env=_environment(),
-            )
+            done = _start(build_command(args, url, route), timeout, tick)
         except subprocess.TimeoutExpired:
             failure = LucidError(504, "fetch_failed", "Fetching that video took too long.")
             continue
@@ -119,30 +135,47 @@ def metadata(url: str) -> dict[str, Any]:
     return info["entries"][0] if info.get("entries") else info
 
 
-def _download(url: str, folder: Path, args: list[str]) -> Path:
+def _download(url: str, folder: Path, args: list[str], tick: Tick | None, timeout: int) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
-    limit = f"{get_settings().upload_max_mb}M"
-    run([*args, "--max-filesize", limit, "-o", str(folder / "source.%(ext)s")], url)
+    limit = f"{get_settings().render_source_max_mb}M"
+    shown = ["--newline", "--progress-template", "%(progress._percent_str)s"] if tick else []
+    run(
+        [*args, *shown, "--max-filesize", limit, "-o", str(folder / "source.%(ext)s")],
+        url,
+        timeout,
+        tick,
+    )
     found = [p for p in folder.glob("source.*") if p.suffix not in (".part", ".ytdl")]
     if not found:
         raise LucidError(422, "too_large", f"That video is larger than {limit}B.")
     return found[0]
 
 
-def download_audio(url: str, folder: Path) -> Path:
-    return _download(url, folder, ["-f", "bestaudio[ext=m4a]/bestaudio/best"])
+def download_audio(url: str, folder: Path, tick: Tick | None = None) -> Path:
+    wanted = ["-f", "bestaudio[ext=m4a]/bestaudio/best"]
+    return _download(url, folder, wanted, tick, DOWNLOAD_SEC)
 
 
-def download_video(url: str, folder: Path) -> Path:
-    """Up to 720p H.264 MP4, which every browser can play and seek."""
-    wanted = "bv*[height<=720][vcodec^=avc1]+ba[ext=m4a]/b[height<=720][ext=mp4]/b[ext=mp4]"
-    path = _download(url, folder, ["-f", wanted, "--merge-output-format", "mp4"])
-    if media.probe(path)["kind"] != "video":
+def download_video(url: str, folder: Path, tick: Tick | None = None) -> Path:
+    """Up to 720p H.264 MP4, which every browser can play and seek. A long talk that is too large
+    at 720p comes at 480p."""
+    for height in (720, 480):
+        wanted = f"bv*[height<={height}][vcodec^=avc1]+ba[ext=m4a]/b[height<={height}][ext=mp4]"
+        if height == 720:
+            wanted += "/b[ext=mp4]"
+        arguments = ["-f", wanted, "--merge-output-format", "mp4"]
+        try:
+            path = _download(url, folder, arguments, tick, DOWNLOAD_SEC)
+            if media.probe(path)["kind"] == "video":
+                return path
+        except LucidError as error:
+            # Over the size limit yt-dlp skips a stream, which leaves no file, or only the sound.
+            if error.code not in ("too_large", "no_audio"):
+                raise
         for leftover in folder.glob("source.*"):
             leftover.unlink(missing_ok=True)
-        limit = f"{get_settings().upload_max_mb}M"
-        raise LucidError(422, "too_large", f"That video is larger than {limit}B.")
-    return path
+    limit = f"{get_settings().render_source_max_mb} MB"
+    raise LucidError(422, "too_large", f"That video is larger than {limit}.")
 
 
 def captions(url: str, folder: Path) -> tuple[str, str] | None:

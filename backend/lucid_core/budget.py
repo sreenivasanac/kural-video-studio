@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 
 from sqlalchemy import case, func, select, update
@@ -17,9 +17,37 @@ from sqlalchemy.orm import Session
 from lucid_core.config import get_settings
 from lucid_core.db import write_session
 from lucid_core.errors import LucidError
-from lucid_core.models import UsageLedger, now
+from lucid_core.models import UsageLedger, UserSettings, now
 
 ABANDONED_AFTER_SEC = 3600
+
+
+@dataclass(frozen=True)
+class Limits:
+    """Micro-USD: ask first above `confirm`, never start one job above `per_job`."""
+
+    confirm_micro_usd: int
+    per_job_micro_usd: int
+    monthly_micro_usd: int
+
+
+def ceilings() -> Limits:
+    """What the server's own settings allow. The starting point, and the most on a hosted server."""
+    settings = get_settings()
+    return Limits(
+        settings.confirm_cost_threshold_micro_usd,
+        settings.max_job_cost_micro_usd,
+        settings.monthly_cost_cap_micro_usd,
+    )
+
+
+def limits(session: Session, user_id: str) -> Limits:
+    server = asdict(ceilings())
+    row = session.get(UserSettings, user_id)
+    chosen = {**server, **((row.limits if row else None) or {})}
+    if get_settings().hosted:
+        chosen = {name: min(value, server[name]) for name, value in chosen.items()}
+    return Limits(**chosen)
 
 
 def month_key() -> str:
@@ -70,8 +98,18 @@ def reserve(
 
 def _check(session: Session, user_id: str, estimate: int, agreed: int) -> None:
     """Refuse spending past the cap, or a large `estimate` nobody agreed to."""
-    settings = get_settings()
-    spent, cap = month_spend(session, user_id), settings.monthly_cost_cap_micro_usd
+    allowed = limits(session, user_id)
+    spent, cap = month_spend(session, user_id), allowed.monthly_micro_usd
+    if estimate > allowed.per_job_micro_usd:
+        raise LucidError(
+            402,
+            "over_job_cap",
+            f"This could cost {usd(estimate)}, more than your {usd(allowed.per_job_micro_usd)} "
+            "limit for one job. Pick a cheaper model, or raise the limit in Settings.",
+            estimated_micro_usd=estimate,
+            spent_micro_usd=spent,
+            cap_micro_usd=allowed.per_job_micro_usd,
+        )
     if estimate and spent + estimate > cap:
         raise LucidError(
             402,
@@ -81,7 +119,7 @@ def _check(session: Session, user_id: str, estimate: int, agreed: int) -> None:
             spent_micro_usd=spent,
             cap_micro_usd=cap,
         )
-    if estimate > settings.confirm_cost_threshold_micro_usd and estimate > agreed:
+    if estimate > allowed.confirm_micro_usd and estimate > agreed:
         raise LucidError(
             409,
             "needs_confirmation",

@@ -11,11 +11,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from lucid_core.config import get_settings
+from lucid_core.db import write_session
 from lucid_core.errors import LucidError
-from lucid_core.models import MediaArtifact, new_id
+from lucid_core.models import ACTIVE, Job, MediaArtifact, UploadSession, new_id, now
 
 BARS = 140
 _RATE = 8000
@@ -140,7 +142,7 @@ def prepare_artifact(
 
 
 def record_artifact(
-    session: Session, user_id: str, video_id: str, staged: StagedArtifact
+    session: Session, user_id: str, video_id: str, staged: StagedArtifact, origin: str, **more: Any
 ) -> MediaArtifact:
     """Insert a previously prepared artifact inside an active write transaction."""
     row = MediaArtifact(
@@ -153,16 +155,71 @@ def record_artifact(
         sha256=staged.sha256,
         size_bytes=staged.size_bytes,
         duration_ms=staged.duration_ms,
+        origin=origin,
+        **more,
     )
     session.add(row)
     return row
 
 
 def store_artifact(
-    session: Session, user_id: str, video_id: str, source: Path, sha256: str | None = None
+    session: Session, user_id: str, video_id: str, source: Path, origin: str = "upload"
 ) -> MediaArtifact:
     """Validate a file, move it into the media folder and record it."""
-    return record_artifact(session, user_id, video_id, prepare_artifact(source, sha256))
+    return record_artifact(session, user_id, video_id, prepare_artifact(source), origin)
+
+
+def source_artifact(
+    session: Session, video_id: str, need_video: bool = False
+) -> MediaArtifact | None:
+    """The newest file of the talk itself, never one rendered from it."""
+    kinds = ("video",) if need_video else ("video", "audio")
+    return session.scalar(
+        select(MediaArtifact)
+        .where(MediaArtifact.video_id == video_id, MediaArtifact.kind.in_(kinds))
+        .order_by(MediaArtifact.created_at.desc())
+        .limit(1)
+    )
+
+
+def rendered_artifact(session: Session, video_id: str, kind: str) -> MediaArtifact | None:
+    return session.scalar(
+        select(MediaArtifact)
+        .where(MediaArtifact.video_id == video_id, MediaArtifact.kind == kind)
+        .order_by(MediaArtifact.created_at.desc())
+        .limit(1)
+    )
+
+
+def touch(row: MediaArtifact) -> None:
+    """Remember that a file was played, at most once a minute: a player asks for many ranges."""
+    if now() - row.last_accessed_at >= 60:
+        with write_session() as session:
+            session.execute(
+                update(MediaArtifact)
+                .where(MediaArtifact.id == row.id)
+                .values(last_accessed_at=now())
+            )
+
+
+def space_promised(session: Session) -> int:
+    """Bytes still to be written by unfinished uploads (missing parts, then the joined file) and by
+    renders that were accepted."""
+    uploads = session.scalars(
+        select(UploadSession).where(
+            UploadSession.status != "complete", UploadSession.expires_at > now()
+        )
+    )
+    arrived = lambda row: sum(  # noqa: E731
+        min(row.chunk_size_bytes, row.expected_size - n * row.chunk_size_bytes)
+        for n in row.received_chunks
+    )
+    renders = select(func.coalesce(func.sum(Job.reserved_disk_bytes), 0)).where(
+        Job.status.in_(ACTIVE)
+    )
+    return sum(row.expected_size * 2 - arrived(row) for row in uploads) + int(
+        session.scalar(renders) or 0
+    )
 
 
 def artifact_path(row: MediaArtifact) -> Path:

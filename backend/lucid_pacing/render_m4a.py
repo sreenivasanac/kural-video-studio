@@ -23,7 +23,7 @@ from lucid_pacing.config import (
     TARGET_TP,
 )
 from lucid_pacing.ffmpeg import RenderError, Tick, run
-from lucid_pacing.planner import Segment, covers, time_map, to_output
+from lucid_pacing.planner import Segment, map_chapters, time_map
 
 SILENT_LUFS = -70.0  # what the meter reads when there is nothing to hear
 OVERSAMPLE = SAMPLE_RATE * 4  # so the limiter sees the peaks between samples
@@ -75,7 +75,7 @@ def _escape(text: str) -> str:
 def _metadata(title: str, chapters: list[tuple[str, float]], mapping: dict[str, Any]) -> str:
     """Chapters as ffmpeg's metadata format, at the times they have in the paced file."""
     lines = [";FFMETADATA1", f"title={_escape(title)}"]
-    marks = [(name, to_output(mapping, at)) for name, at in chapters if covers(mapping, at)]
+    marks = map_chapters(mapping, chapters)
     ends = [*(at for _, at in marks[1:]), mapping["output_duration_ms"]][: len(marks)]
     for (name, start), end in zip(marks, ends, strict=True):
         if end > start:
