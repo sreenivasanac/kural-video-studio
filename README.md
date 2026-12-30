@@ -4,13 +4,15 @@ Lucid turns a long YouTube or X video into key ideas, a summary you can click th
 
 Version 2 is not deployed yet. The previous version (tag `v1-archive`) is still live at [kural.pragnyalabs.com](https://kural.pragnyalabs.com).
 
-![A talk open in Lucid: the YouTube player with a map of speech and pauses under it, and the key ideas beside it](docs/screenshots/video-light.webp)
+![A talk open in Lucid: the YouTube player with a map of its speech, the original and faster versions with their lengths, and the summary beside it](docs/screenshots/video-light.webp)
 
 | Homepage, dark | Transcript |
 | --- | --- |
 | ![Homepage with a real talk playing beside its insights](docs/screenshots/home-dark.webp) | ![Transcript with buttons for Codemix, Native, Translit and English](docs/screenshots/transcript-dark.webp) |
 
 ![Homepage, a video and library search on a phone](docs/screenshots/phone.webp)
+
+<img src="docs/screenshots/car-phone.webp" width="300" alt="Car Listen on a phone: the current line in large Tamil letters above big play and skip buttons">
 
 ## Why
 
