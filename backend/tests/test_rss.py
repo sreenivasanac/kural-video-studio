@@ -52,7 +52,7 @@ def test_the_feed_lists_pinned_episodes_without_a_cookie(api, app_client):
     assert item.findtext("title") == "Verse 11 & <பாசுரம்>"
     assert item.findtext(f"{ITUNES}duration") == "80"
     enclosure = item.find("enclosure")
-    assert enclosure.get("type") == "audio/mp4" and enclosure.get("length") == "1000"
+    assert enclosure.get("type") == "audio/mp4" and enclosure.get("length") == "1024"
     assert enclosure.get("url").endswith(f"/media/{pinned}.m4a")
     audio = app_client.get(enclosure.get("url").removeprefix("http://localhost:8085"))
     assert (audio.status_code, audio.content) == (200, BODY)
@@ -152,6 +152,43 @@ def test_the_rest_of_the_app_still_needs_a_session(app_client):
         assert app_client.get(path).status_code == 401
     assert app_client.post("/api/rss/rotate").status_code in (401, 403)
     assert app_client.get("/rss/nonsense").status_code == 404
+
+
+def test_read_only_pat_cannot_mint_or_read_feed_url(api, app_client):
+    from lucid_core.models import RssFeed
+
+    token = api.post("/api/auth/tokens", json={"name": "reader", "scopes": ["read"]}).json()["token"]
+    reply = app_client.get("/api/rss", headers={"Authorization": f"Bearer {token}"})
+    assert reply.status_code == 403
+    assert reply.json()["detail"]["code"] == "session_required"
+    with db.read_session() as session:
+        assert session.query(RssFeed).count() == 0
+
+
+def test_ensure_feed_does_not_overwrite_existing_token(api, monkeypatch):
+    from lucid_core.models import RssFeed
+
+    first = path_of(api)
+    original_get = db.read_session
+
+    # Simulate a second caller that saw no row before the first caller committed.
+    class EmptyRead:
+        def __enter__(self):
+            class Fake:
+                def get(self, *_args):
+                    return None
+
+            return Fake()
+
+        def __exit__(self, *_args):
+            return False
+
+    monkeypatch.setattr(rss, "read_session", lambda: EmptyRead())
+    rss.ensure_feed(owner())
+    monkeypatch.setattr(rss, "read_session", original_get)
+    assert path_of(api) == first
+    with db.read_session() as session:
+        assert session.query(RssFeed).count() == 1
 
 
 def test_without_a_vault_key_the_feed_says_what_to_do(api):

@@ -70,3 +70,11 @@ test("a device that couldn't be emptied is still the last person's, so the next 
   await keepFor("second");
   expect(localStorage.getItem("lucid-offline-owner")).toBe("second");
 });
+
+test("private browsing with blocked site storage still opens the app", async () => {
+  const blocked = new DOMException("blocked", "SecurityError");
+  const getItem = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw blocked; });
+  vi.stubGlobal("caches", { delete: vi.fn().mockRejectedValue(blocked) });
+  await expect(keepFor("first")).resolves.toBeUndefined();
+  getItem.mockRestore();
+});

@@ -23,7 +23,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     settled.current = true;
     setCsrfToken(session.csrf_token);
     // Before the app opens: Car Listen shows whatever is saved on this device, whoever saved it.
-    await keepFor(session.user.id).catch(() => {}); // private browsing: nothing is stored to begin with
+    try {
+      await keepFor(session.user.id);
+    } catch {
+      setState({
+        status: "error",
+        message: "Lucid couldn't clear the previous account's saved episodes on this device. Try again.",
+      });
+      return;
+    }
     setState({ status: "in", user: session.user });
   }, []);
   const signOut = useCallback(async () => {

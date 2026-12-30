@@ -100,6 +100,6 @@ def test_no_function_class_or_import_is_left_unused():
         exclude=["*/.venv/*", str(backend / "alembic/*"), str(backend / "data/*")],
     )
     found = scan.get_unused_code(min_confidence=60)
-    assert scan.exit_code == 0 or found, "a file couldn't be read"
+    assert scan.exit_code == 0, "a file couldn't be read"
     unused = [item.get_report() for item in found if item.typ not in ("variable", "attribute")]
     assert not unused, "\n".join(unused)

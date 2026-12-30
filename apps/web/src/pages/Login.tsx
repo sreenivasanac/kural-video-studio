@@ -21,6 +21,7 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const alert = error ?? (state.status === "error" ? state.message : null);
   useEffect(() => {
     document.title = "Sign in to Lucid";
   }, []);
@@ -72,7 +73,7 @@ export default function Login() {
             id="password" className="inp" type="password" autoComplete="current-password" required
             value={password} onChange={(event) => setPassword(event.target.value)}
           />
-          {error && <p className="bad" role="alert">{error}</p>}
+          {alert && <p className="bad" role="alert">{alert}</p>}
           <button className="cta" disabled={busy}>{busy ? "Signing in" : "Sign in"}</button>
         </form>
         {isWebAuthnSupported() && (

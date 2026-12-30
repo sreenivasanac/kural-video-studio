@@ -59,10 +59,23 @@ def ensure_feed(user_id: str) -> None:
     with read_session() as session:
         if session.get(RssFeed, user_id):
             return
+    token = secrets.token_urlsafe(32)
     try:
-        new_link(user_id)
-    except LucidError as error:
-        log.info("No podcast feed: %s", error.message)
+        sealed = Vault.from_settings(get_settings()).encrypt(token, context=_context(user_id))
+    except VaultError as error:
+        log.info("No podcast feed: %s", error)
+        return
+    with write_session() as session:
+        if session.get(RssFeed, user_id) is None:
+            session.add(
+                RssFeed(
+                    user_id=user_id,
+                    token_hash=_hash(token),
+                    key_version=sealed.key_version,
+                    nonce=sealed.nonce,
+                    ciphertext=sealed.ciphertext,
+                )
+            )
 
 
 def link(user_id: str) -> str | None:

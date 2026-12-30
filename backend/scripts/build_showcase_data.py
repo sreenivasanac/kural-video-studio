@@ -176,7 +176,7 @@ def build(talk: dict[str, Any]) -> dict[str, Any]:
     if captions is None:
         ytdlp.captions(url, folder)
         captions = next(folder.glob("captions.*.json3"))
-    words = parse_json3(captions.read_text())
+    words, _timed = parse_json3(captions.read_text())
     segments = paragraphs(words)
     transcript = "\n".join(f"[{int(s['start'])}] {s['text']}" for s in segments)
     starts = [s["start"] for s in segments]

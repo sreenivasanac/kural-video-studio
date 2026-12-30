@@ -56,3 +56,19 @@ test("a change lost on the way goes out again, first", async () => {
   expect(await last).toBeNull();
   expect(sent()).toEqual(["chapter", "chapter", "chapter", "speed"]);
 });
+
+test("a later change queued during an active drain does not clear an earlier refusal", async () => {
+  const { queue, next } = server();
+  const a = queue.add("A");
+  const b = queue.add("B");
+  (await next(0)).answer(refusal);
+  const second = await next(1);
+  const c = queue.add("C");
+  second.answer();
+  (await next(2)).answer();
+  expect(await a).toBe(refusal);
+  expect(await b).toBeNull();
+  expect(await c).toBeNull();
+  expect(await queue.settle()).toBe(refusal);
+  expect(await queue.settle()).toBeNull();
+});

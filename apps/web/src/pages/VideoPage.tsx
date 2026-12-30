@@ -104,7 +104,13 @@ function Studio({ video, renders, onChange, reload, tuningAtFirst = false }: {
   const [params, setParams] = useSearchParams();
   const modules = useModules();
   const faster = params.get("play") === "faster" && modules.files ? video.paced_mp4 : null;
-  const [live, setLive] = useState(() => localStorage.getItem(LIVE_KEY) !== "off");
+  const [live, setLive] = useState(() => {
+    try {
+      return localStorage.getItem(LIVE_KEY) !== "off";
+    } catch {
+      return true;
+    }
+  });
   const [tuning, setTuning] = useState(tuningAtFirst);
   const [rates, setRates] = useState<number[]>();
 
@@ -157,7 +163,11 @@ function Studio({ video, renders, onChange, reload, tuningAtFirst = false }: {
   function choose(next: Version) {
     if (next !== "faster") {
       setLive(next === "live");
-      localStorage.setItem(LIVE_KEY, next === "live" ? "on" : "off");
+      try {
+        localStorage.setItem(LIVE_KEY, next === "live" ? "on" : "off");
+      } catch {
+        // Storage is blocked: keep the choice for this visit and continue switching.
+      }
     }
     if ((next === "faster") === Boolean(faster)) return; // the same player carries on
     setStart({ ...at.current });

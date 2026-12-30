@@ -177,7 +177,13 @@ function Player({ episodes, feed, offline, cutOff, saved, onlyHere, onSave, onPi
   const [at, setAt] = useState(0);
   const wanted = useRef(false); // an episode picked while another plays starts by itself
   useEffect(() => {
-    setAt(Number(localStorage.getItem(placeKey(episode.id)) ?? 0));
+    let place: string | null = null;
+    try {
+      place = localStorage.getItem(placeKey(episode.id));
+    } catch {
+      // Storage is blocked: start at the beginning.
+    }
+    setAt(Number(place ?? 0));
     setBroken(false);
     setPlaying(false); // the last player is gone, and says nothing about stopping
     if (wanted.current) void audio.current!.play().catch(() => {});
@@ -267,12 +273,20 @@ function Player({ episodes, feed, offline, cutOff, saved, onlyHere, onSave, onPi
       onError={() => (setPlaying(false), setBroken(true))}
       onTimeUpdate={({ currentTarget }) => {
         setAt(currentTarget.currentTime);
-        localStorage.setItem(placeKey(episode.id), String(currentTarget.currentTime));
+        try {
+          localStorage.setItem(placeKey(episode.id), String(currentTarget.currentTime));
+        } catch {
+          // Storage is blocked: keep playing without remembering the position.
+        }
       }}
       onEnded={() => {
         setPlaying(false);
         setAt(0);
-        localStorage.removeItem(placeKey(episode.id)); // the next listen starts at the beginning
+        try {
+          localStorage.removeItem(placeKey(episode.id)); // the next listen starts at the beginning
+        } catch {
+          // Storage is blocked: nothing was stored.
+        }
       }}
     />
   );

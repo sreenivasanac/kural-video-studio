@@ -8,7 +8,7 @@ from fastapi import APIRouter, Request, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from lucid_api.security import BrowserSession, CurrentUser
+from lucid_api.security import BrowserSession
 from lucid_core import media, rss
 from lucid_core.db import read_session
 from lucid_core.errors import LucidError, not_found
@@ -27,7 +27,8 @@ class FeedOut(BaseModel):
 
 
 @router.get("/api/rss")
-def read_feed(user: CurrentUser) -> FeedOut:
+def read_feed(principal: BrowserSession) -> FeedOut:
+    user = principal.user
     count = len(rss.episodes(user.id))
     try:
         url = rss.link(user.id)
@@ -42,7 +43,7 @@ def read_feed(user: CurrentUser) -> FeedOut:
 def rotate(principal: BrowserSession) -> FeedOut:
     """Make a new link. The old feed and its episode links stop working at once."""
     rss.new_link(principal.user.id)
-    return read_feed(principal.user)
+    return read_feed(principal)
 
 
 def _owner(token: str) -> str:

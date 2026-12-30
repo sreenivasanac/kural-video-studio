@@ -330,6 +330,34 @@ def test_status_of_the_video_is_untouched_by_a_crashed_render(studio, clips, wor
         assert session.get_one(Video, video).status == "ready"
 
 
+def test_stale_pace_map_and_waveform_are_discarded_if_source_changes(
+    studio, clips, work, monkeypatch
+):
+    video = uploaded(clips["video"])
+    assert studio.post(f"/api/videos/{video}/pace/analyze").status_code == 202
+
+    def replace_mid_analysis(*_args):
+        copy = media.get_settings().media_dir / "replacement.tmp"
+        shutil.copy(clips["talk"], copy)
+        with write_session() as session:
+            media.store_artifact(session, owner(), video, copy, "upload")
+            session.get_one(Video, video).silence_map = None
+        return {
+            "source": "vad",
+            "music_analyzed": True,
+            "min_pause_sec": 0.15,
+            "pauses": [[1000, 3000]],
+            "protected": [],
+        }
+
+    monkeypatch.setattr(renders.vad, "listen", replace_mid_analysis)
+    work()
+    with read_session() as session:
+        saved = session.get_one(Video, video)
+        assert saved.silence_map is None
+        assert saved.waveform is None
+
+
 def test_attaching_the_file_carries_on_with_the_render_and_pays_for_nothing(
     studio, clips, work, monkeypatch
 ):

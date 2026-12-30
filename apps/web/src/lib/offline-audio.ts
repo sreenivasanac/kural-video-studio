@@ -115,6 +115,9 @@ export async function removeEpisode(id: string) {
   await store(SAVED, "readwrite", (all) => all.delete(id));
 }
 
+const storageBlocked = (problem: unknown) =>
+  problem instanceof DOMException && problem.name === "SecurityError";
+
 export async function wipeOffline() {
   saving.abort();
   saving = new AbortController();
@@ -122,14 +125,33 @@ export async function wipeOffline() {
     await caches.delete(AUDIO);
     await settled(indexedDB.deleteDatabase(DATABASE));
   }
-  localStorage.removeItem(OWNER); // last: if emptying failed, the next person's sign-in tries again
+  try {
+    localStorage.removeItem(OWNER); // last: if emptying failed, the next person's sign-in tries again
+  } catch {
+    // Storage is blocked: nothing was kept under OWNER.
+  }
 }
 
 /** Somebody else signed in here after a session that ended by itself: the last person's episodes go. */
 export async function keepFor(userId: string) {
-  const owner = localStorage.getItem(OWNER);
+  let owner: string | null;
+  try {
+    owner = localStorage.getItem(OWNER);
+  } catch (problem) {
+    if (!canSave()) return;
+    try {
+      await wipeOffline();
+    } catch (wipeError) {
+      if (!storageBlocked(wipeError)) throw wipeError;
+    }
+    return;
+  }
   if (owner && owner !== userId) await wipeOffline();
-  localStorage.setItem(OWNER, userId);
+  try {
+    localStorage.setItem(OWNER, userId);
+  } catch (problem) {
+    if (!storageBlocked(problem)) throw problem;
+  }
 }
 
 /** Keep the app's own files on this device, and say whether they are all here now. Built site only: in development

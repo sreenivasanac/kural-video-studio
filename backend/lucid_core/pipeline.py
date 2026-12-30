@@ -270,10 +270,16 @@ def _fetch_media(video: Video, folder: Path, context: JobContext) -> None:
         renders.hold(context, 0, 0)
 
 
-def _hear(video: Video, source: Path, duration: float, context: JobContext) -> None:
+def _hear(
+    video: Video,
+    source: Path,
+    duration: float,
+    context: JobContext,
+    source_id: str | None = None,
+) -> None:
     """Draw the sound and find its pauses, once for each file."""
-    _save_waveform(video.id, media.waveform(source), context)
-    _find_pauses(video, source, duration, context)
+    _save_waveform(video.id, media.waveform(source), context, source_id)
+    _find_pauses(video, source, duration, context, source_id)
 
 
 def _run_engine(
@@ -303,7 +309,7 @@ def _run_engine(
         renders.hold(context, 0, renders.source_space(video, False)[1])
         source = ytdlp.download_audio(url, folder / "audio", lambda _: cache.check_floor())
         duration = media.probe(source)["duration_ms"] / 1000
-        _hear(video, source, duration, context)
+        _hear(video, source, duration, context, source_id=None)
     if engine == "gemini-audio":
         return transcribe.gemini_audio(key, media_model(model), source, duration, folder, context)
     speech = media.speech_audio(source, folder / "speech.mp3")
@@ -312,20 +318,33 @@ def _run_engine(
     return transcribe.sarvam(key, speech, duration, terms, context)
 
 
-def _save_waveform(video_id: str, waveform: dict[str, Any], context: JobContext) -> None:
+def _save_waveform(
+    video_id: str,
+    waveform: dict[str, Any],
+    context: JobContext,
+    source_id: str | None = None,
+) -> None:
     with write_session() as session:
         context.check_lease(session)
-        session.execute(update(Video).where(Video.id == video_id).values(waveform=waveform))
+        current = media.source_artifact(session, video_id)
+        if (current.id if current else None) == source_id:
+            session.execute(update(Video).where(Video.id == video_id).values(waveform=waveform))
 
 
-def _find_pauses(video: Video, source: Path, duration: float, context: JobContext) -> None:
+def _find_pauses(
+    video: Video,
+    source: Path,
+    duration: float,
+    context: JobContext,
+    source_id: str | None = None,
+) -> None:
     """A bonus while the sound is at hand: pacing then works right away. It never costs the job."""
 
     def tick(share: float) -> None:
         context.progress(12 + round(8 * share), "Finding the pauses")
 
     try:
-        renders.listen(video, source, duration, context, tick)
+        renders.listen(video, source, duration, context, tick, source_id)
     except RenderError as error:
         log.warning("Pauses of %s not found: %s", video.id, error)
 
@@ -433,7 +452,13 @@ def _read_talk(job: Job, video: Video, folder: Path, context: JobContext) -> Non
     # Whichever way the words are read: captions and Gemini's link never open the file.
     artifact = _artifact(video.id)
     if artifact and not (video.silence_map and video.silence_map["source"] == "vad"):
-        _hear(video, media.artifact_path(artifact), artifact.duration_ms / 1000, context)
+        _hear(
+            video,
+            media.artifact_path(artifact),
+            artifact.duration_ms / 1000,
+            context,
+            source_id=artifact.id,
+        )
     if transcript is None or transcript.job_id != job.id:
         _transcribe(video, job.params["engines"], model, folder, context)
     with read_session() as session:

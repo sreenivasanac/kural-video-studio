@@ -92,3 +92,12 @@ test("the app opens only when the last person's episodes are off this device", a
   await act(async () => emptied());
   expect(screen.getByTestId("status").textContent).toBe("in");
 });
+
+test("the app stays closed when clearing the previous account's offline episodes fails", async () => {
+  offline.keepFor.mockRejectedValueOnce(new Error("disk"));
+  vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json(userSession));
+  const Protected = () => (useSession().state.status === "in" ? <div>Previous episodes</div> : null);
+  render(<SessionProvider><Probe /><Protected /></SessionProvider>);
+  await vi.waitFor(() => expect(screen.getByTestId("status").textContent).toBe("error"));
+  expect(screen.queryByText("Previous episodes")).toBeNull();
+});

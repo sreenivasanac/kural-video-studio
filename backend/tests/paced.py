@@ -35,7 +35,7 @@ def add_video(title="A talk", **change) -> str:
         return video.id
 
 
-def add_file(video_id: str, kind: str, origin: str, used_at: int = 1, size: int = 1000, **more):
+def add_file(video_id: str, kind: str, origin: str, used_at: int = 1, size: int = 1024, **more):
     """An artifact whose file really exists. `size` is what the row claims."""
     with write_session() as session:
         row = MediaArtifact(

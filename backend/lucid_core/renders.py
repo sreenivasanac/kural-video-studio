@@ -206,12 +206,22 @@ class Progress:
         return tick
 
 
-def listen(video: Video, source: Path, seconds: float, context: Context, tick: Any) -> None:
-    """Save where the pauses and the music are."""
+def listen(
+    video: Video,
+    source: Path,
+    seconds: float,
+    context: Context,
+    tick: Any,
+    source_id: str | None = None,
+) -> dict[str, Any]:
+    """Save where the pauses and the music are, unless the video's source file changed."""
     found = vad.listen(source, seconds, tick)
     with write_session() as session:
         context.check_lease(session)
-        session.execute(update(Video).where(Video.id == video.id).values(silence_map=found))
+        current = media.source_artifact(session, video.id)
+        if (current.id if current else None) == source_id:
+            session.execute(update(Video).where(Video.id == video.id).values(silence_map=found))
+    return found
 
 
 def _source(
@@ -292,20 +302,25 @@ def run(job: Job, video: Video, folder: Path, context: Context) -> None:
     source = _source(video, job.kind, pacing, folder, context, show)
     path, seconds = media.artifact_path(source), source.duration_ms / 1000
     label = LABELS[job.kind]
+    found: dict[str, Any] | None = None
     try:
         if job.kind == "pace_map" or not video.silence_map or video.silence_map["source"] != "vad":
             only = job.kind == "pace_map"
             tick = show.step(LABELS["pace_map"], 20, 99 if only else 35, timed=only)
-            listen(video, path, seconds, context, tick)
+            found = listen(video, path, seconds, context, tick, source.id)
         if job.kind == "pace_map":
             if not video.waveform:
                 bars = media.waveform(path)
                 with write_session() as session:
                     context.check_lease(session)
-                    session.execute(update(Video).where(Video.id == video.id).values(waveform=bars))
+                    current = media.source_artifact(session, video.id)
+                    if current is not None and current.id == source.id:
+                        session.execute(
+                            update(Video).where(Video.id == video.id).values(waveform=bars)
+                        )
             return
         with read_session() as session:
-            heard = session.get_one(Video, video.id).silence_map
+            heard = session.get_one(Video, video.id).silence_map or found
         segments = plan(seconds, heard, pacing)
         tick = show.step(label, 35, 99, timed=True)
         if job.kind == "pace_mp4":
