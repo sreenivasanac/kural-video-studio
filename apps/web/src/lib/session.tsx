@@ -1,8 +1,18 @@
 import type { Session } from "@lucid/shared-types";
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { api, messageOf, setCsrfToken, SIGNED_OUT } from "./api";
+import { api, ApiError, messageOf, setCsrfToken, SIGNED_OUT } from "./api";
+import { keepFor, wipeOffline } from "./offline-audio";
 
-type State = { status: "loading" } | { status: "out" } | { status: "in"; user: Session["user"] } | { status: "error"; message: string };
+type State =
+  | { status: "loading" }
+  | { status: "out" }
+  | { status: "in"; user: Session["user"] }
+  /** Lucid can't be reached, so nobody knows whether the session still stands. Never the answer to a real "signed out". */
+  | { status: "offline" }
+  | { status: "error"; message: string };
+
+/** On a weak signal, stop asking and open what is saved. */
+const PATIENCE_MS = 8000;
 
 const Context = createContext<{ state: State; accept: (session: Session) => void; signOut: () => Promise<void> } | null>(null);
 
@@ -12,17 +22,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const accept = useCallback((session: Session) => {
     settled.current = true;
     setCsrfToken(session.csrf_token);
+    keepFor(session.user.id).catch(() => {}); // private browsing: nothing is stored to begin with
     setState({ status: "in", user: session.user });
   }, []);
   const signOut = useCallback(async () => {
     await api("POST", "/auth/logout");
-    settled.current = true;
-    setState({ status: "out" });
+    try {
+      await wipeOffline();
+    } finally {
+      settled.current = true;
+      setState({ status: "out" });
+    }
   }, []);
 
   useEffect(() => {
     let active = true;
-    api<Session | null>("GET", "/auth/session").then(
+    api<Session | null>("GET", "/auth/session", undefined, AbortSignal.timeout(PATIENCE_MS)).then(
       (session) => {
         if (!active || settled.current) return;
         if (session) accept(session);
@@ -30,7 +45,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       },
       (error) => {
         if (!active || settled.current) return;
-        setState({ status: "error", message: messageOf(error) });
+        const offline = error instanceof ApiError && error.code === "offline";
+        setState(offline ? { status: "offline" } : { status: "error", message: messageOf(error) });
       },
     );
     const ended = () => {

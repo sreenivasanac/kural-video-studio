@@ -1,26 +1,27 @@
 import { clock, Drawer, Select } from "@lucid/companion-ui";
-import type { Chapter } from "@lucid/shared-types";
+import type { Chapter, Overrides, Pacing, Video } from "@lucid/shared-types";
 import { useEffect, useId, useState } from "react";
-import { pacedLength, type PacedVideo, type Pacing, type Surface } from "../lib/pace";
+import type { Surface } from "../lib/live-pace";
+import { isChanged, renderedLength } from "../lib/pace";
 import { PacingFields } from "./PacingFields";
 
 /** Pacing for this one video. Saved as it changes, so the person hears each change in the player. */
 export function PaceDrawer({ video, surface, open, onClose, onSave, onReset }: {
-  video: PacedVideo;
-  surface: Surface;
+  video: Video;
+  surface: Surface | null;
   open: boolean;
   onClose: () => void;
-  onSave: (change: Partial<Pacing> & { focus?: string }) => void;
+  onSave: (change: Overrides) => void;
   onReset: () => void;
 }) {
   const id = useId();
   const [draft, setDraft] = useState(video.effective_pacing);
   useEffect(() => setDraft(video.effective_pacing), [video.effective_pacing]);
   const [focus, setFocus] = useState(video.overrides.focus ?? "");
-  const changed = Object.keys(video.overrides).length > 0;
+  const changed = isChanged(video.overrides);
   const chapters = video.summary?.chapters ?? [];
   const before = (draft.chapter_end_sec ?? video.duration_sec) - (draft.chapter_start_sec ?? 0);
-  const after = pacedLength(video.duration_sec, video.silence_map, draft, "file");
+  const after = renderedLength(video.duration_sec, video.silence_map, draft);
   return (
     <Drawer
       open={open}
@@ -36,12 +37,12 @@ export function PaceDrawer({ video, surface, open, onClose, onSave, onReset }: {
       }
     >
       <p className="pace-result" aria-live="polite">
-        <span className="num">{clock(before)}</span> becomes <b className="num">{clock(after)}</b>
+        <span className="num">{clock(before)}</span> becomes about <b className="num">{clock(after)}</b>
       </p>
       <PacingFields value={draft} onChange={setDraft} onCommit={onSave} />
       {surface === "youtube" && (
         <p className="quiet">
-          In YouTube's player, only the speed and pauses over 1.5&nbsp;s change. Files you render use all of these.
+          YouTube's player only changes speed and skips pauses over 1.5&nbsp;s. Files you render use the rest too.
         </p>
       )}
       {chapters.length > 1 && <Part chapters={chapters} draft={draft} duration={video.duration_sec} onSave={onSave} />}
@@ -55,7 +56,7 @@ export function PaceDrawer({ video, surface, open, onClose, onSave, onReset }: {
           placeholder="Explain every Tamil and Sanskrit term"
           value={focus}
           onChange={(event) => setFocus(event.target.value)}
-          onBlur={() => onSave({ focus: focus.trim() })}
+          onBlur={() => focus.trim() !== (video.overrides.focus ?? "") && onSave({ focus: focus.trim() || null })}
         />
       </div>
     </Drawer>
@@ -66,7 +67,7 @@ function Part({ chapters, draft, duration, onSave }: {
   chapters: Chapter[];
   draft: Pacing;
   duration: number;
-  onSave: (change: Partial<Pacing>) => void;
+  onSave: (change: Overrides) => void;
 }) {
   const start = String(draft.chapter_start_sec ?? chapters[0]!.start);
   const ends = chapters.map((chapter, i) => ({

@@ -1,7 +1,10 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { SessionProvider, useSession } from "./session";
+
+const offline = vi.hoisted(() => ({ wipeOffline: vi.fn(async () => {}), keepFor: vi.fn(async () => {}) }));
+vi.mock("./offline-audio", () => offline);
 
 afterEach(() => {
   cleanup();
@@ -47,5 +50,34 @@ test("late startup probe session does not replace a sign-out", async () => {
   await vi.waitFor(() => expect(screen.getByTestId("status").textContent).toBe("out"));
   resolveProbe(new Response(JSON.stringify(userSession), { status: 200, headers: { "Content-Type": "application/json" } }));
   await Promise.resolve();
+  expect(screen.getByTestId("status").textContent).toBe("out");
+});
+
+test.each([
+  ["no connection", () => Promise.reject(new TypeError("Failed to fetch")), "offline"],
+  ["signed out", async () => Response.json(null), "out"],
+  ["a refused session", async () => Response.json({ detail: { code: "signed_out", message: "Sign in." } }, { status: 401 }), "error"],
+  ["a broken server", async () => new Response("", { status: 502 }), "error"],
+])("%s opens as its own state", async (_name, reply, status) => {
+  vi.spyOn(globalThis, "fetch").mockImplementationOnce(reply);
+  render(<SessionProvider><Probe /></SessionProvider>);
+  await vi.waitFor(() => expect(screen.getByTestId("status").textContent).toBe(status));
+});
+
+test("signing out empties this device, but not when the server didn't hear it", async () => {
+  vi.spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(Response.json(userSession))
+    .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+    .mockResolvedValueOnce(new Response(null, { status: 204 }));
+  offline.wipeOffline.mockClear();
+  let signOut!: () => Promise<void>;
+  const Take = () => ((signOut = useSession().signOut), null);
+  render(<SessionProvider><Probe /><Take /></SessionProvider>);
+  await vi.waitFor(() => expect(screen.getByTestId("status").textContent).toBe("in"));
+  await expect(signOut()).rejects.toThrow("Can't reach Lucid");
+  expect(offline.wipeOffline).not.toHaveBeenCalled();
+  expect(screen.getByTestId("status").textContent).toBe("in");
+  await act(() => signOut());
+  expect(offline.wipeOffline).toHaveBeenCalledOnce();
   expect(screen.getByTestId("status").textContent).toBe("out");
 });

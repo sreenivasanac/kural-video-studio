@@ -1,32 +1,15 @@
 import { Dialog, Drawer, Select, SwitchRow, Text } from "@lucid/companion-ui";
-import type { Lang } from "@lucid/shared-types";
+import type { Engine, Feed, Lang, Limits, Pacing, Preset, Prompts as Instructions, Storage } from "@lucid/shared-types";
 import { TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
+import { ENGINES } from "../components/ModelPicker";
 import { PacingFields } from "../components/PacingFields";
-import { api, ApiError, messageOf } from "../lib/api";
-import { size, type Pacing } from "../lib/pace";
+import { api, messageOf } from "../lib/api";
+import { useModels } from "../lib/models";
+import { MODULES, setModules, useModules } from "../lib/modules";
+import { size } from "../lib/pace";
 import { useToast } from "../lib/toast";
 import { LANGUAGES } from "../lib/video";
-import type { Feed } from "./CarListen";
-
-/* The Phase 2 shapes from the plan. Replace them with the generated types once the API has them. */
-export type Limits = { confirm_micro_usd: number; per_job_micro_usd: number; monthly_micro_usd: number };
-export type Phase2Settings = {
-  deployment_mode: "local" | "hosted";
-  pacing: Pacing;
-  prompts: { summary: string; insights: string; comments: string };
-  limits: Limits;
-  /** The most this server allows. Null on a server you run yourself. */
-  ceilings: Limits | null;
-};
-export type ChannelPreset = {
-  id: string; name: string; handle: string; native_lang: Lang | null; keyterms: string[]; pacing: Pacing; focus: string;
-};
-export type Storage = {
-  used_bytes: number; max_bytes: number; upload_bytes: number; pinned_bytes: number; evictable_bytes: number;
-  disk_free_bytes: number; disk_floor_bytes: number; pinned_warn: boolean;
-  pinned: { id: string; title: string; native_lang: Lang | null; size_bytes: number }[];
-};
 
 export function Section({ id, title, intro, children }: { id: string; title: string; intro?: ReactNode; children: ReactNode }) {
   return (
@@ -46,7 +29,7 @@ function useGet<T>(path: string) {
     [path],
   );
   useEffect(() => void reload(), [reload]);
-  return { data, error, reload, setData };
+  return { data, error, reload };
 }
 /** What a section shows before its data, or instead of it. */
 function Wait({ error, reload, rows }: { error: string | null; reload: () => void; rows: number }) {
@@ -58,28 +41,28 @@ function Wait({ error, reload, rows }: { error: string | null; reload: () => voi
 }
 
 export function PacingDefaults() {
-  const { data, error, reload, setData } = useGet<Phase2Settings>("/settings");
+  const { settings, error, reload, save } = useModels();
+  const [draft, setDraft] = useState<Pacing | null>(null);
   const notify = useToast();
+  const value = draft ?? settings?.pacing;
+  const commit = (change: Partial<Pacing>) =>
+    save({ pacing: { ...value!, ...change } }).then(
+      () => (setDraft(null), notify("Pacing saved")),
+      (problem) => (setDraft(null), notify(messageOf(problem))),
+    );
   return (
     <Section id="pacing" title="Pacing" intro="Used for every talk, unless its channel or the video itself has its own.">
-      {!data?.pacing ? <Wait error={error} reload={reload} rows={4} /> : (
-        <PacingFields
-          value={data.pacing}
-          onChange={(pacing) => setData({ ...data, pacing })}
-          onCommit={(pacing) => api("PATCH", "/settings", { pacing }).then(() => notify("Pacing saved"), (problem) => notify(messageOf(problem)))}
-        />
-      )}
+      {!value ? <Wait error={error} reload={reload} rows={4} /> : <PacingFields value={value} onChange={setDraft} onCommit={commit} />}
     </Section>
   );
 }
 
-const NEW: Omit<ChannelPreset, "id" | "pacing"> = { name: "", handle: "", native_lang: null, keyterms: [], focus: "" };
+const NEW: Preset = { id: "new", name: "", handle: "", native_lang: null, keyterms: [], pacing: null, focus: "", model_id: null, engine: null };
 
 export function ChannelPresets({ editing: start }: { editing?: string }) {
-  const { data, error, reload } = useGet<ChannelPreset[]>("/presets");
-  const defaults = useGet<Phase2Settings>("/settings").data?.pacing;
+  const { data, error, reload } = useGet<Preset[]>("/presets");
   const [editing, setEditing] = useState<string | null>(start ?? null);
-  const [removing, setRemoving] = useState<ChannelPreset | null>(null);
+  const [removing, setRemoving] = useState<Preset | null>(null);
   const notify = useToast();
   const current = data?.find((preset) => preset.id === editing);
   return (
@@ -88,7 +71,7 @@ export function ChannelPresets({ editing: start }: { editing?: string }) {
         <ul className="dl">
           {data.map((preset) => (
             <li key={preset.id}>
-              <span><b><Text lang={preset.native_lang}>{preset.name}</Text></b><span className="quiet">{preset.handle}</span></span>
+              <span><b><Text lang={preset.native_lang ?? null}>{preset.name}</Text></b><span className="quiet">{preset.handle}</span></span>
               <span className="row-acts">
                 <button className="btn sm" aria-label={`Remove the preset ${preset.name}`} onClick={() => setRemoving(preset)}>Remove</button>
                 <button className="btn sm" aria-label={`Edit the preset ${preset.name}`} onClick={() => setEditing(preset.id)}>Edit</button>
@@ -97,11 +80,12 @@ export function ChannelPresets({ editing: start }: { editing?: string }) {
           ))}
         </ul>
       )}
+      {data?.length === 0 && <p>None yet. Add one for a channel you watch often.</p>}
       {data && <button className="btn" onClick={() => setEditing("new")}>Add channel preset</button>}
-      {defaults && (editing === "new" || current) && (
+      {data && (editing === "new" || current) && (
         <PresetForm
           key={editing}
-          preset={current ?? { ...NEW, id: "new", pacing: defaults }}
+          preset={current ?? NEW}
           onClose={() => setEditing(null)}
           onSaved={() => (setEditing(null), notify("Preset saved"), void reload())}
         />
@@ -110,7 +94,7 @@ export function ChannelPresets({ editing: start }: { editing?: string }) {
         open={Boolean(removing)}
         onClose={() => setRemoving(null)}
         title="Remove this preset?"
-        description="Videos from this channel go back to your default pacing. Files already rendered stay as they are."
+        description="Videos from this channel go back to your defaults. Files already rendered stay as they are."
       >
         <div className="dialog-acts">
           <button className="btn" onClick={() => setRemoving(null)}>Keep it</button>
@@ -126,12 +110,14 @@ export function ChannelPresets({ editing: start }: { editing?: string }) {
   );
 }
 
-function PresetForm({ preset, onClose, onSaved }: { preset: ChannelPreset; onClose: () => void; onSaved: () => void }) {
+function PresetForm({ preset, onClose, onSaved }: { preset: Preset; onClose: () => void; onSaved: () => void }) {
   const id = useId();
   const [draft, setDraft] = useState(preset);
   const [terms, setTerms] = useState(preset.keyterms.join(", "));
   const [problem, setProblem] = useState<string | null>(null);
-  const put = (change: Partial<ChannelPreset>) => setDraft((now) => ({ ...now, ...change }));
+  const { models, settings } = useModels();
+  const writers = models.filter((model) => model.kind !== "voice" && (model.available || model.id === draft.model_id));
+  const put = (change: Partial<Preset>) => setDraft((now) => ({ ...now, ...change }));
   async function save(event: FormEvent) {
     event.preventDefault();
     const { id: presetId, ...body } = { ...draft, keyterms: terms.split(",").map((term) => term.trim()).filter(Boolean) };
@@ -177,7 +163,31 @@ function PresetForm({ preset, onClose, onSaved }: { preset: ChannelPreset; onClo
           <label className="lbl" htmlFor={`${id}-terms`}>Names and terms to spell right</label>
           <textarea id={`${id}-terms`} className="inp area" rows={2} placeholder="Tiruppavai, Ramanuja, drashta" value={terms} onChange={(event) => setTerms(event.target.value)} />
         </div>
-        <PacingFields value={draft.pacing} onChange={(pacing) => put({ pacing })} />
+        <div className="stack">
+          <span className="lbl">Get the words from</span>
+          <Select
+            label="Get the words from"
+            value={draft.engine ?? "auto"}
+            options={ENGINES}
+            onChange={(engine) => put({ engine: engine === "auto" ? null : (engine as Engine) })}
+          />
+        </div>
+        <div className="stack">
+          <span className="lbl">Model that writes the insights</span>
+          <Select
+            label="Model that writes the insights"
+            value={draft.model_id ?? "default"}
+            options={[{ value: "default", label: "Your default model" }, ...writers.map((model) => ({ value: model.id, label: model.label }))]}
+            onChange={(model) => put({ model_id: model === "default" ? null : model })}
+          />
+        </div>
+        <SwitchRow
+          label="Its own pacing"
+          hint="Otherwise these talks follow your defaults"
+          checked={Boolean(draft.pacing)}
+          onChange={(own) => put({ pacing: own ? (preset.pacing ?? settings?.pacing ?? null) : null })}
+        />
+        {draft.pacing && <PacingFields value={draft.pacing} onChange={(pacing) => put({ pacing })} />}
         <div className="stack">
           <label className="lbl" htmlFor={`${id}-focus`}>What insights should focus on</label>
           <textarea id={`${id}-focus`} className="inp area" rows={3} maxLength={300} value={draft.focus} onChange={(event) => put({ focus: event.target.value })} />
@@ -194,16 +204,17 @@ const PROMPTS = [
 ] as const;
 
 export function Prompts() {
-  const { data, error, reload } = useGet<Phase2Settings>("/settings");
-  const [draft, setDraft] = useState<Phase2Settings["prompts"] | null>(null);
+  const { settings, error, reload, save: put } = useModels();
+  const [draft, setDraft] = useState<Instructions | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const id = useId();
   const notify = useToast();
-  const now = draft ?? data?.prompts;
+  const now = draft ?? settings?.prompts;
   async function save(event: FormEvent) {
     event.preventDefault();
     try {
-      await api("PATCH", "/settings", { prompts: draft });
+      await put({ prompts: draft });
+      setDraft(null);
       setProblem(null);
       notify("Instructions saved. They apply to what Lucid writes next.");
     } catch (failure) {
@@ -235,23 +246,25 @@ const LIMITS = [
 ] as const;
 
 export function CostLimits() {
-  const { data, error, reload } = useGet<Phase2Settings>("/settings");
+  const { settings, error, reload, save: put } = useModels();
   const [draft, setDraft] = useState<Record<string, string>>({});
   const id = useId();
   const notify = useToast();
-  if (!data?.limits) return <Section id="limits" title="Limits"><Wait error={error} reload={reload} rows={3} /></Section>;
-  const shown = (key: keyof Limits) => draft[key] ?? (data.limits[key] / 1e6).toFixed(2);
+  if (!settings) return <Section id="limits" title="Limits"><Wait error={error} reload={reload} rows={3} /></Section>;
+  const shown = (key: keyof Limits) => draft[key] ?? (settings.limits[key] / 1e6).toFixed(2);
   const problem = (key: keyof Limits) => {
     const amount = Number(shown(key));
     if (!shown(key).trim() || !Number.isFinite(amount) || amount < 0) return "Enter an amount in dollars.";
-    if (data.ceilings && amount * 1e6 > data.ceilings[key]) return `This server allows up to $${(data.ceilings[key] / 1e6).toFixed(2)}.`;
+    const most = settings.ceilings?.[key];
+    if (most !== undefined && amount * 1e6 > most) return `This server allows up to $${(most / 1e6).toFixed(2)}.`;
     return null;
   };
   const wrong = LIMITS.some(({ key }) => problem(key));
   async function save(event: FormEvent) {
     event.preventDefault();
-    const limits = Object.fromEntries(LIMITS.map(({ key }) => [key, Math.round(Number(shown(key)) * 1e6)]));
-    await api("PATCH", "/settings", { limits }).then(() => notify("Limits saved"), (failure) => notify(messageOf(failure)));
+    const micro = (key: keyof Limits) => Math.round(Number(shown(key)) * 1e6);
+    const limits = { confirm_micro_usd: micro("confirm_micro_usd"), per_job_micro_usd: micro("per_job_micro_usd"), monthly_micro_usd: micro("monthly_micro_usd") };
+    await put({ limits }).then(() => (setDraft({}), notify("Limits saved")), (failure) => notify(messageOf(failure)));
   }
   return (
     <Section id="limits" title="Limits">
@@ -280,23 +293,18 @@ export function CostLimits() {
   );
 }
 
-const MODULES = [
-  { key: "car", label: "Car Listen" },
-  { key: "pace", label: "Natural Pace" },
-  { key: "files", label: "Faster video and car audio files" },
-] as const;
-
 export function Modules() {
-  const [on, setOn] = useState<Record<string, boolean>>({ car: true, pace: true, files: true });
+  const on = useModules();
+  const { save } = useModels();
   const notify = useToast();
   return (
     <Section id="modules" title="Show on this device">
       <div className="rows-switch">
         {MODULES.map(({ key, label }) => (
-          <SwitchRow key={key} label={label} checked={on[key]!} onChange={(next) => setOn({ ...on, [key]: next })} />
+          <SwitchRow key={key} label={label} checked={on[key]} onChange={(next) => setModules({ ...on, [key]: next })} />
         ))}
       </div>
-      <button className="btn" onClick={() => api("PATCH", "/settings", { modules: on }).then(() => notify("New devices will start like this one"), (problem) => notify(messageOf(problem)))}>
+      <button className="btn" onClick={() => save({ modules: on }).then(() => notify("New devices will start like this one"), (problem) => notify(messageOf(problem)))}>
         Start new devices like this one
       </button>
     </Section>
@@ -349,7 +357,7 @@ export function StorageSection() {
   const notify = useToast();
   async function run(action: () => Promise<unknown>, done: string) {
     setBusy(true);
-    await action().then(() => (notify(done), reload()), (problem) => notify(problem instanceof ApiError ? problem.message : messageOf(problem)));
+    await action().then(() => (notify(done), reload()), (problem) => notify(messageOf(problem)));
     setBusy(false);
   }
   if (!data) return <Section id="storage" title="Storage"><Wait error={error} reload={reload} rows={4} /></Section>;

@@ -1,21 +1,26 @@
 import type { Loadable, TranscriptView, View } from "@lucid/companion-ui";
-import type { Analysis, Comments, Insights, Lang, Script, ScriptLines, Style, Video } from "@lucid/shared-types";
+import type { Analysis, Comments, Insights, Job, Lang, Script, ScriptLines, Style, Video } from "@lucid/shared-types";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, messageOf } from "./api";
 import { isActive, useJobs } from "./jobs";
 import { commentsView, LOADING, ready } from "./loadable";
 import { usePaid } from "./paid";
 
+const NONE: Record<string, Job> = {};
 const READING_STARTS = 70; // percent: the transcript is saved by then
 
 /** The video, fetched again whenever its job reaches a point where there is more to show. */
 export function useVideo(id: string) {
   const [video, setVideo] = useState<Video | null>(null);
   const [error, setError] = useState<{ message: string; missing: boolean } | null>(null);
-  const { byVideo, resynced } = useJobs();
+  const { byVideo, renders, resynced } = useJobs();
   const live = byVideo[id];
   const newest = live ?? video?.job;
-  const stage = live ? `${live.job_id}:${live.status}:${live.progress >= READING_STARTS}` : "";
+  const making = Object.values(renders[id] ?? NONE);
+  const stage = [
+    live ? `${live.job_id}:${live.status}:${live.progress >= READING_STARTS}` : "",
+    ...making.map((job) => `${job.job_id}:${job.status}`),
+  ].join();
 
   const latest = useRef(0); // a slow answer must not replace a newer one, or another video's
   const reload = useCallback(() => {
@@ -33,7 +38,8 @@ export function useVideo(id: string) {
     );
   }, [id]);
   useEffect(() => void reload(), [reload, stage, resynced]);
-  return { video: video?.id === id ? video : null, error, reload, setVideo, job: newest ?? null };
+  const saved = (video?.render_jobs ?? []).filter((job) => !renders[id]?.[job.kind]);
+  return { video: video?.id === id ? video : null, error, reload, setVideo, job: newest ?? null, renders: [...saved, ...making] };
 }
 
 type Result<T> = { data: T } | { error: string; code?: string } | { pending: true } | { declined: true };

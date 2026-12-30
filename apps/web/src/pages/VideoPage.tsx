@@ -1,29 +1,34 @@
 import { Companion, Dialog, Select, SwitchRow, type Loadable } from "@lucid/companion-ui";
-import type { Ask, Ingest, Insights, Job, Lang, Summary, Video } from "@lucid/shared-types";
-import { useCallback, useEffect, useRef, useState } from "react";
+import type { Ask, Ingest, Insights, Job, Lang, Overrides, Summary, TimeMap, Video } from "@lucid/shared-types";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Credit } from "../components/Credit";
-import { PaceDeck, PaceShelf, type Playing } from "../components/PaceDeck";
 import { PaceDrawer } from "../components/PaceDrawer";
+import { PaceShelf, type Version } from "../components/PaceShelf";
 import { Strip } from "../components/Strip";
 import { TuneForm } from "../components/TuneForm";
 import { UPLOAD_TYPES } from "../config";
 import { api, ApiError, messageOf } from "../lib/api";
 import { isActive, useJobs } from "../lib/jobs";
+import { livePlan, longPauses, type Surface } from "../lib/live-pace";
 import { useModels } from "../lib/models";
-import { hasPace, longPauses, PRESETS, type Pacing, type Surface } from "../lib/pace";
+import { useModules } from "../lib/modules";
+import { PRESETS } from "../lib/pace";
 import { usePaid } from "../lib/paid";
 import { FilePlayer, PostEmbed, YouTubePlayer, type PlayerHandle } from "../lib/player";
+import { covers } from "../lib/time-map";
 import { useToast } from "../lib/toast";
 import { useUploads } from "../lib/upload-state";
 import { LANGUAGES, useCompanion, useVideo } from "../lib/video";
 import { useView } from "../lib/view";
 
-type Look = { pace?: "deck" | "shelf"; tuning?: boolean };
+/** Whether Natural Pace is on, on this device. */
+const LIVE_KEY = "lucid-live-pace";
 
-export default function VideoPage(look: Look) {
+/** `tuning` opens the drawer from the start, for the /states page. */
+export default function VideoPage({ tuning }: { tuning?: boolean }) {
   const id = useParams().id!;
-  const { video, error, reload, setVideo, job } = useVideo(id);
+  const { video, error, reload, setVideo, job, renders } = useVideo(id);
   if (error && !video) {
     return (
       <main className="library">
@@ -48,17 +53,19 @@ export default function VideoPage(look: Look) {
     );
   }
   // A new key per video: nothing written for one talk can show up on another.
-  return <Studio key={id} video={{ ...video, job }} onChange={setVideo} reload={reload} {...look} />;
+  return <Studio key={id} video={{ ...video, job }} renders={renders} onChange={setVideo} reload={reload} tuningAtFirst={tuning} />;
 }
 
 /** Can't be fixed by trying again, only by giving Lucid the file. */
 const NEEDS_FILE = ["blocked", "private", "deleted", "age_restricted", "region_blocked", "not_a_video", "fetch_failed", "no_captions", "needs_upload", "unlisted"];
 const NEEDS_KEY = ["missing_key", "key_rejected", "quota"];
 
-function Studio({ video, onChange, reload, pace = "deck", tuning: tuningAtFirst = false }: Look & {
+function Studio({ video, renders, onChange, reload, tuningAtFirst = false }: {
   video: Video;
+  renders: Job[];
   onChange: (video: Video) => void;
   reload: () => Promise<void>;
+  tuningAtFirst?: boolean;
 }) {
   const [view, setView] = useView();
   const { modelFor } = useModels();
@@ -84,22 +91,76 @@ function Studio({ video, onChange, reload, pace = "deck", tuning: tuningAtFirst 
   // Adding a video twice lands on this same page, so the notice follows the latest visit.
   useEffect(() => setDuplicate(Boolean(location.state?.duplicate)), [location.key, location.state]);
 
-  // Which version plays is in the address, so a reload or a shared link keeps it.
+  // Which file plays is in the address, so a reload or a shared link keeps it.
   const [params, setParams] = useSearchParams();
-  const paced = hasPace(video) ? video : null;
-  const playing: Playing = params.get("play") === "faster" && paced?.paced_mp4 ? "faster" : "original";
-  const [live, setLive] = useState(true);
+  const modules = useModules();
+  const faster = params.get("play") === "faster" && modules.files ? video.paced_mp4 : null;
+  const [live, setLive] = useState(() => localStorage.getItem(LIVE_KEY) !== "off");
   const [tuning, setTuning] = useState(tuningAtFirst);
-  const Pace = pace === "shelf" ? PaceShelf : PaceDeck;
+  const [rates, setRates] = useState<number[]>();
 
-  const showEmbed = video.platform === "youtube" && !embedOff && playing === "original";
-  const surface: Surface = showEmbed ? "youtube" : artifact || playing === "faster" ? "file" : "post";
-  const canSeek = showEmbed || artifact !== null || playing === "faster";
+  // The player of the original: YouTube's, a file, or nothing Lucid can control.
+  const embed = video.platform === "youtube" && !embedOff;
+  const surface: Surface | null = embed ? "youtube" : artifact ? "file" : null;
+  const map = video.silence_map;
+  const pacing = video.effective_pacing;
+  const plan = useMemo(
+    () => (map && surface && live && modules.pace ? livePlan(map, pacing, surface, rates) : null),
+    [map, pacing, surface, live, modules.pace, rates],
+  );
+  const version: Version = faster ? "faster" : plan ? "live" : "original";
+  const canSeek = surface !== null || faster !== null;
+
+  const playFaster = useCallback((on: boolean) => {
+    setParams((now) => {
+      const address = new URLSearchParams(now);
+      if (on) address.set("play", "faster");
+      else address.delete("play");
+      return address;
+    }, { replace: true, preventScrollReset: true });
+  }, [setParams]);
+
+  // The faster file has its own clock. Times on this page stay the talk's own, and this turns one into the other.
+  const [timeMap, setTimeMap] = useState<{ id: string; map: TimeMap } | null>(null);
+  const fasterId = faster?.id;
+  useEffect(() => {
+    if (!fasterId) return;
+    api<TimeMap>("GET", `/artifacts/${fasterId}/time-map`).then(
+      (found) => setTimeMap({ id: fasterId, map: found }),
+      (error) => {
+        setProblem({ message: messageOf(error) });
+        playFaster(false);
+      },
+    );
+  }, [fasterId, playFaster]);
+  const fasterMap = timeMap && timeMap.id === fasterId ? timeMap.map : null;
+
+  // Switching versions carries on from the same moment, playing if it was playing.
+  const at = useRef({ sec: 0, playing: false });
+  const onTime = useCallback((sec: number) => {
+    at.current.sec = sec;
+    setNow(sec);
+  }, []);
+  const onPlaying = useCallback((playing: boolean) => {
+    at.current.playing = playing;
+  }, []);
+  const [start, setStart] = useState(at.current);
+  function choose(next: Version) {
+    if (next !== "faster") {
+      setLive(next === "live");
+      localStorage.setItem(LIVE_KEY, next === "live" ? "on" : "off");
+    }
+    if ((next === "faster") === Boolean(faster)) return; // the same player carries on
+    setStart({ ...at.current });
+    playFaster(next === "faster");
+  }
+
   const onSeek = useCallback((sec: number) => {
+    if (fasterMap && !covers(fasterMap, sec)) return notify("That part isn't in the faster video. Play the original to hear it.");
     player.current?.seek(sec);
     // On a phone the player may be a long way up the page.
     document.querySelector(".stage .frame")?.scrollIntoView({ block: "nearest" });
-  }, []);
+  }, [fasterMap, notify]);
 
   /** Run something and show its error above the player. */
   const attempt = useCallback(async (action: () => Promise<unknown>) => {
@@ -129,8 +190,10 @@ function Studio({ video, onChange, reload, pace = "deck", tuning: tuningAtFirst 
   const setLanguage = (native_lang: Lang | null) =>
     attempt(async () => onChange(await api<Video>("PATCH", `/videos/${video.id}`, { native_lang })));
 
-  const tune = (change: Partial<Pacing> & { focus?: string }) =>
+  /** Null goes back to the channel's settings or the defaults. */
+  const tune = (change: Overrides | null) =>
     attempt(async () => onChange(await api<Video>("PATCH", `/videos/${video.id}/overrides`, change)));
+  const make = (path: string, body?: unknown) => attempt(() => api("POST", `/videos/${video.id}/pace/${path}`, body).then(reload));
 
   const companion = useCompanion(video, view, modelId, reload, (again, code) =>
     code && NEEDS_KEY.includes(code) ? (
@@ -228,18 +291,45 @@ function Studio({ video, onChange, reload, pace = "deck", tuning: tuningAtFirst 
             }}
           />
 
-          {showEmbed ? (
-            <YouTubePlayer ref={player} videoId={video.source_id} title={video.title} onTime={setNow} onBlocked={() => setEmbedOff(true)} />
-          ) : playing === "faster" ? (
-            <FilePlayer
+          {faster ? (
+            fasterMap ? (
+              <FilePlayer
+                key={faster.id}
+                ref={player}
+                artifact={{ id: faster.id, kind: "video" }}
+                title={`${video.title}, faster`}
+                start={start}
+                timeMap={fasterMap}
+                onTime={onTime}
+                onPlaying={onPlaying}
+                poster={video.platform === "youtube" ? `https://i.ytimg.com/vi/${video.source_id}/maxresdefault.jpg` : undefined}
+              />
+            ) : (
+              <div className="frame frame-wait" />
+            )
+          ) : embed ? (
+            <YouTubePlayer
               ref={player}
-              artifact={{ kind: "video", ...paced!.paced_mp4! }}
-              title={`${video.title}, faster`}
-              onTime={setNow}
-              poster={video.platform === "youtube" ? `https://i.ytimg.com/vi/${video.source_id}/maxresdefault.jpg` : undefined}
+              videoId={video.source_id}
+              title={video.title}
+              start={start}
+              plan={plan}
+              onTime={onTime}
+              onPlaying={onPlaying}
+              onRates={setRates}
+              onBlocked={() => setEmbedOff(true)}
             />
           ) : artifact ? (
-            <FilePlayer ref={player} artifact={artifact} title={video.title} onTime={setNow} />
+            <FilePlayer
+              key={artifact.id}
+              ref={player}
+              artifact={artifact}
+              title={video.title}
+              start={start}
+              plan={plan}
+              onTime={onTime}
+              onPlaying={onPlaying}
+            />
           ) : video.platform === "x" ? (
             <PostEmbed postId={video.source_id} />
           ) : (
@@ -258,42 +348,28 @@ function Studio({ video, onChange, reload, pace = "deck", tuning: tuningAtFirst 
             duration={video.duration_sec}
             currentSec={now}
             onSeek={canSeek ? onSeek : null}
-            skipping={live && surface !== "post" && Boolean(paced?.silence_map && longPauses(paced.silence_map).length)}
+            skipping={version !== "original" && Boolean(map && longPauses(map).length)}
           />
-          {paced && (
-            <>
-              <Pace
-                video={paced}
-                surface={surface}
-                live={live}
-                playing={playing}
-                connected={connected}
-                onLive={setLive}
-                onPlay={(version) =>
-                  setParams((now) => {
-                    const next = new URLSearchParams(now);
-                    if (version === "faster") next.set("play", version);
-                    else next.delete("play");
-                    return next;
-                  }, { replace: true, preventScrollReset: true })
-                }
-                onPreset={(id) => tune(PRESETS.find((preset) => preset.id === id)!.pacing)}
-                onTune={() => setTuning(true)}
-                onAnalyze={() => attempt(() => api("POST", `/videos/${video.id}/pace/analyze`).then(reload))}
-                onRender={(kind) => attempt(() => api("POST", `/videos/${video.id}/pace/render`, { kind }).then(reload))}
-                onStop={(render) => attempt(() => api("POST", `/jobs/${render.job_id}/cancel`).then(reload))}
-                onUpload={() => file.current!.click()}
-              />
-              <PaceDrawer
-                video={paced}
-                surface={surface}
-                open={tuning}
-                onClose={() => setTuning(false)}
-                onSave={tune}
-                onReset={() => attempt(async () => onChange(await api<Video>("PATCH", `/videos/${video.id}/overrides`, null)))}
-              />
-            </>
+          {(video.transcript || artifact) && (
+            <PaceShelf
+              {...{ video, renders, surface, rates, version, modules, connected }}
+              onVersion={choose}
+              onPreset={(id) => tune(PRESETS.find((preset) => preset.id === id)!.pacing)}
+              onTune={() => setTuning(true)}
+              onAnalyze={() => make("analyze")}
+              onRender={(kind) => make("render", { kind })}
+              onStop={(render) => attempt(() => api("POST", `/jobs/${render.job_id}/cancel`).then(reload))}
+              onUpload={() => file.current!.click()}
+            />
           )}
+          <PaceDrawer
+            video={video}
+            surface={surface}
+            open={tuning}
+            onClose={() => setTuning(false)}
+            onSave={tune}
+            onReset={() => tune(null)}
+          />
           <div className="video-acts">
             <SwitchRow
               label="Indian-language scripts"

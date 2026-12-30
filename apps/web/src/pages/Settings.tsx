@@ -10,7 +10,7 @@ import { useSession } from "../lib/session";
 import { setTheme, useTheme, type Theme } from "../lib/theme";
 import { useToast } from "../lib/toast";
 import { createPasskeyCredential, isWebAuthnSupported } from "../lib/webauthn";
-import { ChannelPresets, CostLimits, Modules, PacingDefaults, PodcastFeed, Prompts, Section, StorageSection } from "./SettingsPhase2";
+import { ChannelPresets, CostLimits, Modules, PacingDefaults, PodcastFeed, Prompts, Section, StorageSection } from "./SettingsSections";
 
 const PROVIDERS: Record<string, { name: string; use: string }> = {
   gemini: { name: "Gemini", use: "Reads YouTube links and writes insights" },
@@ -60,17 +60,8 @@ const GROUPS = [
   { id: "usage", label: "Spending", sections: ["spending", "limits"] },
   { id: "files", label: "Storage", sections: ["storage"] },
 ];
-const TITLES: Record<string, string> = {
-  look: "Appearance", modules: "Show on this device", account: "Account", pacing: "Pacing", channels: "Channel presets",
-  podcast: "Podcast feed", models: "Models", prompts: "Your instructions", keys: "Your keys", voices: "Accent Dub voice",
-  passkeys: "Passkeys", tokens: "Access tokens", spending: "Spending this month", limits: "Limits", storage: "Storage",
-};
-
-export default function Settings({ layout = "groups", editing, replacing }: {
-  layout?: "groups" | "index";
-  editing?: string;
-  replacing?: boolean;
-}) {
+/** `editing` and `replacing` open a dialog from the start, for the /states page. */
+export default function Settings({ editing, replacing }: { editing?: string; replacing?: boolean }) {
   const hash = useLocation().hash.slice(1);
   const asked = GROUPS.find((group) => group.id === hash || group.sections.includes(hash));
   const group = asked ?? GROUPS[0]!;
@@ -100,18 +91,6 @@ export default function Settings({ layout = "groups", editing, replacing }: {
     keys: <Keys />, voices: <Voices />, passkeys: <Passkeys />, tokens: <Tokens />,
     spending: <Spending />, limits: <CostLimits />, storage: <StorageSection />,
   };
-  const draw = (ids: string[]) => ids.map((id) => <Fragment key={id}>{screens[id]}</Fragment>);
-
-  if (layout === "index") {
-    return (
-      <main className="settings hub hub-index">
-        <nav aria-label="Settings sections">
-          <ul>{GROUPS.flatMap((one) => one.sections).map((id) => <li key={id}><a href={`#${id}`}>{TITLES[id]}</a></li>)}</ul>
-        </nav>
-        <div className="hub-body" ref={body}><h1>Settings</h1>{draw(GROUPS.flatMap((one) => one.sections))}</div>
-      </main>
-    );
-  }
   return (
     <main className={`settings hub ${asked ? "hub-open" : ""}`}>
       <nav aria-label="Settings">
@@ -129,7 +108,7 @@ export default function Settings({ layout = "groups", editing, replacing }: {
       <div className="hub-body" key={group.id} ref={body}>
         <Link className="hub-back" to="/app/settings"><ChevronLeft size={18} strokeWidth={1.75} aria-hidden /> Settings</Link>
         <h1 className="hub-title">{group.label}</h1>
-        {draw(group.sections)}
+        {group.sections.map((id) => <Fragment key={id}>{screens[id]}</Fragment>)}
       </div>
     </main>
   );

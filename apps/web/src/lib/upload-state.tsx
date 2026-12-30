@@ -30,7 +30,7 @@ export function UploadProvider({ children }: { children: ReactNode }) {
   const running = useRef<AbortController | null>(null);
   const navigate = useNavigate();
   const paid = usePaid();
-  const { modelFor, engine: picked } = useModels();
+  const { engine: picked } = useModels();
 
   // After a reload, ask the server how much of the last upload it has.
   useEffect(() => {
@@ -51,14 +51,14 @@ export function UploadProvider({ children }: { children: ReactNode }) {
   const complete = useCallback(async (id: string, name: string, size: number, engine?: Engine) => {
     setState({ phase: "finishing", name });
     const done = await paid((confirmed) =>
-      api<Ingest>("POST", `/uploads/${id}/complete`, { model_id: modelFor(), engine, confirmed_max_micro_usd: confirmed }),
+      api<Ingest>("POST", `/uploads/${id}/complete`, { engine, confirmed_max_micro_usd: confirmed }),
     );
     const saved = unfinished();
     if (!done) return setState(saved ? { phase: "paused", saved, sent: size } : { phase: "idle" });
     forgetUpload();
     setState({ phase: "idle" });
     navigate(`/app/v/${done.video_id}`);
-  }, [modelFor, navigate, paid]);
+  }, [navigate, paid]);
 
   const start = useCallback(async (file: File, videoId?: string, engine: Engine = picked) => {
     // Checked before anything is sent: a file can't be read this way, however long it uploads.

@@ -15,12 +15,12 @@ import * as data from "./fixtures";
 const NEVER = Symbol("still loading");
 class Failure { constructor(readonly status: number, readonly message: string) {} }
 type Replies = Record<string, unknown>;
-type Scene = { group: string; title: string; path: string; page: ReactElement; replies?: Replies };
+type Scene = { group: string; title: string; path: string; page: ReactElement; replies?: Replies; drop?: boolean };
 
 const video = (name: string, title: string, page = <VideoPage />, query = "?tab=summary"): Scene => ({
   group: "Studio", title, path: `/app/v/talk${query}`, page, replies: { "/videos/talk": data.VIDEOS[name] },
 });
-const car = (title: string, page = <CarListen saved={{ "car-1": true }} />, replies: Replies = {}, query = ""): Scene => ({
+const car = (title: string, page = <CarListen kept={{ "car-1": true }} />, replies: Replies = {}, query = ""): Scene => ({
   group: "Car Listen", title, path: `/app/car${query}`, page, replies,
 });
 const settings = (title: string, hash: string, page = <Settings />, replies: Replies = {}): Scene => ({
@@ -28,35 +28,31 @@ const settings = (title: string, hash: string, page = <Settings />, replies: Rep
 });
 
 const SCENES: Record<string, Scene> = {
-  "studio-ready-deck": video("ready", "Pacing deck (recommended)"),
-  "studio-ready-shelf": video("ready", "Versions shelf", <VideoPage pace="shelf" />),
-  "studio-rendered-shelf": video("rendered", "Versions shelf, files ready", <VideoPage pace="shelf" />, "?tab=summary&play=faster"),
-  "studio-analyze-deck": video("analyze", "Pauses not mapped yet"),
-  "studio-analyzing-deck": video("analyzing", "Finding the pauses"),
-  "studio-blocked-deck": video("blocked", "Sound couldn't be fetched"),
-  "studio-nopauses-deck": video("no-pauses", "No long pauses"),
-  "studio-wordsonly-deck": video("words-only", "Timed from the words alone"),
-  "studio-file-deck": video("file", "Direct video file"),
-  "studio-xembed-deck": video("on-x", "Post on X with no file"),
-  "studio-rendering-deck": video("rendering", "Rendering, with a second file waiting"),
-  "studio-rendered-deck": video("rendered", "Files ready, playing the faster one", <VideoPage />, "?tab=summary&play=faster"),
-  "studio-failed-deck": video("failed", "Render failed, storage full"),
-  "studio-needsupload-deck": video("needs-upload", "Render needs the file"),
-  "studio-worst-deck": video("worst-case", "Worst-case text"),
+  "studio-ready-shelf": video("ready", "Nothing rendered yet"),
+  "studio-analyze-shelf": video("analyze", "Pauses not mapped yet"),
+  "studio-analyzing-shelf": video("analyzing", "Finding the pauses"),
+  "studio-blocked-shelf": video("blocked", "Sound couldn't be fetched"),
+  "studio-nopauses-shelf": video("no-pauses", "No long pauses"),
+  "studio-wordsonly-shelf": video("words-only", "Timed from the words alone"),
+  "studio-file-shelf": video("file", "Direct video file"),
+  "studio-xembed-shelf": video("on-x", "Post on X with no file"),
+  "studio-rendering-shelf": video("rendering", "Rendering, with a second file waiting"),
+  "studio-rendered-shelf": video("rendered", "Files ready, playing the faster one", <VideoPage />, "?tab=summary&play=faster"),
+  "studio-failed-shelf": video("failed", "Render failed, storage full"),
+  "studio-needsupload-shelf": video("needs-upload", "Render needs the file"),
+  "studio-worst-shelf": video("worst-case", "Worst-case text"),
   "drawer-default-side": { ...video("ready", "Tune pacing, from defaults", <VideoPage tuning />), group: "Tune pacing" },
   "drawer-changed-side": { ...video("tuned", "Tune pacing, changed for this video", <VideoPage tuning />), group: "Tune pacing" },
-  "car-ready-player": car("Player first (recommended)"),
-  "car-ready-queue": car("Queue first", <CarListen layout="queue" saved={{ "car-1": true }} />),
-  "car-saving-player": car("Saving offline", <CarListen saved={{ "car-1": 0.4 }} />),
-  "car-offline-player": car("Offline, saved episode", <CarListen offline saved={{ "car-1": true }} />),
-  "car-notsaved-player": car("Offline, episode not saved", <CarListen offline saved={{ "car-1": true }} />, {}, "?episode=car-3"),
+  "car-ready-player": car("Player first"),
+  "car-saving-player": car("Saving offline", <CarListen kept={{ "car-1": 0.4 }} />),
+  "car-offline-player": { ...car("Offline, saved episode"), drop: true },
+  "car-notsaved-player": { ...car("Offline, episode not saved", undefined, {}, "?episode=car-3"), drop: true },
   "car-nofeed-player": car("Podcast feed not set up", undefined, { "/rss": data.NO_FEED }),
   "car-empty-player": car("No episodes", undefined, { "/car/episodes": [] }),
   "car-loading-player": car("Loading", undefined, { "/car/episodes": NEVER }),
   "car-error-player": car("Didn't load", undefined, { "/car/episodes": new Failure(500, "Lucid had a problem. Try again in a moment.") }),
   "car-worst-player": car("Worst-case text", undefined, { "/car/episodes": [data.WORST_EPISODE, ...data.EPISODES] }),
-  "settings-listening-groups": settings("Grouped screens (recommended)", "#listening"),
-  "settings-listening-index": settings("One long page with an index", "#pacing", <Settings layout="index" />),
+  "settings-listening-groups": settings("Grouped screens", "#listening"),
   "settings-menu-groups": settings("Opening screen", ""),
   "settings-writing-groups": settings("Writing", "#writing"),
   "settings-access-groups": settings("Keys and sign-in", "#access"),
@@ -97,6 +93,7 @@ function pretend(replies: Replies) {
       return send(next);
     }
     if (init?.method && init.method !== "GET") return send({});
+    if (path.endsWith("/time-map")) return send(data.TIME_MAP);
     const reply = all[path];
     if (reply === NEVER) return new Promise(() => {});
     if (reply instanceof Failure) return send({ detail: { code: "failed", message: reply.message } }, reply.status);
@@ -110,6 +107,8 @@ function pretend(replies: Replies) {
 const params = new URLSearchParams(location.search);
 const scene = SCENES[params.get("s") ?? ""];
 if (scene) pretend(scene.replies ?? {});
+// The connection drops once the page has what it asked for.
+if (scene?.drop) setTimeout(() => window.dispatchEvent(new Event("offline")), 400);
 const theme = params.get("theme");
 if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
 

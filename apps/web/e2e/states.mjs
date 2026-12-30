@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 const [out, origin = "http://localhost:5199", only = ""] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 /** Drawn in light as well as dark. */
-const LIGHT = ["studio-ready-deck", "studio-rendered-deck", "drawer-changed-side", "car-ready-player", "settings-listening-groups", "settings-storagefull-groups", "studio-rendering-deck", "studio-failed-deck"];
+const LIGHT = ["studio-ready-shelf", "studio-rendered-shelf", "drawer-changed-side", "car-ready-player", "settings-listening-groups", "settings-storagefull-groups", "studio-rendering-shelf", "studio-failed-shelf"];
 const browser = await chromium.launch({ args: ["--disable-audio-output"] });
 const index = await browser.newPage();
 await index.goto(`${origin}/states`);
@@ -44,7 +44,7 @@ async function shoot({ name, width, theme }) {
   if (found.small.length) problems.push(`${label}: small targets ${found.small.slice(0, 5).join("; ")}`);
   if (found.transport.length) problems.push(`${label}: transport under 60px`);
   // A phone screen is a page that scrolls, so its picture shows all of it. Car Listen and dialogs fill one screen.
-  const whole = phone && !["car", "drawer"].includes(screen) && !["preset", "replace"].includes(state) && option !== "index";
+  const whole = phone && !["car", "drawer"].includes(screen) && !["preset", "replace"].includes(state);
   await page.screenshot({ path: `${out}/${label}.png`, fullPage: whole, animations: "disabled" });
   if (!phone && screen === "studio") {
     const deck = page.locator(".pace");

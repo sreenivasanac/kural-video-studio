@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { UploadTray } from "../components/UploadTray";
 import { UploadProvider, useUploads } from "./upload-state";
 
-vi.mock("./models", () => ({ useModels: () => ({ modelFor: () => "m", engine: picked }) }));
+vi.mock("./models", () => ({ useModels: () => ({ engine: picked }) }));
 vi.mock("./paid", () => ({ usePaid: () => paid }));
 let picked = "sarvam";
 const paid = (run: () => Promise<unknown>) => run();
@@ -35,7 +35,7 @@ const draw = () => render(<MemoryRouter><UploadProvider><Start /><UploadTray /><
 test("the picked listening engine is used for a file", async () => {
   draw();
   await userEvent.click(screen.getByText("Start"));
-  await waitFor(() => expect(completed).toMatchObject([{ engine: "sarvam", model_id: "m" }]));
+  await waitFor(() => expect(completed).toMatchObject([{ engine: "sarvam" }]));
 });
 
 test("an upload finished after a reload keeps the engine picked at its start", async () => {
