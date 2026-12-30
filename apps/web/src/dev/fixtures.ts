@@ -21,7 +21,7 @@ function silence(durationSec: number, long: number): SilenceMap {
   return { source: "vad", music_analyzed: true, min_pause_sec: 0.15, pauses, protected: [] };
 }
 const file = (id: string, megabytes: number, minutes: number): Rendered => ({
-  id, size_bytes: megabytes * 1e6, duration_ms: minutes * 60_000, mime_type: id.startsWith("car") ? "audio/mp4" : "video/mp4", pinned: id.startsWith("car"),
+  id, size_bytes: megabytes * 1024 ** 2, duration_ms: minutes * 60_000, mime_type: id.startsWith("car") ? "audio/mp4" : "video/mp4", pinned: id.startsWith("car"),
   lufs: null, true_peak_dbtp: null, pacing: PACING,
 });
 export const TIME_MAP: TimeMap = {
@@ -109,7 +109,7 @@ export const CHANNELS: Preset[] = [
   { id: "p2", name: "Vedanta talks", handle: "@vedantany", native_lang: "sa", keyterms: ["drashta", "Aparokshanubhuti"], pacing: { ...PACING, ...PRESETS[1]!.pacing }, focus: "" },
   { id: "p3", name: "Andrej Karpathy", handle: "@AndrejKarpathy", native_lang: null, keyterms: [], pacing: { ...PACING, ...PRESETS[2]!.pacing }, focus: "" },
 ];
-const GB = 1e9;
+const GB = 1024 ** 3;
 const pinned = [
   { id: "car-2", title: "Aparokshanubhuti, a first talk", native_lang: "sa" as const, size_bytes: 22_400_000 },
   { id: "car-1", title: "Tiruppavai, verse 11", native_lang: "ta" as const, size_bytes: 4_900_000 },

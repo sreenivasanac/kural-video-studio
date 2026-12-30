@@ -36,8 +36,11 @@ export function isStale(made: Pacing, now: Pacing) {
   return keys.some((key) => (made[key] ?? null) !== (now[key] ?? null));
 }
 
+/** Counts in 1024s, as the server's limits do, so a 4 GB limit reads "4 GB". */
 export function size(bytes: number) {
-  return bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e6)} MB`;
+  const mb = bytes / 1024 ** 2;
+  if (mb >= 1024) return `${Number((mb / 1024).toFixed(1))} GB`;
+  return `${mb >= 1 || !bytes ? Math.round(mb) : Math.max(0.1, Number(mb.toFixed(1)))} MB`;
 }
 /** 80 → "About 1 min 20 s left" */
 export function timeLeft(sec: number | null) {

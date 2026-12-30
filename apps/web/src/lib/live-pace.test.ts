@@ -2,7 +2,7 @@ import type { Pacing, SilenceMap } from "@lucid/shared-types";
 import fc from "fast-check";
 import { expect, test } from "vitest";
 import { driveFile, livePlan, longPauses, paceAt } from "./live-pace";
-import { isStale, playedLength, presetOf, PRESETS, renderedLength, timeLeft } from "./pace";
+import { isStale, playedLength, presetOf, PRESETS, renderedLength, size, timeLeft } from "./pace";
 
 const PACING: Pacing = {
   speech_speed: 1.5, pause_threshold_sec: 0.3, kept_breath_sec: 0.2, silence_speed: 3, keep_music: true, chapter_start_sec: null, chapter_end_sec: null,
@@ -110,4 +110,14 @@ test("time left reads like a person would say it", () => {
   expect(timeLeft(82)).toBe("About 1 min 20 s left");
   expect(timeLeft(7920)).toBe("About 2 h 12 min left");
   expect(timeLeft(null)).toBe("Working out how long this takes");
+});
+
+test("a size reads the way the limits are set: 4 GB is 4 GB, and a small file isn't nothing", () => {
+  const MB = 1024 ** 2;
+  expect(size(4 * 1024 * MB)).toBe("4 GB");
+  expect(size(1.5 * 1024 * MB)).toBe("1.5 GB");
+  expect(size(13.4 * MB)).toBe("13 MB");
+  expect(size(0.3 * MB)).toBe("0.3 MB");
+  expect(size(1)).toBe("0.1 MB");
+  expect(size(0)).toBe("0 MB");
 });

@@ -91,7 +91,9 @@ def test_no_secret_or_server_address_is_tracked():
 
 def test_no_function_class_or_import_is_left_unused():
     """Variables are left out: most are fields that a browser or the database reads."""
-    scan = Vulture(ignore_decorators=["@router.*", "@app.*", "@event.*", "@pytest.fixture*", "@*validator*"])
+    scan = Vulture(
+        ignore_decorators=["@router.*", "@app.*", "@event.*", "@pytest.fixture*", "@*validator*"]
+    )
     backend = REPO_ROOT / "backend"
     scan.scavenge(
         [backend, REPO_ROOT / "apps/web/e2e"],
