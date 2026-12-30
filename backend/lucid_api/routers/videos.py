@@ -459,14 +459,16 @@ def transcribe_again(video_id: str, body: TranscribeIn, user: CurrentUser) -> In
     video = load_video(video_id, user.id)
     with read_session() as session:
         has_media = media.source_artifact(session, video_id) is not None
-        choices = settings_resolver.for_video(session, video)
-    model = pick_model(user.id, body.model_id or choices.model_id)
     if not has_media and video.platform != "youtube":
         raise LucidError(
             422, "needs_upload", "Upload the video file first so Lucid can listen to it."
         )
     if not has_media:
         video = refresh_source(video)
+    # After the refresh: it may have found the channel handle that a preset matches on.
+    with read_session() as session:
+        choices = settings_resolver.for_video(session, video)
+    model = pick_model(user.id, body.model_id or choices.model_id)
     params, cost = pipeline.plan_job(
         user.id,
         pick_engine(body.engine, choices),

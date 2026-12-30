@@ -18,7 +18,10 @@ const BACK = 15;
 const AHEAD = 30;
 const SPEEDS = [1, 1.25, 1.5, 0.75];
 const placeKey = (id: string) => `lucid-car-place:${id}`;
-const lost = (problem: unknown) => problem instanceof ApiError && problem.code === "offline";
+/** A signal too weak to answer in this time counts as no connection, so the saved episodes open. */
+const PATIENCE_MS = 15_000;
+const lost = (problem: unknown) =>
+  (problem instanceof ApiError && problem.code === "offline") || (problem as Error).name === "TimeoutError";
 
 /** `cutOff`: the app opened without a connection, so only this page works and nothing is asked of the server.
  *  `kept` stands in for what is saved on this device, for the /states page. */
@@ -36,7 +39,7 @@ export default function CarListen({ cutOff = false, kept }: { cutOff?: boolean; 
     setError(null);
     if (!cutOff) {
       try {
-        const found = await api<CarEpisode[]>("GET", "/car/episodes");
+        const found = await api<CarEpisode[]>("GET", "/car/episodes", undefined, AbortSignal.timeout(PATIENCE_MS));
         const left = (await savedEpisodes().catch(() => [])).filter(({ id }) => !found.some((one) => one.id === id));
         setOnlyHere(left.map(({ id }) => id));
         setEpisodes([...found, ...left]);

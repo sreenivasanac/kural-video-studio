@@ -10,6 +10,8 @@ const SAVED = "saved";
 const SEEN = "seen";
 const OWNER = "lucid-offline-owner";
 const SHELL_WAIT_MS = 30_000;
+/** Stops the saves under way when this device is emptied, so none of them puts an episode back afterwards. */
+let saving = new AbortController();
 
 const address = (id: string) => `/api/artifacts/${id}/stream`;
 export const canSave = () => "caches" in window && "indexedDB" in window && "serviceWorker" in navigator;
@@ -78,8 +80,9 @@ async function keepShell() {
 }
 
 export async function saveEpisode(episode: CarEpisode, onProgress: (share: number) => void) {
+  const { signal } = saving;
   await keepShell();
-  const reply = await fetch(address(episode.id)).catch(() => {
+  const reply = await fetch(address(episode.id), { signal }).catch(() => {
     throw new ApiError(0, { code: "offline", message: "The connection dropped. Try saving it again." });
   });
   if (!reply.ok || !reply.body) throw new Error("This episode's file is gone. Render the car audio again.");
@@ -96,6 +99,7 @@ export async function saveEpisode(episode: CarEpisode, onProgress: (share: numbe
   try {
     await cache.put(address(episode.id), new Response(counted, { headers: { "Content-Type": reply.headers.get("Content-Type") ?? "audio/mp4" } }));
     if (arrived !== total) throw new Error("cut short");
+    signal.throwIfAborted();
     await store(SAVED, "readwrite", (all) => all.put(episode));
   } catch (problem) {
     await cache.delete(address(episode.id));
@@ -112,10 +116,13 @@ export async function removeEpisode(id: string) {
 }
 
 export async function wipeOffline() {
-  localStorage.removeItem(OWNER);
-  if (!canSave()) return;
-  await caches.delete(AUDIO);
-  await settled(indexedDB.deleteDatabase(DATABASE));
+  saving.abort();
+  saving = new AbortController();
+  if (canSave()) {
+    await caches.delete(AUDIO);
+    await settled(indexedDB.deleteDatabase(DATABASE));
+  }
+  localStorage.removeItem(OWNER); // last: if emptying failed, the next person's sign-in tries again
 }
 
 /** Somebody else signed in here after a session that ended by itself: the last person's episodes go. */

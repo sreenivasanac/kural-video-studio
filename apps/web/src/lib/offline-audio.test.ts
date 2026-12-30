@@ -1,6 +1,6 @@
 import type { CarEpisode } from "@lucid/shared-types";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { saveEpisode } from "./offline-audio";
+import { keepFor, saveEpisode, wipeOffline } from "./offline-audio";
 
 const register = vi.fn();
 const fetched = vi.fn();
@@ -40,5 +40,33 @@ test.each([
 test("the sound is fetched once the worker has the whole app", async () => {
   answer = true;
   await expect(save()).rejects.toThrow("file is gone"); // the 404 above
-  expect(fetched).toHaveBeenCalledWith("/api/artifacts/a/stream");
+  expect(fetched).toHaveBeenCalledWith("/api/artifacts/a/stream", { signal: expect.any(AbortSignal) });
+});
+
+const deleting = (happens: "onsuccess" | "onerror") => () => {
+  const request: Record<string, unknown> = { error: new Error("disk") };
+  queueMicrotask(() => (request[happens] as () => void)());
+  return request;
+};
+
+test("emptying the device stops a save under way", async () => {
+  answer = true;
+  vi.stubGlobal("caches", { delete: async () => true });
+  vi.stubGlobal("indexedDB", { deleteDatabase: deleting("onsuccess") });
+  fetched.mockImplementation((_, { signal }: { signal: AbortSignal }) => new Promise((_, stop) => signal.addEventListener("abort", () => stop(signal.reason))));
+  const stopped = expect(save()).rejects.toThrow("Try saving it again");
+  await vi.waitFor(() => expect(fetched).toHaveBeenCalled());
+  await wipeOffline();
+  await stopped;
+});
+
+test("a device that couldn't be emptied is still the last person's, so the next sign-in tries again", async () => {
+  vi.stubGlobal("caches", { delete: async () => true });
+  vi.stubGlobal("indexedDB", { deleteDatabase: deleting("onerror") });
+  localStorage.setItem("lucid-offline-owner", "first");
+  await expect(keepFor("second")).rejects.toThrow("disk");
+  expect(localStorage.getItem("lucid-offline-owner")).toBe("first");
+  vi.stubGlobal("indexedDB", { deleteDatabase: deleting("onsuccess") });
+  await keepFor("second");
+  expect(localStorage.getItem("lucid-offline-owner")).toBe("second");
 });

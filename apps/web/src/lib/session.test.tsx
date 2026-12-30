@@ -81,3 +81,14 @@ test("signing out empties this device, but not when the server didn't hear it", 
   expect(offline.wipeOffline).toHaveBeenCalledOnce();
   expect(screen.getByTestId("status").textContent).toBe("out");
 });
+
+test("the app opens only when the last person's episodes are off this device", async () => {
+  let emptied!: () => void;
+  offline.keepFor.mockImplementationOnce(() => new Promise<void>((resolve) => { emptied = resolve; }));
+  vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json(userSession));
+  render(<SessionProvider><Probe /></SessionProvider>);
+  await vi.waitFor(() => expect(emptied).toBeDefined());
+  expect(screen.getByTestId("status").textContent).toBe("loading");
+  await act(async () => emptied());
+  expect(screen.getByTestId("status").textContent).toBe("in");
+});

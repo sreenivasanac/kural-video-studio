@@ -14,15 +14,16 @@ type State =
 /** On a weak signal, stop asking and open what is saved. */
 const PATIENCE_MS = 8000;
 
-const Context = createContext<{ state: State; accept: (session: Session) => void; signOut: () => Promise<void> } | null>(null);
+const Context = createContext<{ state: State; accept: (session: Session) => Promise<void>; signOut: () => Promise<void> } | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>({ status: "loading" });
   const settled = useRef(false);
-  const accept = useCallback((session: Session) => {
+  const accept = useCallback(async (session: Session) => {
     settled.current = true;
     setCsrfToken(session.csrf_token);
-    keepFor(session.user.id).catch(() => {}); // private browsing: nothing is stored to begin with
+    // Before the app opens: Car Listen shows whatever is saved on this device, whoever saved it.
+    await keepFor(session.user.id).catch(() => {}); // private browsing: nothing is stored to begin with
     setState({ status: "in", user: session.user });
   }, []);
   const signOut = useCallback(async () => {
@@ -40,7 +41,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     api<Session | null>("GET", "/auth/session", undefined, AbortSignal.timeout(PATIENCE_MS)).then(
       (session) => {
         if (!active || settled.current) return;
-        if (session) accept(session);
+        if (session) void accept(session);
         else setState({ status: "out" });
       },
       (error) => {

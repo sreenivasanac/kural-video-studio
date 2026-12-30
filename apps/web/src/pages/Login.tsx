@@ -31,7 +31,7 @@ export default function Login() {
     setBusy(true);
     setError(null);
     try {
-      accept(await signIn());
+      await accept(await signIn());
     } catch (problem) {
       // The browser's own window was closed: nothing went wrong.
       if ((problem as Error).name !== "NotAllowedError") setError(messageOf(problem));

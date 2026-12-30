@@ -255,7 +255,7 @@
     .drawer { inset: auto 0 0; width: 100%; max-height: 82dvh; border-radius: 16px 16px 0 0; }
     .drawer[data-starting-style], .drawer[data-ending-style] { transform: translateY(24px); }
     .drawer-foot .btn, .drawer-foot .cta { flex: 1; }
-    .scrim-phone { display: block; }
+    .scrim-phone { display: block; pointer-events: none; }
     .range-control { height: 44px; }
     .icbtn { width: 44px; height: 44px; }
     .inp { height: 44px; font-size: 16px; }

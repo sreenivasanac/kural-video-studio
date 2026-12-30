@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from lucid_core import settings_resolver
 from lucid_core.db import read_session, write_session
-from lucid_core.models import Base, ChannelPreset, User, UserSettings, Video
+from lucid_core.models import Base, ChannelPreset, Job, User, UserSettings, Video
 
 FIELDS = {
     "pause_threshold_sec": st.sampled_from([0.2, 0.3, 0.4]),
@@ -205,6 +205,16 @@ def test_a_presets_model_and_source_are_used_unless_you_pick_one(api, web, monke
     api.post("/api/videos/ingest", json={"url": YT_URL})
     with read_session() as session:
         assert session.query(Video).one().channel_handle == "@Who"
+
+    # Saved before its handle was known: reading it again finds the handle, and so the preset.
+    with write_session() as session:
+        video = session.query(Video).one()
+        video.channel_handle, video_id = "", video.id
+        session.query(Job).delete()
+    again = api.post(f"/api/videos/{video_id}/transcribe", json={"engine": "auto"})
+    assert again.status_code == 202
+    with read_session() as session:
+        assert session.query(Job).one().params["model_id"] == "gemini:gemini-3.8-flash"
 
 
 def test_modules_are_remembered(api):

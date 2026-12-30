@@ -56,9 +56,11 @@ server {
         proxy_max_temp_file_size 0;
     }
 
-    # The podcast feed. The link is the password, so it stays out of the access log.
+    # The podcast feed. The link is the password, so it stays out of both logs:
+    # nginx writes the whole address in the error log when the app doesn't answer.
     location ^~ /rss/ {
         access_log off;
+        error_log /dev/null emerg;
         proxy_pass http://127.0.0.1:8085;
         proxy_max_temp_file_size 0;
     }

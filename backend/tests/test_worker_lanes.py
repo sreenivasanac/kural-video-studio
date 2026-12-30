@@ -176,7 +176,7 @@ def test_stopping_a_running_render_frees_the_lane_and_leaves_the_talk_ready(
 
     monkeypatch.setattr(renders, "render_mp4", endless)
     monkeypatch.setattr(renders, "listen", lambda *_: None)
-    lane = threading.Thread(target=worker.work_once, args=("w", jobs.MEDIA))
+    lane = threading.Thread(target=worker.work_once, args=("w", jobs.MEDIA), daemon=True)
     lane.start()
     wait_for(lambda: job_of(studio, video, "pace_mp4")["progress"] >= 35)
     studio.post(f"/api/jobs/{job_id}/cancel")
