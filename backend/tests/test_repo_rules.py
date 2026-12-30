@@ -7,6 +7,7 @@ import re
 import subprocess
 
 import pytest
+from vulture import Vulture
 
 from lucid_api.main import create_app
 from lucid_core.config import REPO_ROOT
@@ -86,3 +87,17 @@ def test_no_secret_or_server_address_is_tracked():
             except ValueError:
                 continue
             assert not public, f"{name} holds a public server address"
+
+
+def test_no_function_class_or_import_is_left_unused():
+    """Variables are left out: most are fields that a browser or the database reads."""
+    scan = Vulture(ignore_decorators=["@router.*", "@app.*", "@event.*", "@pytest.fixture*", "@*validator*"])
+    backend = REPO_ROOT / "backend"
+    scan.scavenge(
+        [backend, REPO_ROOT / "apps/web/e2e"],
+        exclude=["*/.venv/*", str(backend / "alembic/*"), str(backend / "data/*")],
+    )
+    found = scan.get_unused_code(min_confidence=60)
+    assert scan.exit_code == 0 or found, "a file couldn't be read"
+    unused = [item.get_report() for item in found if item.typ not in ("variable", "attribute")]
+    assert not unused, "\n".join(unused)

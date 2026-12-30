@@ -9,7 +9,7 @@ export function isWebAuthnSupported(): boolean {
   );
 }
 
-export function base64UrlToBytes(input: string): Uint8Array<ArrayBuffer> {
+function base64UrlToBytes(input: string): Uint8Array<ArrayBuffer> {
   const padded = input.replace(/-/g, '+').replace(/_/g, '/');
   const padLen = (4 - (padded.length % 4)) % 4;
   const binary = window.atob(padded + '='.repeat(padLen));
@@ -21,7 +21,7 @@ export function base64UrlToBytes(input: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
-export function bytesToBase64Url(buffer: ArrayBuffer | Uint8Array): string {
+function bytesToBase64Url(buffer: ArrayBuffer | Uint8Array): string {
   const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
   let binary = '';
   for (let i = 0; i < bytes.byteLength; i += 1) {

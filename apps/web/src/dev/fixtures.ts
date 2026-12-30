@@ -8,7 +8,7 @@ export const PACING: Pacing = {
   pause_threshold_sec: 0.3, kept_breath_sec: 0.15, speech_speed: 1.25, silence_speed: 2.5, keep_music: true,
   chapter_start_sec: null, chapter_end_sec: null,
 };
-export const LONG_WORD = "பிரம்மஸூத்திரபாஷ்யவியாக்கியானமஹாஸபை".repeat(3);
+const LONG_WORD = "பிரம்மஸூத்திரபாஷ்யவியாக்கியானமஹாஸபை".repeat(3);
 
 /** One pause every few seconds, and `long` of them longer than 1.5 s. */
 function silence(durationSec: number, long: number): SilenceMap {
@@ -20,7 +20,7 @@ function silence(durationSec: number, long: number): SilenceMap {
   }
   return { source: "vad", music_analyzed: true, min_pause_sec: 0.15, pauses, protected: [] };
 }
-export const file = (id: string, megabytes: number, minutes: number): Rendered => ({
+const file = (id: string, megabytes: number, minutes: number): Rendered => ({
   id, size_bytes: megabytes * 1e6, duration_ms: minutes * 60_000, mime_type: id.startsWith("car") ? "audio/mp4" : "video/mp4", pinned: id.startsWith("car"),
   lufs: null, true_peak_dbtp: null, pacing: PACING,
 });
@@ -28,7 +28,7 @@ export const TIME_MAP: TimeMap = {
   source_duration_ms: 911_000, output_duration_ms: 612_000,
   segments: [{ src_start_ms: 0, src_end_ms: 911_000, out_start_ms: 0, out_end_ms: 612_000, rate: 911 / 612 }],
 };
-export const job = (kind: string, change: Partial<Job> = {}): Job => ({
+const job = (kind: string, change: Partial<Job> = {}): Job => ({
   job_id: `job-${kind}`, video_id: "talk", kind, status: "running", progress: 42, eta_sec: 82, error_code: null, error_message: null,
   label: { pace_map: "Finding the pauses", pace_mp4: "Rendering the faster video", car_m4a: "Rendering the car audio" }[kind]!, ...change,
 });
