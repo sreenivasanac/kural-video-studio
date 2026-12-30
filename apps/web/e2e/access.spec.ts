@@ -1,4 +1,5 @@
-import type { Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import type { Locator, Page } from "@playwright/test";
 import { expect, expectPage, isPublic, SIGNED_OUT, test } from "./base";
 
 const PROOF = process.env.PROOF_DIR ?? "e2e/.data/screens";
@@ -79,9 +80,131 @@ test("menus and dialogs of the signed-in pages open, trap the focus and give it 
 test("the light theme has a visible focus ring too", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("lucid-theme", "light"));
   await page.goto("/app/settings");
-  await expect(page.getByRole("heading", { name: "Your keys" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Appearance" })).toBeVisible();
   await tabTo(page, "Light");
   await page.screenshot({ path: `${PROOF}/focus-ring-light.png` });
+});
+
+/** Tab once round an open panel. Every stop is in the panel or, beside a panel that leaves the page usable,
+ *  on the page. Each shows its focus ring, and nothing of the panel is cut off. */
+async function walk(page: Page, panel: Locator, controls: string[]) {
+  const reached = new Set<string>();
+  for (let i = 0; i < 60 && controls.some((name) => !reached.has(name)); i++) {
+    await page.keyboard.press("Tab");
+    const at = await panel.evaluate((box) => {
+      const el = document.activeElement as HTMLElement;
+      if (!box.contains(el) || el === box || el.hasAttribute("data-base-ui-focus-guard")) return null;
+      const named = el.getAttribute("aria-labelledby")?.split(" ").map((id) => document.getElementById(id)?.innerText ?? "").join(" ");
+      const label = el.getAttribute("aria-label") ?? named ?? (el as HTMLInputElement).labels?.[0]?.innerText ?? el.innerText;
+      const ring = [el, el.parentElement!].some((one) => {
+        const { outlineStyle, outlineWidth, boxShadow } = getComputedStyle(one);
+        return (outlineStyle !== "none" && outlineWidth !== "0px") || boxShadow !== "none";
+      });
+      return { name: label.trim().split("\n")[0]!, ring };
+    });
+    if (!at) continue;
+    expect(at.ring, `focus ring on “${at.name}”`).toBe(true);
+    reached.add(at.name);
+  }
+  expect(controls.filter((name) => !reached.has(name)), `not reached, of ${[...reached].join(" | ")}`).toEqual([]);
+}
+async function fits(page: Page, panel: Locator) {
+  const before = page.viewportSize()!;
+  for (const width of [720, 320]) {
+    await page.setViewportSize({ width, height: 640 });
+    // It slides in, so wait until it has arrived.
+    await expect.poll(() => panel.evaluate((box) => {
+      const lost = [...box.querySelectorAll<HTMLElement>("button, a, input, textarea, h2, label")].filter((el) => {
+        const { left, right, width: wide } = el.getBoundingClientRect();
+        return wide > 1 && (left < -1 || right > innerWidth + 1);
+      }).map((el) => el.innerText || el.id);
+      return [...lost, ...(box.scrollWidth > box.clientWidth + 1 ? ["sideways scroll"] : [])];
+    }), `cut off at ${width}`).toEqual([]);
+  }
+  await page.setViewportSize(before);
+}
+async function serious(page: Page) {
+  // Half faded in, every colour is too pale.
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
+  return (await new AxeBuilder({ page }).exclude("iframe").analyze()).violations
+    .filter(({ impact }) => impact === "critical" || impact === "serious")
+    .map(({ id, nodes }) => `${id}: ${nodes.map(({ target }) => target).join()}`);
+}
+
+for (const theme of ["dark", "light"]) test.describe(`panels, ${theme}`, () => {
+  test.beforeEach(({ page }) => page.addInitScript((value) => localStorage.setItem("lucid-theme", value), theme));
+
+  test("the pacing drawer", async ({ page }) => {
+    await page.goto("/app/v/paced?tab=insights");
+    const opener = page.getByRole("button", { name: "Tune pacing" });
+    await opener.focus();
+    await page.keyboard.press("Enter");
+    const drawer = page.getByRole("dialog", { name: "Tune pacing" });
+    await expect(drawer).toBeVisible();
+    await walk(page, drawer, ["Speech speed", "Speed through pauses", "Keep music and chanting", "From chapter", "Through chapter", "What insights should focus on", "Done"]);
+    expect(await serious(page)).toEqual([]);
+    await fits(page, drawer);
+    await drawer.getByRole("button", { name: "Done" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(drawer).toBeHidden();
+    await expect(opener).toBeFocused();
+  });
+
+  test("the channel preset editor", async ({ page }) => {
+    await page.goto("/app/settings#channels");
+    const opener = page.getByRole("button", { name: "Add channel preset" });
+    await opener.focus();
+    await page.keyboard.press("Enter");
+    const drawer = page.getByRole("dialog", { name: "Add channel preset" });
+    await expect(drawer).toBeVisible();
+    await drawer.getByRole("switch", { name: /Its own pacing/ }).focus();
+    await page.keyboard.press("Space");
+    const speed = drawer.getByRole("slider", { name: "Speech speed" });
+    await speed.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(speed).toHaveAttribute("aria-valuetext", "1.3x");
+    await drawer.getByLabel("Channel").fill("@someone"); // so that "Save preset" can have the focus
+    await walk(page, drawer, ["Name", "Language mixed into the talks", "Get the words from", "Speech speed", "What insights should focus on", "Cancel", "Save preset"]);
+    expect(await serious(page)).toEqual([]);
+    await fits(page, drawer);
+    await page.keyboard.press("Escape");
+    await expect(drawer).toBeHidden();
+    await expect(opener).toBeFocused();
+  });
+
+  test("the question before the podcast link is replaced", async ({ page }) => {
+    await page.goto("/app/settings#podcast");
+    const link = await page.locator("code.feed").innerText();
+    const opener = page.getByRole("button", { name: "Replace link" });
+    await opener.focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await walk(page, dialog, ["Replace link"]);
+    expect(await serious(page)).toEqual([]);
+    await fits(page, dialog);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(opener).toBeFocused();
+    await expect(page.locator("code.feed")).toHaveText(link);
+  });
+
+  test("the list of episodes on a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/app/car");
+    const opener = page.getByRole("button", { name: "Episodes" });
+    await opener.focus();
+    await page.keyboard.press("Enter");
+    const sheet = page.getByRole("dialog", { name: "Episodes" });
+    await expect(sheet).toBeVisible();
+    await walk(page, sheet, ["Tiruppavai, a minute of verse 11", "Copy podcast link"]);
+    expect(await serious(page)).toEqual([]);
+    await fits(page, sheet);
+    await sheet.getByRole("button", { name: /Tiruppavai/ }).focus();
+    await page.keyboard.press("Enter");
+    await expect(sheet).toBeHidden();
+    await expect(opener).toBeFocused();
+  });
 });
 
 for (const [name, viewport] of [["200% zoom", { width: 720, height: 450 }], ["320 px wide", { width: 320, height: 640 }]] as const) {

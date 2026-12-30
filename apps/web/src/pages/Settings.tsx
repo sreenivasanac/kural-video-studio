@@ -1,6 +1,8 @@
 import { Dialog, Select } from "@lucid/companion-ui";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { NewToken, Passkey, PasskeyOptions, Provider, Token, VoiceProvider } from "@lucid/shared-types";
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { api, messageOf } from "../lib/api";
 import { useModels } from "../lib/models";
 import { dollars } from "../lib/money";
@@ -8,6 +10,7 @@ import { useSession } from "../lib/session";
 import { setTheme, useTheme, type Theme } from "../lib/theme";
 import { useToast } from "../lib/toast";
 import { createPasskeyCredential, isWebAuthnSupported } from "../lib/webauthn";
+import { ChannelPresets, CostLimits, Modules, PacingDefaults, PodcastFeed, Prompts, Section, StorageSection } from "./SettingsSections";
 
 const PROVIDERS: Record<string, { name: string; use: string }> = {
   gemini: { name: "Gemini", use: "Reads YouTube links and writes insights" },
@@ -48,27 +51,115 @@ function useList<T>(path: string) {
   return { items, error, reload };
 }
 
-function Section({ id, title, intro, children }: { id: string; title: string; intro?: ReactNode; children: ReactNode }) {
+/** Each group is a screen of its own. The address holds the open section (#storage), so links to one keep working. */
+const GROUPS = [
+  { id: "general", label: "General", sections: ["look", "modules", "account"] },
+  { id: "listening", label: "Listening", sections: ["pacing", "channels", "podcast"] },
+  { id: "writing", label: "Writing", sections: ["models", "prompts"] },
+  { id: "access", label: "Keys and sign-in", sections: ["keys", "voices", "passkeys", "tokens"] },
+  { id: "usage", label: "Spending", sections: ["spending", "limits"] },
+  { id: "files", label: "Storage", sections: ["storage"] },
+];
+/** `editing` and `replacing` open a dialog from the start, for the /states page. */
+export default function Settings({ editing, replacing }: { editing?: string; replacing?: boolean }) {
+  const hash = useLocation().hash.slice(1);
+  const asked = GROUPS.find((group) => group.id === hash || group.sections.includes(hash));
+  const group = asked ?? GROUPS[0]!;
+  useEffect(() => {
+    document.title = "Settings, Lucid";
+  }, []);
+  const body = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // The sections above the one asked for grow as their data arrives, so follow it until the person scrolls.
+    const section = hash && document.getElementById(hash);
+    if (!section) return;
+    const watch = new ResizeObserver(() => section.scrollIntoView());
+    const stop = () => watch.disconnect();
+    watch.observe(body.current!);
+    const events = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+    events.forEach((event) => window.addEventListener(event, stop, { once: true, passive: true }));
+    return () => {
+      stop();
+      events.forEach((event) => window.removeEventListener(event, stop));
+    };
+  }, [hash]);
+
+  const screens: Record<string, ReactNode> = {
+    look: <Look />, modules: <Modules />, account: <Account />,
+    pacing: <PacingDefaults />, channels: <ChannelPresets editing={editing} />, podcast: <PodcastFeed replacing={replacing} />,
+    models: <Models />, prompts: <Prompts />,
+    keys: <Keys />, voices: <Voices />, passkeys: <Passkeys />, tokens: <Tokens />,
+    spending: <Spending />, limits: <CostLimits />, storage: <StorageSection />,
+  };
   return (
-    <section id={id} aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`}>{title}</h2>
-      {intro && <p className="quiet">{intro}</p>}
-      {children}
-    </section>
+    <main className={`settings hub ${asked ? "hub-open" : ""}`}>
+      <nav aria-label="Settings">
+        <h1>Settings</h1>
+        <ul>
+          {GROUPS.map((one) => (
+            <li key={one.id}>
+              <Link to={`#${one.id}`} aria-current={one === group ? "page" : undefined}>
+                {one.label}<ChevronRight size={18} strokeWidth={1.75} aria-hidden />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <div className="hub-body" key={group.id} ref={body}>
+        <Link className="hub-back" to="/app/settings"><ChevronLeft size={18} strokeWidth={1.75} aria-hidden /> Settings</Link>
+        <h1 className="hub-title">{group.label}</h1>
+        {group.sections.map((id) => <Fragment key={id}>{screens[id]}</Fragment>)}
+      </div>
+    </main>
   );
 }
 
-export default function Settings() {
+function Look() {
   const theme = useTheme();
+  return (
+    <Section id="look" title="Appearance">
+      <div className="seg seg-fit" role="group" aria-label="Appearance">
+        {THEMES.map(({ value, label }) => (
+          <button key={value} type="button" aria-pressed={theme === value} onClick={() => setTheme(value)}>{label}</button>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
+function Account() {
   const { state, signOut } = useSession();
+  const notify = useToast();
+  return (
+    <Section id="account" title="Account" intro={state.status === "in" ? `Signed in as ${state.user.email}` : undefined}>
+      <button className="btn" onClick={() => signOut().catch((problem) => notify(messageOf(problem)))}>Sign out</button>
+    </Section>
+  );
+}
+
+function Spending() {
+  const { settings, error } = useModels();
+  return (
+    <Section id="spending" title="Spending this month">
+      {error && <p className="bad" role="alert">{error}</p>}
+      {settings?.cap_micro_usd === 0 && (
+        <p><span className="num big">{dollars(settings.spent_micro_usd)}</span> The limit is $0, so nothing that costs money starts.</p>
+      )}
+      {settings && settings.cap_micro_usd > 0 && (
+        <>
+          <p><span className="num big">{dollars(settings.spent_micro_usd)}</span> of {dollars(settings.cap_micro_usd)}</p>
+          <div className="prog" role="progressbar" aria-label="Share of the monthly limit used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round((settings.spent_micro_usd / settings.cap_micro_usd) * 100))}>
+            <i style={{ transform: `scaleX(${Math.min(1, settings.spent_micro_usd / settings.cap_micro_usd)})` }} />
+          </div>
+        </>
+      )}
+    </Section>
+  );
+}
+
+function Models() {
   const { models, settings, error, pick } = useModels();
   const notify = useToast();
-  useEffect(() => {
-    document.title = "Settings, Lucid";
-    // The page is drawn after the browser looked for the #section in the address.
-    if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
-  }, []);
-
   const writers = models.filter((model) => model.kind !== "voice" && model.available);
   const chosen = settings?.default_model ?? "";
   const options = writers.map((model) => ({ value: model.id, label: model.label }));
@@ -76,55 +167,23 @@ export default function Settings() {
     const name = models.find((model) => model.id === chosen)?.label ?? chosen.split(":")[1];
     options.unshift({ value: chosen, label: `${name} (not available)` });
   }
-
   return (
-    <main className="settings">
-      <h1>Settings</h1>
+    <Section id="models" title="Models" intro="Used for new videos. You can pick another one for any video.">
       {error && <p className="bad" role="alert">{error}</p>}
-      <Section id="look" title="Appearance">
-        <div className="seg seg-fit" role="group" aria-label="Appearance">
-          {THEMES.map(({ value, label }) => (
-            <button key={value} type="button" aria-pressed={theme === value} onClick={() => setTheme(value)}>{label}</button>
-          ))}
-        </div>
-      </Section>
-      <Section id="spending" title="Spending this month">
-        {settings && (
-          <>
-            <p><span className="num big">{dollars(settings.spent_micro_usd)}</span> of {dollars(settings.cap_micro_usd)}</p>
-            <div className="prog" role="progressbar" aria-label="Share of the monthly limit used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round((settings.spent_micro_usd / settings.cap_micro_usd) * 100))}>
-              <i style={{ transform: `scaleX(${Math.min(1, settings.spent_micro_usd / settings.cap_micro_usd)})` }} />
-            </div>
-            <p className="quiet">
-              Lucid asks first when one step costs more than {dollars(settings.confirm_above_micro_usd)}, and stops at
-              the monthly limit. The person who runs this server sets both.
-            </p>
-          </>
-        )}
-      </Section>
-      <Section id="models" title="Models" intro="Used for new videos. You can pick another one for any video.">
-        {settings && (
-          <Select
-            label="Default model"
-            value={chosen}
-            options={options}
-            onChange={(id) => pick(id).then(() => notify("Default model saved"), (problem) => notify(messageOf(problem)))}
-          />
-        )}
-        <ul className="dl">
-          {models.filter((model) => model.kind !== "voice" && !model.available).map((model) => (
-            <li key={model.id}><span><b>{model.label}</b><span className="quiet">{model.reason}</span></span></li>
-          ))}
-        </ul>
-      </Section>
-      <Keys />
-      <Voices />
-      <Passkeys />
-      <Tokens />
-      <Section id="account" title="Account" intro={state.status === "in" ? `Signed in as ${state.user.email}` : undefined}>
-        <button className="btn" onClick={() => signOut().catch((problem) => notify(messageOf(problem)))}>Sign out</button>
-      </Section>
-    </main>
+      {settings && (
+        <Select
+          label="Default model"
+          value={chosen}
+          options={options}
+          onChange={(id) => pick(id).then(() => notify("Default model saved"), (problem) => notify(messageOf(problem)))}
+        />
+      )}
+      <ul className="dl">
+        {models.filter((model) => model.kind !== "voice" && !model.available).map((model) => (
+          <li key={model.id}><span><b>{model.label}</b><span className="quiet">{model.reason}</span></span></li>
+        ))}
+      </ul>
+    </Section>
   );
 }
 

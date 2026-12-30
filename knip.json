@@ -1,0 +1,9 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreBinaries": ["uv", "ffmpeg"],
+  "workspaces": {
+    "apps/web": { "entry": ["e2e/*.{ts,mjs}", "public/*.js"] },
+    "packages/shared-types": { "ignore": ["src/schema.ts"] },
+    "packages/*": {}
+  }
+}

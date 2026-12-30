@@ -50,14 +50,18 @@ class Settings(BaseSettings):
     extra_origins: str = ""
 
     confirm_cost_threshold_micro_usd: int = 250_000  # $0.25
+    max_job_cost_micro_usd: int = 5_000_000  # $5.00
     monthly_cost_cap_micro_usd: int = 15_000_000  # $15.00
     default_model: str = "gemini:gemini-3.5-flash-lite"
 
     upload_chunk_max_mb: int = 20
-    upload_max_mb: int = 500
+    upload_max_mb: int = 2048
     upload_max_hours: float = 4
     upload_ttl_hours: int = 24
     disk_free_floor_gb: float = 2
+    media_cache_max_gb: float = 4
+    render_source_max_mb: int = 2048  # largest video fetched for a render
+    max_concurrent_ffmpeg_renders: int = 1
 
     comments_ttl_days: int = 30
     sse_heartbeat_sec: float = 25

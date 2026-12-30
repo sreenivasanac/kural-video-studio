@@ -1,4 +1,4 @@
-import type { Engine, ModelInfo, Settings } from "@lucid/shared-types";
+import type { Engine, ModelInfo, Settings, SettingsChange } from "@lucid/shared-types";
 import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, messageOf } from "./api";
 
@@ -11,6 +11,8 @@ type Models = {
   modelFor: (videoId?: string, usedBefore?: string | null) => string | null;
   /** Pick for one video, or (without a video) as the default. */
   pick: (modelId: string, videoId?: string) => Promise<void>;
+  save: (change: SettingsChange) => Promise<void>;
+  /** Where the words of the next new video come from. */
   engine: Engine;
   setEngine: (engine: Engine) => void;
 };
@@ -43,14 +45,15 @@ export function ModelsProvider({ children }: { children: ReactNode }) {
       (videoId && picked[videoId]) || usedBefore || settings?.default_model || null,
     [picked, settings],
   );
+  const save = useCallback(async (change: SettingsChange) => setSettings(await api<Settings>("PATCH", "/settings", change)), []);
   const pick = useCallback(async (modelId: string, videoId?: string) => {
     if (videoId) setPicked((now) => ({ ...now, [videoId]: modelId }));
-    else setSettings(await api<Settings>("PATCH", "/settings", { default_model: modelId }));
-  }, []);
+    else await save({ default_model: modelId });
+  }, [save]);
 
   const value = useMemo(
-    () => ({ models, settings, error, reload, modelFor, pick, engine, setEngine }),
-    [models, settings, error, reload, modelFor, pick, engine],
+    () => ({ models, settings, error, reload, modelFor, pick, save, engine, setEngine }),
+    [models, settings, error, reload, modelFor, pick, save, engine],
   );
   return <Context value={value}>{children}</Context>;
 }

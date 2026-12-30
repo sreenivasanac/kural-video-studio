@@ -11,7 +11,6 @@
     "e2e": "playwright test"
   },
   "dependencies": {
-    "@base-ui/react": "^1.10.0",
     "@fontsource-variable/public-sans": "^6.0.0",
     "@fontsource-variable/sora": "^6.0.0",
     "@fontsource/fira-code": "^6.0.0",
@@ -20,7 +19,6 @@
     "@lucid/companion-ui": "workspace:*",
     "@lucid/shared-types": "workspace:*",
     "lucide-react": "^1.96.0",
-    "motion": "^15.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.8"

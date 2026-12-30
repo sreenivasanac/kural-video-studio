@@ -20,6 +20,9 @@ const AppLayout = lazy(() => import("./pages/AppLayout"));
 const Library = lazy(() => import("./pages/Library"));
 const VideoPage = lazy(() => import("./pages/VideoPage"));
 const Settings = lazy(() => import("./pages/Settings"));
+const CarListen = lazy(() => import("./pages/CarListen"));
+// Every screen and state on made-up data, for design work. Left out of a build.
+const States = import.meta.env.DEV && location.pathname === "/states" ? lazy(() => import("./dev/States")) : null;
 
 const wait = <div className="app-wait" role="status"><span className="vh">Loading</span></div>;
 
@@ -33,6 +36,7 @@ function NotFound() {
 }
 
 createRoot(document.getElementById("root")!).render(
+  States ? <Suspense fallback={wait}><States /></Suspense> :
   <StrictMode>
     {/* Search boxes and filters live in the address, so the address must update as fast as a person types. */}
     <BrowserRouter useTransitions={false}>
@@ -46,6 +50,7 @@ createRoot(document.getElementById("root")!).render(
                 <Route path="/app" element={<AppLayout />}>
                   <Route index element={<Library />} />
                   <Route path="v/:id" element={<VideoPage />} />
+                  <Route path="car" element={<CarListen />} />
                   <Route path="settings" element={<Settings />} />
                 </Route>
                 <Route path="*" element={<NotFound />} />

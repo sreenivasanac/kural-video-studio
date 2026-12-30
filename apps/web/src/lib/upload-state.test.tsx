@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { UploadTray } from "../components/UploadTray";
 import { UploadProvider, useUploads } from "./upload-state";
 
-vi.mock("./models", () => ({ useModels: () => ({ modelFor: () => "m", engine: picked }) }));
+vi.mock("./models", () => ({ useModels: () => ({ engine: picked }) }));
 vi.mock("./paid", () => ({ usePaid: () => paid }));
 let picked = "sarvam";
 const paid = (run: () => Promise<unknown>) => run();
@@ -28,14 +28,20 @@ afterEach(() => (cleanup(), vi.unstubAllGlobals()));
 
 function Start() {
   const { start } = useUploads();
-  return <button onClick={() => start(file)}>Start</button>;
+  return (
+    <>
+      <button onClick={() => start(file)}>Start</button>
+      <button onClick={() => start(file, { videoId: "v1" })}>Attach</button>
+      <button onClick={() => start(file, { videoId: "v1", read: true })}>Attach and read</button>
+    </>
+  );
 }
 const draw = () => render(<MemoryRouter><UploadProvider><Start /><UploadTray /></UploadProvider></MemoryRouter>);
 
 test("the picked listening engine is used for a file", async () => {
   draw();
   await userEvent.click(screen.getByText("Start"));
-  await waitFor(() => expect(completed).toMatchObject([{ engine: "sarvam", model_id: "m" }]));
+  await waitFor(() => expect(completed).toMatchObject([{ engine: "sarvam" }]));
 });
 
 test("an upload finished after a reload keeps the engine picked at its start", async () => {
@@ -43,6 +49,27 @@ test("an upload finished after a reload keeps the engine picked at its start", a
   draw();
   await userEvent.click(await screen.findByRole("button", { name: "Read it" }));
   await waitFor(() => expect(completed).toMatchObject([{ engine: "gemini" }]));
+});
+
+test("a file for playing and rendering isn't read, and needs no way to read it", async () => {
+  picked = "captions";
+  draw();
+  await userEvent.click(screen.getByText("Attach"));
+  await waitFor(() => expect(completed).toHaveLength(1));
+  expect(completed[0]!.read).toBeFalsy();
+});
+
+test("what a file was for is remembered through a reload", async () => {
+  localStorage.setItem("lucid-upload", JSON.stringify({ id: "up1", name: "talk.mp4", size: 4, modified: 7, videoId: "v1", read: true }));
+  draw();
+  await userEvent.click(await screen.findByRole("button", { name: "Read it" }));
+  await waitFor(() => expect(completed).toMatchObject([{ read: true }]));
+  cleanup();
+  localStorage.setItem("lucid-upload", JSON.stringify({ id: "up1", name: "talk.mp4", size: 4, modified: 7, videoId: "v1" }));
+  draw();
+  await userEvent.click(await screen.findByRole("button", { name: "Add it" }));
+  await waitFor(() => expect(completed).toHaveLength(2));
+  expect(completed[1]!.read).toBeFalsy();
 });
 
 test("a file isn't sent when only YouTube captions were asked for", async () => {

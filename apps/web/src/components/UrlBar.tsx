@@ -15,7 +15,7 @@ export function UrlBar() {
   const file = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const paid = usePaid();
-  const { modelFor, engine } = useModels();
+  const { engine } = useModels();
   const uploads = useUploads();
 
   async function submit(event: FormEvent) {
@@ -26,7 +26,8 @@ export function UrlBar() {
     try {
       const added = await paid((confirmed) =>
         api<Ingest>("POST", "/videos/ingest", {
-          url: url.trim(), engine, model_id: modelFor(), confirmed_max_micro_usd: confirmed,
+          // No model: the channel's preset decides, then the default.
+          url: url.trim(), engine, confirmed_max_micro_usd: confirmed,
         }),
       );
       if (!added) return;

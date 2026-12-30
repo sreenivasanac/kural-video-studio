@@ -16,6 +16,7 @@ dependencies = [
     "httpx>=0.29.0",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
+    "pysilero-vad>=3.4.1",
     "sqlalchemy>=2.1.10",
     "uvicorn[standard]>=0.58.0",
     "webauthn>=3.1.0",
@@ -24,9 +25,9 @@ dependencies = [
 [dependency-groups]
 dev = [
     "hypothesis>=6.100",
-    "pysilero-vad>=3.4.1", # only the one-off showcase audio script
     "pytest>=9.2.0",
     "ruff>=0.17.8",
+    "vulture>=2.16",
 ]
 
 [project.scripts]
@@ -36,7 +37,7 @@ lucid-hash-password = "lucid_api.cli_auth:main"
 lucid-export-openapi = "lucid_api.export_openapi:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["lucid_core", "lucid_api", "lucid_worker"]
+packages = ["lucid_core", "lucid_api", "lucid_pacing", "lucid_worker"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

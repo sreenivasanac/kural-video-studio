@@ -25,6 +25,7 @@ COMMENT_COUNT = 40
 class VideoInfo:
     title: str
     channel: str = ""
+    handle: str = ""  # @name
     description: str = ""
     duration_sec: int = 0
     embeddable: bool = True
@@ -51,7 +52,13 @@ def oembed(url: str) -> VideoInfo | None:
         return None
     if not isinstance(data, dict) or not isinstance(data.get("title"), str):
         return None
-    return VideoInfo(title=data["title"], channel=str(data.get("author_name") or ""))
+    # author_url is https://www.youtube.com/@name, or /channel/UC… for a channel without a handle.
+    handle = str(data.get("author_url") or "").rpartition("/")[2]
+    return VideoInfo(
+        title=data["title"],
+        channel=str(data.get("author_name") or ""),
+        handle=handle if handle.startswith("@") else "",
+    )
 
 
 def unlisted() -> LucidError:

@@ -14,7 +14,8 @@ export default defineConfig({
   workers: 4,
   reporter: [["list"]],
   // Without a sound device: tests stay silent, and players keep time even when the device is busy.
-  use: { launchOptions: { args: ["--disable-audio-output"] }, baseURL: `http://localhost:${port}`, trace: "retain-on-failure", storageState: "e2e/.data/session.json" },
+  // The service worker belongs to car.spec.ts. Elsewhere it would only hide requests from the tests.
+  use: { serviceWorkers: "block", launchOptions: { args: ["--disable-audio-output"] }, baseURL: `http://localhost:${port}`, trace: "retain-on-failure", storageState: "e2e/.data/session.json" },
   webServer: {
     command: "./e2e/serve.sh",
     url: `http://localhost:${port}/api/health`,
@@ -33,5 +34,6 @@ export default defineConfig({
         use: { viewport, isMobile: size === "phone", hasTouch: size === "phone" },
       })),
     ),
+    { name: "storage", testMatch: "storage.last.ts", dependencies: ["flows", "dark-desktop", "dark-phone", "light-desktop", "light-phone"], use: { viewport: DESKTOP } },
   ],
 });

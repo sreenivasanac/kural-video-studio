@@ -7,7 +7,7 @@ import { messageOf } from "../lib/api";
 import { useModels } from "../lib/models";
 import { useToast } from "../lib/toast";
 
-const ENGINES: { value: Engine; label: string }[] = [
+export const ENGINES: { value: Engine; label: string }[] = [
   { value: "auto", label: "Automatic" },
   { value: "captions", label: "YouTube captions" },
   { value: "gemini", label: "Gemini" },

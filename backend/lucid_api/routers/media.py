@@ -6,23 +6,21 @@ import hashlib
 import math
 import shutil
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import APIRouter, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from lucid_api.routers.videos import ConfirmedMax, IngestOut, own_video, pick_model
+from lucid_api.routers.videos import ConfirmedMax, IngestOut, own_video, pick_engine, pick_model
 from lucid_api.schemas import Engine
 from lucid_api.security import CurrentUser
-from lucid_core import jobs, media, pipeline
+from lucid_core import cache, jobs, media, pipeline, renders, settings_resolver
 from lucid_core.config import get_settings
 from lucid_core.db import read_session, write_session
 from lucid_core.errors import LucidError, not_found
-from lucid_core.llm import Model
 from lucid_core.models import MediaArtifact, UploadSession, Video, new_id, now
 
 router = APIRouter(prefix="/api", tags=["media"])
@@ -37,6 +35,7 @@ def stream(artifact_id: str, user: CurrentUser) -> FileResponse:
         row = session.get(MediaArtifact, artifact_id)
     if row is None or row.user_id != user.id:
         raise not_found("Media file")
+    media.touch(row)
     headers = {"Cache-Control": "private, max-age=3600"}
     return FileResponse(media.artifact_path(row), media_type=row.mime_type, headers=headers)
 
@@ -67,6 +66,11 @@ class CompleteIn(BaseModel):
     model_id: str | None = None
     engine: Engine = "auto"
     confirmed_max_micro_usd: ConfirmedMax = None
+    read: bool = Field(
+        False,
+        description="For the file of a video already here: read the talk in it, which can cost money. "
+        "Otherwise the file is only played and rendered. A new video is always read.",
+    )
 
 
 def _chunk_length(row: UploadSession, index: int) -> int:
@@ -96,25 +100,17 @@ def _out(row: UploadSession) -> UploadOut:
     )
 
 
-def _space_promised(session: Session) -> int:
-    """Bytes that unfinished uploads will still write: missing parts, then the joined file."""
-    rows = session.scalars(
-        select(UploadSession).where(
-            UploadSession.status != "complete", UploadSession.expires_at > now()
-        )
-    )
-    return sum(row.expected_size * 2 - _out(row).received_bytes for row in rows)
-
-
 @router.post("/uploads/init", status_code=201)
 def upload_init(body: UploadIn, user: CurrentUser) -> UploadOut:
     settings = get_settings()
     if body.size > settings.upload_max_mb * MB:
         raise LucidError(413, "too_large", f"Files can be up to {settings.upload_max_mb} MB.")
+    # What can be fetched or rendered again makes way for a file that can't.
+    cache.evict_if_needed()
     upload_id = new_id()
     with write_session() as session:  # one at a time, so two uploads can't be promised one space
         # The chunks and the joined file exist together for a moment.
-        media.check_disk(body.size * 2 + _space_promised(session))
+        media.check_disk(body.size * 2 + media.space_promised(session))
         if body.video_id:
             own_video(session, body.video_id, user.id)
         row = UploadSession(
@@ -184,7 +180,6 @@ def _store_chunk(upload_id: str, index: int, data: bytes, user_id: str) -> Uploa
 
 @router.post("/uploads/{upload_id}/complete", status_code=202)
 def upload_complete(upload_id: str, body: CompleteIn, user: CurrentUser) -> IngestOut:
-    model = pick_model(user.id, body.model_id)
     with write_session() as session:
         row = _own(session, upload_id, user.id)
         if row.status == "completing":
@@ -195,7 +190,7 @@ def upload_complete(upload_id: str, body: CompleteIn, user: CurrentUser) -> Inge
             raise LucidError(409, "incomplete", "Some parts haven't arrived yet.")
         row.status = "completing"
     try:
-        result = _finish_upload(row, model, body, user.id)
+        result = _finish_upload(row, body, user.id)
     except BaseException:
         # Leave the parts in place: after confirming a cost the same upload can be completed.
         with write_session() as session:
@@ -205,7 +200,7 @@ def upload_complete(upload_id: str, body: CompleteIn, user: CurrentUser) -> Inge
     return result
 
 
-def _finish_upload(row: UploadSession, model: Model, body: CompleteIn, user_id: str) -> IngestOut:
+def _finish_upload(row: UploadSession, body: CompleteIn, user_id: str) -> IngestOut:
     folder = pipeline.upload_folder(row.id)
     joined = folder / row.server_filename
     joined.unlink(missing_ok=True)  # left behind when the server stopped half-way
@@ -224,15 +219,29 @@ def _finish_upload(row: UploadSession, model: Model, body: CompleteIn, user_id: 
 
     with read_session() as session:
         target_video = own_video(session, row.video_id, user_id) if row.video_id else None
+    if target_video and not body.read:
+        return _attach(row, target_video, joined, checksum, facts)
     title = target_video.title if target_video else Path(row.original_name).stem
     channel = target_video.channel if target_video else ""
+    handle = target_video.channel_handle if target_video else ""
+    with read_session() as session:
+        overrides = target_video.overrides_json if target_video else {}
+        choices = settings_resolver.resolve(session, user_id, channel, handle, overrides)
+    model = pick_model(user_id, body.model_id or choices.model_id)
     language = (
         target_video.native_lang
         if target_video and target_video.indic_override
-        else pipeline.guess_language(user_id, title, channel)
+        else pipeline.guess_language(user_id, title, channel, handle)
     )
     params, cost = pipeline.plan_job(
-        user_id, body.engine, "upload", duration, language is not None, model, True
+        user_id,
+        pick_engine(body.engine, choices),
+        "upload",
+        duration,
+        language is not None,
+        model,
+        True,
+        choices,
     )
 
     staged = media.prepare_artifact(joined, checksum, facts)
@@ -248,13 +257,34 @@ def _finish_upload(row: UploadSession, model: Model, body: CompleteIn, user_id: 
             session.flush()
             provider, agreed = params["engines"][0], body.confirmed_max_micro_usd
             job = jobs.enqueue(session, video, "ingest", params, provider, cost, agreed)
-            media.record_artifact(session, user_id, video.id, staged)
+            media.record_artifact(session, user_id, video.id, staged, "upload")
+            # The pauses heard in an earlier file don't fit this one.
+            video.silence_map = None
             done = session.get_one(UploadSession, row.id)
             done.status = "complete"
     except BaseException:
         staged.target.unlink(missing_ok=True)
         raise
     return IngestOut(video_id=video.id, job_id=job.id, duplicate=False)
+
+
+def _attach(
+    row: UploadSession, video: Video, joined: Path, checksum: str, facts: dict[str, Any]
+) -> IngestOut:
+    """Only playing and rendering the talk waited for this file, so nothing is paid for, and what was
+    read of it, or went wrong with that, stays as it is."""
+    staged = media.prepare_artifact(joined, checksum, facts)
+    try:
+        with write_session() as session:
+            video = own_video(session, video.id, video.user_id)
+            media.record_artifact(session, video.user_id, video.id, staged, "upload")
+            video.silence_map = None
+            session.get_one(UploadSession, row.id).status = "complete"
+    except BaseException:
+        staged.target.unlink(missing_ok=True)
+        raise
+    job = renders.source_attached(video.id, facts["kind"] == "video")
+    return IngestOut(video_id=video.id, job_id=job.id if job else None, duplicate=False)
 
 
 @router.delete("/uploads/{upload_id}", status_code=204)

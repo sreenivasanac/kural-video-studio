@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { api, ApiError, messageOf } from "./api";
 import { useModels } from "./models";
 import { usePaid } from "./paid";
-import { discardUpload, forgetUpload, sameFile, sendFile, unfinished, type Unfinished } from "./uploads";
+import { discardUpload, forgetUpload, sameFile, sendFile, unfinished, type Purpose, type Unfinished } from "./uploads";
 
 export type UploadState =
   | { phase: "idle" }
@@ -16,8 +16,7 @@ export type UploadState =
 
 type Uploads = {
   state: UploadState;
-  /** `videoId` attaches the file to a video Lucid couldn't fetch by itself. */
-  start: (file: File, videoId?: string) => void;
+  start: (file: File, purpose?: Purpose) => void;
   resume: (file: File) => void;
   finish: () => void;
   stop: () => void;
@@ -30,7 +29,7 @@ export function UploadProvider({ children }: { children: ReactNode }) {
   const running = useRef<AbortController | null>(null);
   const navigate = useNavigate();
   const paid = usePaid();
-  const { modelFor, engine: picked } = useModels();
+  const { engine: picked } = useModels();
 
   // After a reload, ask the server how much of the last upload it has.
   useEffect(() => {
@@ -48,21 +47,21 @@ export function UploadProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
-  const complete = useCallback(async (id: string, name: string, size: number, engine?: Engine) => {
+  const complete = useCallback(async ({ id, name, size, engine, read }: Omit<Unfinished, "modified">) => {
     setState({ phase: "finishing", name });
     const done = await paid((confirmed) =>
-      api<Ingest>("POST", `/uploads/${id}/complete`, { model_id: modelFor(), engine, confirmed_max_micro_usd: confirmed }),
+      api<Ingest>("POST", `/uploads/${id}/complete`, { engine, read, confirmed_max_micro_usd: confirmed }),
     );
     const saved = unfinished();
     if (!done) return setState(saved ? { phase: "paused", saved, sent: size } : { phase: "idle" });
     forgetUpload();
     setState({ phase: "idle" });
     navigate(`/app/v/${done.video_id}`);
-  }, [modelFor, navigate, paid]);
+  }, [navigate, paid]);
 
-  const start = useCallback(async (file: File, videoId?: string, engine: Engine = picked) => {
+  const start = useCallback(async (file: File, { videoId, read }: Purpose = {}, engine: Engine = picked) => {
     // Checked before anything is sent: a file can't be read this way, however long it uploads.
-    if (engine === "captions")
+    if (engine === "captions" && (read || !videoId))
       return setState({ phase: "failed", name: file.name, problem: "Only YouTube videos have captions. Pick another source in the model menu, then choose the file again." });
     running.current?.abort();
     const abort = new AbortController();
@@ -72,6 +71,7 @@ export function UploadProvider({ children }: { children: ReactNode }) {
     try {
       const id = await sendFile(file, {
         videoId,
+        read,
         engine,
         signal: abort.signal,
         onProgress: (bytes) => {
@@ -79,7 +79,7 @@ export function UploadProvider({ children }: { children: ReactNode }) {
           setState({ phase: "sending", name: file.name, size: file.size, sent });
         },
       });
-      await complete(id, file.name, file.size, engine);
+      await complete({ id, name: file.name, size: file.size, engine, read });
     } catch (error) {
       if (running.current !== abort) return; // another upload took over
       const problem = (error as Error).name === "AbortError" ? undefined : messageOf(error);
@@ -96,16 +96,16 @@ export function UploadProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<Uploads>(() => ({
     state,
-    start: (file, videoId) => void start(file, videoId),
+    start: (file, purpose) => void start(file, purpose),
     resume(file) {
       if (state.phase !== "paused") return;
-      if (sameFile(state.saved, file)) void start(file, state.saved.videoId, state.saved.engine);
+      if (sameFile(state.saved, file)) void start(file, state.saved, state.saved.engine);
       else setState({ ...state, problem: `That is a different file. Choose ${state.saved.name} to carry on.` });
     },
     finish() {
       if (state.phase !== "paused") return;
       const paused = state;
-      complete(paused.saved.id, paused.saved.name, paused.saved.size, paused.saved.engine).catch((error) =>
+      complete(paused.saved).catch((error) =>
         setState({ ...paused, problem: messageOf(error) }),
       );
     },

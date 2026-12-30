@@ -40,3 +40,16 @@ test("progress from before a dropped connection isn't trusted after it", () => {
   act(() => Stream.last.onopen());
   expect(shown()).toEqual({ job: null, connected: true, resynced: 1 });
 });
+
+test("a render is kept apart from the reading of the same video, and from the other render", () => {
+  let seen!: ReturnType<typeof useJobs>;
+  const Look = () => ((seen = useJobs()), null);
+  vi.stubGlobal("EventSource", Stream);
+  render(<JobsProvider><Look /></JobsProvider>);
+  act(() => Stream.last.onopen());
+  act(() => Stream.last.job({ video_id: "v1", kind: "ingest", status: "running" }));
+  act(() => Stream.last.job({ video_id: "v1", kind: "pace_mp4", status: "running", eta_sec: 80 }));
+  act(() => Stream.last.job({ video_id: "v1", kind: "car_m4a", status: "queued" }));
+  expect(seen.byVideo.v1).toMatchObject({ kind: "ingest", status: "running" });
+  expect(seen.renders.v1).toMatchObject({ pace_mp4: { eta_sec: 80 }, car_m4a: { status: "queued" } });
+});

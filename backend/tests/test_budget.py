@@ -33,10 +33,11 @@ def reserve(user, micro, **kwargs):
 
 
 def spend(user, usd):
-    budget.settle(
-        reserve(user, usd_to_micro_usd(usd), confirmed_max=usd_to_micro_usd(usd)),
-        usd_to_micro_usd(usd),
-    )
+    left = usd_to_micro_usd(usd)
+    while left:  # in jobs of at most $5
+        part = min(left, 5_000_000)
+        budget.settle(reserve(user, part, confirmed_max=part), part)
+        left -= part
 
 
 def test_24_cents_passes_and_26_cents_needs_confirmation(user):
@@ -116,3 +117,68 @@ def test_abandoned_reservation_is_settled_at_its_estimate(user):
     with read_session() as session:
         assert budget.month_spend(session, user.id) == 5_000
         assert session.scalar(select(UsageLedger)).status == "settled"
+
+
+@pytest.mark.parametrize("engine", ["gemini", "auto"])
+def test_a_long_talk_that_uses_every_token_stays_inside_what_was_agreed(
+    keys, web, clips, monkeypatch, request, engine
+):
+    """Three windows are read at once, the overview needs its repair call, and every answer is as
+    long as it may be. The person agreed to one number, and that has to cover all of it."""
+    import json
+
+    from fakes import GEMINI, gemini_reply
+    from world import OVERVIEW, YT_URL, fake_downloads, open_world, video_item
+
+    hours = 2
+    open_world(web, video_item(duration=f"PT{hours}H"))
+    fake_downloads(monkeypatch, clips, blocked=True)
+    unmarked = json.loads(json.dumps(OVERVIEW))
+    unmarked["groups"][0]["points"][0]["text"] = "The herd feeds others first."
+    used = []
+
+    def greedy(call):
+        body = json.loads(call.content)
+        fields = body["generationConfig"]["responseJsonSchema"]["properties"]
+        most = body["generationConfig"]["maxOutputTokens"]
+        if "segments" in fields:
+            used.append("window")
+            segments = [{"start": "00:00", "text": "Welcome."}]
+            # 20 minutes of sound at 32 tokens a second, plus a small frame every five seconds.
+            return gemini_reply(
+                {"language": "en", "segments": segments}, 1200 * 32 + 240 * 66, most
+            )
+        used.append(
+            "overview" if "chapters" in fields else "repair" if "texts" in fields else "tldr"
+        )
+        data = unmarked if "chapters" in fields else {"texts": ["x"], "tldr": "Good."}
+        return gemini_reply(data, 1000, most)
+
+    web.on("POST", GEMINI, greedy)
+    web.on("POST", f"{GEMINI}v1beta/models/gemini-3.5-flash-lite:countTokens",
+           {"promptTokensDetails": [{"modality": "AUDIO", "tokenCount": hours * 3600 * 32}]})  # fmt: skip
+    api, work = request.getfixturevalue("api"), request.getfixturevalue("work")
+
+    ask = {"url": YT_URL, "engine": engine}
+    refused = api.post("/api/videos/ingest", json=ask)
+    assert (refused.status_code, refused.json()["detail"]["code"]) == (409, "needs_confirmation")
+    agreed = refused.json()["detail"]["estimated_micro_usd"]
+    assert agreed > 250_000
+    api.post("/api/videos/ingest", json={**ask, "confirmed_max_micro_usd": agreed})
+    work()
+
+    assert used.count("window") == 6 and used.count("overview") == used.count("repair") == 1
+    with read_session() as session:
+        rows = session.scalars(select(UsageLedger)).all()
+        assert [row.status for row in rows] == ["settled"]
+        assert 0 < rows[0].actual_micro_usd <= agreed
+        assert budget.month_spend(session, rows[0].user_id) <= 15_000_000
+
+
+def test_the_overviews_repair_call_is_part_of_its_price():
+    """7,000 tokens of overview and 2,500 of repair at $2.50 a million are $0.02375 on their own."""
+    from lucid_core import analysis
+    from lucid_core.llm import MODELS
+
+    assert MODELS[0].price == (0.30, 2.50)
+    assert analysis.estimate_from_duration(MODELS[0], 0) >= 23_750

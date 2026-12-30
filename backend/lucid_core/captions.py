@@ -26,13 +26,16 @@ def _clean(text: str) -> str:
     return " ".join(w for w in html.unescape(text).split() if w != ">>")
 
 
-def parse_json3(payload: str) -> list[Word]:
-    """YouTube's json3 captions, keeping its per-word offsets."""
+def parse_json3(payload: str) -> tuple[list[Word], bool]:
+    """YouTube's json3 captions, and whether it timed the words or only the lines they are in. A line
+    leaves the screen while people talk, so line times say nothing about pauses."""
     words: list[Word] = []
+    timed = False
     for event in json.loads(payload).get("events", []):
         start_ms = event.get("tStartMs", 0)
         event_end = (start_ms + event.get("dDurationMs", 0)) / 1000
         for segment in event.get("segs", []):
+            timed = timed or bool(segment.get("tOffsetMs"))
             start = (start_ms + segment.get("tOffsetMs", 0)) / 1000
             for text in _clean(segment.get("utf8", "")).split():
                 words.append({"text": text, "start": start, "end": event_end})
@@ -40,7 +43,7 @@ def parse_json3(payload: str) -> list[Word]:
     for current, following in zip(words, words[1:], strict=False):
         if following["start"] > current["start"]:
             current["end"] = min(current["end"], following["start"])
-    return words
+    return words, timed
 
 
 def _seconds(stamp: str) -> float:

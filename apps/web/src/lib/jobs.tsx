@@ -1,9 +1,17 @@
 import type { Job } from "@lucid/shared-types";
 import { createContext, use, useEffect, useState, type ReactNode } from "react";
 
-/** `resynced` counts reconnections. Events may be missing after one, so whoever shows saved data fetches it again. */
-type Jobs = { byVideo: Record<string, Job>; connected: boolean; resynced: number };
-const START: Jobs = { byVideo: {}, connected: true, resynced: 0 };
+type Jobs = {
+  /** The newest reading of each video. */
+  byVideo: Record<string, Job>;
+  /** Pause maps and renders: they run beside a reading, and each kind beside the others. */
+  renders: Record<string, Record<string, Job>>;
+  connected: boolean;
+  /** Counts reconnections. Events may be missing after one, so whoever shows saved data fetches it again. */
+  resynced: number;
+};
+const START: Jobs = { byVideo: {}, renders: {}, connected: true, resynced: 0 };
+const RENDERS = ["pace_map", "pace_mp4", "car_m4a"];
 const Context = createContext<Jobs>(START);
 const RETRY_MS = 5000;
 
@@ -21,11 +29,15 @@ export function JobsProvider({ children }: { children: ReactNode }) {
       source.onopen = () => {
         const again = opened;
         opened = true;
-        setJobs((now) => (again ? { byVideo: {}, connected: true, resynced: now.resynced + 1 } : { ...now, connected: true }));
+        setJobs((now) => (again ? { byVideo: {}, renders: {}, connected: true, resynced: now.resynced + 1 } : { ...now, connected: true }));
       };
       source.addEventListener("job", (event) => {
         const job: Job = JSON.parse(event.data);
-        setJobs((now) => ({ ...now, connected: true, byVideo: { ...now.byVideo, [job.video_id]: job } }));
+        setJobs((now) => {
+          if (!RENDERS.includes(job.kind)) return { ...now, connected: true, byVideo: { ...now.byVideo, [job.video_id]: job } };
+          const kinds = { ...now.renders[job.video_id], [job.kind]: job };
+          return { ...now, connected: true, renders: { ...now.renders, [job.video_id]: kinds } };
+        });
       });
       source.onerror = () => {
         setJobs((now) => ({ ...now, connected: false }));

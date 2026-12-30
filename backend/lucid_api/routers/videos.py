@@ -16,7 +16,10 @@ from lucid_api.schemas import (
     Insights,
     JobOut,
     Lang,
+    Overrides,
+    Rendered,
     Script,
+    SilenceMap,
     Style,
     Summary,
     TranscriptOut,
@@ -25,7 +28,16 @@ from lucid_api.schemas import (
     Waveform,
 )
 from lucid_api.security import CurrentUser
-from lucid_core import analysis, budget, jobs, pipeline, youtube
+from lucid_core import (
+    analysis,
+    budget,
+    jobs,
+    media,
+    pipeline,
+    renders,
+    settings_resolver,
+    youtube,
+)
 from lucid_core.config import get_settings
 from lucid_core.db import read_session, write_session
 from lucid_core.errors import LucidError, not_found
@@ -155,6 +167,11 @@ def pick_model(user_id: str, model_id: str | None) -> Model:
     return find_model(model_id)
 
 
+def pick_engine(asked: Engine, choices: settings_resolver.Choices) -> str:
+    """What was asked for, or what the channel's preset says."""
+    return choices.engine or asked if asked == "auto" else asked
+
+
 def _find_existing(user_id: str, ref: SourceRef) -> Video | None:
     with read_session() as session:
         return session.scalar(
@@ -181,20 +198,21 @@ def estimate_video(body: EstimateIn, user: CurrentUser) -> EstimateOut:
     existing = _find_existing(user.id, ref)
     info = pipeline.describe(ref, user.id)
     _check_length(info)
-    model = pick_model(user.id, body.model_id)
-    indic = pipeline.guess_language(user.id, info.title, info.channel) is not None
+    choices = settings_resolver.for_channel(user.id, info.channel, info.handle)
+    model = pick_model(user.id, body.model_id or choices.model_id)
+    engine = pick_engine(body.engine, choices)
+    indic = pipeline.guess_language(user.id, info.title, info.channel, info.handle) is not None
     _, cost = pipeline.plan_job(
-        user.id, body.engine, ref.platform, info.duration_sec, indic, model, False
+        user.id, engine, ref.platform, info.duration_sec, indic, model, False, choices
     )
-    settings = get_settings()
     with read_session() as session:
-        spent = budget.month_spend(session, user.id)
+        spent, allowed = budget.month_spend(session, user.id), budget.limits(session, user.id)
     return EstimateOut(
         title=info.title,
         duration_sec=info.duration_sec,
         micro_usd=cost,
-        requires_confirmation=cost > settings.confirm_cost_threshold_micro_usd,
-        remaining_micro_usd=max(0, settings.monthly_cost_cap_micro_usd - spent),
+        requires_confirmation=cost > allowed.confirm_micro_usd,
+        remaining_micro_usd=max(0, allowed.monthly_micro_usd - spent),
         existing_video_id=existing.id if existing else None,
     )
 
@@ -202,7 +220,6 @@ def estimate_video(body: EstimateIn, user: CurrentUser) -> EstimateOut:
 @router.post("/ingest", status_code=202)
 def ingest(body: IngestIn, user: CurrentUser) -> IngestOut:
     ref = parse_source_url(body.url)
-    model = pick_model(user.id, body.model_id)
     existing = _find_existing(user.id, ref)
     if existing and not body.force and existing.status != "failed":
         return IngestOut(video_id=existing.id, job_id=None, duplicate=True)
@@ -215,9 +232,19 @@ def ingest(body: IngestIn, user: CurrentUser) -> IngestOut:
         # The page can still show the post itself, with an upload as the way forward.
         return _save_unreadable_post(user.id, ref, error)
     _check_length(info)
-    language = pipeline.guess_language(user.id, info.title, info.channel)
+    choices = settings_resolver.for_channel(user.id, info.channel, info.handle)
+    model = pick_model(user.id, body.model_id or choices.model_id)
+    engine = pick_engine(body.engine, choices)
+    language = pipeline.guess_language(user.id, info.title, info.channel, info.handle)
     params, cost = pipeline.plan_job(
-        user.id, body.engine, ref.platform, info.duration_sec, language is not None, model, False
+        user.id,
+        engine,
+        ref.platform,
+        info.duration_sec,
+        language is not None,
+        model,
+        False,
+        choices,
     )
     with write_session() as session:
         video = _upsert_video(session, user.id, ref, info)
@@ -248,6 +275,7 @@ def _upsert_video(session: Session, user_id: str, ref: SourceRef, info: VideoInf
         session.add(video)
     video.source_url = ref.url
     video.title, video.channel, video.description = info.title, info.channel, info.description
+    video.channel_handle = info.handle or video.channel_handle
     video.duration_sec, video.embeddable = info.duration_sec, info.embeddable
     video.metadata_expires_at = now() + youtube.ttl() if info.from_api else None
     session.flush()
@@ -324,14 +352,13 @@ def get_video(video_id: str, user: CurrentUser) -> VideoOut:
     with read_session() as session:
         video = own_video(session, video_id, user.id)
         transcript = session.get(Transcript, video_id)
-        artifact = session.scalar(
-            select(MediaArtifact)
-            .where(MediaArtifact.video_id == video_id)
-            .order_by(MediaArtifact.created_at.desc())
-        )
-        job = session.scalar(
-            select(Job).where(Job.video_id == video_id).order_by(Job.created_at.desc()).limit(1)
-        )
+        artifact = media.source_artifact(session, video_id)
+        paced_mp4 = media.rendered_artifact(session, video_id, "paced_mp4")
+        car_m4a = media.rendered_artifact(session, video_id, "car_m4a")
+        job = jobs.newest(session, video_id, jobs.READING)
+        render_jobs = [jobs.newest(session, video_id, (kind,)) for kind in jobs.MEDIA]
+        choices = settings_resolver.for_video(session, video)
+        silence_map = renders.silence_map(session, video)
     summary = analysis.latest(video_id, "summary", "")
     insights = analysis.latest(video_id, "insights", "insightful")
     card = VideoCard.model_validate(video, from_attributes=True)
@@ -354,7 +381,18 @@ def get_video(video_id: str, user: CurrentUser) -> VideoOut:
         model_id=summary.model_id if summary else None,
         artifact=Artifact.model_validate(artifact, from_attributes=True) if artifact else None,
         job=JobOut(**jobs.job_payload(job)) if job else None,
+        silence_map=SilenceMap.model_validate(silence_map) if silence_map else None,
+        effective_pacing=choices.pacing,
+        based_on=choices.based_on,
+        overrides=Overrides.model_validate(video.overrides_json or {}),
+        render_jobs=[JobOut(**jobs.job_payload(row)) for row in render_jobs if row],
+        paced_mp4=_rendered(paced_mp4),
+        car_m4a=_rendered(car_m4a),
     )
+
+
+def _rendered(row: MediaArtifact | None) -> Rendered | None:
+    return Rendered.model_validate(row, from_attributes=True) if row else None
 
 
 @router.patch("/{video_id}")
@@ -371,13 +409,21 @@ def update_video(video_id: str, body: PatchIn, user: CurrentUser) -> VideoOut:
         video.native_lang, video.indic_mode = body.native_lang, body.native_lang is not None
         video.indic_override = True
         if video.channel:
-            preset = session.scalar(
-                select(ChannelPreset).where(
-                    ChannelPreset.user_id == user.id, ChannelPreset.channel == video.channel
-                )
+            preset = settings_resolver.match_preset(
+                session, user.id, video.channel, video.channel_handle
             )
-            if preset is None:
-                preset = ChannelPreset(user_id=user.id, channel=video.channel, keyterms=[])
+            if preset is None or "*" in preset.channel:
+                # A pattern covers other channels too, so this one gets its own copy of it.
+                preset = ChannelPreset(
+                    user_id=user.id,
+                    channel=video.channel,
+                    name=video.channel,
+                    keyterms=preset.keyterms if preset else [],
+                    pacing=preset.pacing if preset else None,
+                    focus=preset.focus if preset else "",
+                    model_id=preset.model_id if preset else None,
+                    engine=preset.engine if preset else None,
+                )
                 session.add(preset)
             preset.native_lang = body.native_lang
             if body.keyterms is not None:
@@ -411,20 +457,27 @@ def delete_video(video_id: str, user: CurrentUser) -> None:
 @router.post("/{video_id}/transcribe", status_code=202)
 def transcribe_again(video_id: str, body: TranscribeIn, user: CurrentUser) -> IngestOut:
     video = load_video(video_id, user.id)
-    model = pick_model(user.id, body.model_id)
     with read_session() as session:
-        has_media = (
-            session.scalar(select(MediaArtifact.id).where(MediaArtifact.video_id == video_id))
-            is not None
-        )
+        has_media = media.source_artifact(session, video_id) is not None
     if not has_media and video.platform != "youtube":
         raise LucidError(
             422, "needs_upload", "Upload the video file first so Lucid can listen to it."
         )
     if not has_media:
         video = refresh_source(video)
+    # After the refresh: it may have found the channel handle that a preset matches on.
+    with read_session() as session:
+        choices = settings_resolver.for_video(session, video)
+    model = pick_model(user.id, body.model_id or choices.model_id)
     params, cost = pipeline.plan_job(
-        user.id, body.engine, video.platform, video.duration_sec, video.indic_mode, model, has_media
+        user.id,
+        pick_engine(body.engine, choices),
+        video.platform,
+        video.duration_sec,
+        video.indic_mode,
+        model,
+        has_media,
+        choices,
     )
     with write_session() as session:
         row = own_video(session, video_id, user.id)
@@ -462,11 +515,15 @@ def _make(user_id: str, video: Video, model: Model, body: AnalyzeIn) -> dict[str
     overview = body.kind == "summary" or (body.style == "insightful" and not body.focus.strip())
     if overview:
         prompt, tokens = (
-            analysis.overview_prompt(video.title, video.channel, transcript),
+            analysis.overview_prompt(
+                video.title, video.channel, transcript, analysis.overview_wishes(video)
+            ),
             analysis.OVERVIEW_TOKENS + analysis.MARK_RESERVE,
         )
     else:
-        prompt = analysis.insights_prompt(video.title, transcript, body.style, body.focus)
+        prompt = analysis.insights_prompt(
+            video.title, transcript, body.style, body.focus, analysis.insights_wishes(video)
+        )
         tokens = analysis.INSIGHT_TOKENS + analysis.MARK_RESERVE
     cost = estimate(model, analysis.SYSTEM + prompt, tokens)
     with budget.paid(
@@ -490,9 +547,8 @@ def _comments(user_id: str, video: Video, model: Model, body: AnalyzeIn) -> Comm
     cache = youtube.cached_comments(video.source_id)
     if cache is None:
         return found
-    cost = estimate(
-        model, analysis.SYSTEM + analysis.comments_prompt(cache.comments), analysis.COMMENT_TOKENS
-    )
+    prompt = analysis.comments_prompt(cache.comments, analysis.comments_wishes(user_id))
+    cost = estimate(model, analysis.SYSTEM + prompt, analysis.COMMENT_TOKENS)
     with budget.paid(
         user_id, "analyze", model.provider, cost, body.confirmed_max_micro_usd
     ) as meter:

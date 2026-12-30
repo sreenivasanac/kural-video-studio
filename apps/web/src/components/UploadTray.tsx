@@ -35,16 +35,17 @@ export function UploadTray() {
   }
   const { saved, sent, problem } = state;
   const complete = sent >= saved.size;
+  const reads = saved.read || !saved.videoId;
   return (
     <div className="msg tray" role="status">
       <span className="msg-text">
         {problem ? `${problem} ` : ""}
         {complete
-          ? `${saved.name} is uploaded and ready to read.`
+          ? `${saved.name} is uploaded and ready to ${reads ? "read" : "add"}.`
           : `${saved.name} is ${percent(sent, saved.size)}% uploaded. Choose the same file to carry on from there.`}
       </span>
       {complete ? (
-        <button className="btn sm" onClick={finish}>Read it</button>
+        <button className="btn sm" onClick={finish}>{reads ? "Read it" : "Add it"}</button>
       ) : (
         <button className="btn sm" onClick={() => file.current!.click()}>Choose file</button>
       )}

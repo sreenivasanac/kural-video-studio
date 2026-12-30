@@ -64,7 +64,7 @@ def test_other_urls_are_refused(url):
 
 
 def test_json3_keeps_word_offsets_and_skips_layout_events():
-    words = parse_json3(
+    words, timed = parse_json3(
         json.dumps(
             {
                 "events": [
@@ -80,6 +80,7 @@ def test_json3_keeps_word_offsets_and_skips_layout_events():
             }
         )
     )
+    assert timed
     assert [w["text"] for w in words] == ["Hello", "big", "world", "it's"]
     assert [w["start"] for w in words] == [1.0, 1.5, 1.5, 5.0]
     assert words[0]["end"] == 1.5 and words[2]["end"] == 4.0
@@ -135,4 +136,4 @@ def test_captions_drop_speaker_change_marks():
     marked = json.dumps(
         {"events": [{"tStartMs": 0, "dDurationMs": 900, "segs": [{"utf8": ">> So"}]}]}
     )
-    assert [w["text"] for w in parse_json3(marked)] == ["So"]
+    assert [w["text"] for w in parse_json3(marked)[0]] == ["So"]

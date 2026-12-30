@@ -5,7 +5,7 @@ Templates for one Linux server behind nginx. Nothing here has been deployed yet:
 | File | What it is | Listens on | Memory limit |
 | --- | --- | --- | --- |
 | `lucid-api.service` | Web app and API | 127.0.0.1:8085 | 512 MB |
-| `lucid-worker.service` | Downloads, transcripts, summaries | nothing | 1280 MB |
+| `lucid-worker.service` | Downloads, transcripts, summaries, faster MP4 and car audio | nothing | 1280 MB |
 | `bgutil-pot.service` | PO token server for yt-dlp | 127.0.0.1:4416 | 384 MB |
 | `setup-warp-proxy.sh` | Cloudflare WARP as a local proxy | 127.0.0.1:40000 | |
 | `nginx-lucid.conf.example` | HTTPS site | 80, 443 | |

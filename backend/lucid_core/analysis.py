@@ -11,6 +11,7 @@ from typing import Any
 from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.sqlite import insert
 
+from lucid_core import settings_resolver
 from lucid_core.budget import Meter
 from lucid_core.db import read_session, write_session
 from lucid_core.errors import LucidError
@@ -294,13 +295,17 @@ def insight_variant(style: str, focus: str) -> str:
 
 
 def estimate_from_duration(
-    model: Model, seconds: float, output_tokens: int = OVERVIEW_TOKENS + MARK_RESERVE
+    model: Model,
+    seconds: float,
+    output_tokens: int = OVERVIEW_TOKENS + MARK_RESERVE,
+    wishes: str = "",
 ) -> int:
     """Cost of one pass over a transcript we don't have yet."""
-    return token_cost(model.price, int(seconds * SPOKEN_TOKENS_PER_SEC) + 1000, output_tokens)
+    read = int(seconds * SPOKEN_TOKENS_PER_SEC) + 1000 + 2 * len(wishes)  # Tamil: 2 per letter
+    return token_cost(model.price, read, output_tokens)
 
 
-def overview_prompt(title: str, channel: str, transcript: str) -> str:
+def overview_prompt(title: str, channel: str, transcript: str, wishes: str = "") -> str:
     return (
         f"Title: {title}\nChannel: {channel}\n\nTranscript:\n{transcript}\n\n"
         "Return:\n"
@@ -308,8 +313,23 @@ def overview_prompt(title: str, channel: str, transcript: str) -> str:
         "`tldr`: 1 or 2 sentences with the actual point of the talk, not what it is about.\n"
         "`summary`: 5 to 10 moments in order, one sentence each, saying what is claimed.\n"
         "`chapters`: 4 to 8 chapters in order with titles of 1 to 3 words.\n"
-        f"{GROUP_RULES}Choose {STYLES['insightful']}. {MARKS}"
+        f"{GROUP_RULES}Choose {STYLES['insightful']}. {MARKS}\n\n{wishes}".rstrip()
     )
+
+
+def overview_wishes(video: Video) -> str:
+    with read_session() as session:
+        choices = settings_resolver.for_video(session, video)
+    return settings_resolver.guidance(choices, "summary", "insights")
+
+
+def insights_wishes(video: Video) -> str:
+    with read_session() as session:
+        return settings_resolver.guidance(settings_resolver.for_video(session, video), "insights")
+
+
+def comments_wishes(user_id: str) -> str:
+    return settings_resolver.guidance(settings_resolver.for_channel(user_id, ""), "comments")
 
 
 def parse_overview(
@@ -327,7 +347,9 @@ def parse_overview(
 def make_overview(user_id: str, video: Video, model: Model, meter: Meter) -> str:
     """Summary, chapters and the first set of insights in one call. Returns the language it heard."""
     transcript = get_transcript(video.id)
-    prompt = overview_prompt(video.title, video.channel, transcript_prompt(transcript))
+    prompt = overview_prompt(
+        video.title, video.channel, transcript_prompt(transcript), overview_wishes(video)
+    )
     raw, cost = complete_json(user_id, model, SYSTEM, prompt, OVERVIEW, OVERVIEW_TOKENS, meter)
     summary, insights = parse_overview(raw, [s["start"] for s in transcript.segments])
     check_highlights(user_id, model, insights["groups"], meter)
@@ -336,16 +358,19 @@ def make_overview(user_id: str, video: Video, model: Model, meter: Meter) -> str
     return raw["native_language"]
 
 
-def insights_prompt(title: str, transcript: str, style: str, focus: str) -> str:
+def insights_prompt(title: str, transcript: str, style: str, focus: str, wishes: str = "") -> str:
     asked = f"The reader asked for this focus: {focus!r}. " if focus.strip() else ""
-    return f"Title: {title}\n\nTranscript:\n{transcript}\n\n{GROUP_RULES}Choose {STYLES[style]}. {asked}{MARKS}"
+    rules = f"{GROUP_RULES}Choose {STYLES[style]}. {asked}{MARKS}"
+    return f"Title: {title}\n\nTranscript:\n{transcript}\n\n{rules}\n\n{wishes}".rstrip()
 
 
 def make_insights(
     user_id: str, video: Video, model: Model, style: str, focus: str, meter: Meter
 ) -> dict[str, Any]:
     transcript = get_transcript(video.id)
-    prompt = insights_prompt(video.title, transcript_prompt(transcript), style, focus)
+    prompt = insights_prompt(
+        video.title, transcript_prompt(transcript), style, focus, insights_wishes(video)
+    )
     raw, cost = complete_json(user_id, model, SYSTEM, prompt, INSIGHTS, INSIGHT_TOKENS, meter)
     groups = _groups(raw["groups"], [s["start"] for s in transcript.segments])
     payload = {"groups": check_highlights(user_id, model, groups, meter)}
@@ -355,21 +380,24 @@ def make_insights(
 # Comments ---------------------------------------------------------------------------------------
 
 
-def comments_prompt(comments: list[dict[str, Any]]) -> str:
+def comments_prompt(comments: list[dict[str, Any]], wishes: str = "") -> str:
     lines = "\n".join(f"- ({c['likes']} likes) {c['text'][:COMMENT_CHARS]}" for c in comments)
     return (
         f"Viewer comments:\n{lines}\n\n"
         "`tldr`: one or two sentences on what these viewers mostly say, including any clear disagreement."
-    )
+        f"\n\n{wishes}"
+    ).rstrip()
 
 
 def comments_tldr(
-    user_id: str, model: Model, cache: CommentsCache, meter: Meter
+    user_id: str, model: Model, cache: CommentsCache, meter: Meter, wishes: str = ""
 ) -> tuple[str, int]:
     """What viewers mostly say, kept beside exactly these comments for the homepage. (text, cost)"""
-    prompt, schema = comments_prompt(cache.comments), _object(tldr=TEXT)
+    prompt, schema = comments_prompt(cache.comments, wishes), _object(tldr=TEXT)
     raw, cost = complete_json(user_id, model, SYSTEM, prompt, schema, COMMENT_TOKENS, meter)
     tldr = clean(raw["tldr"])
+    if wishes:
+        return tldr, cost  # written to one person's taste, so not for the homepage
     with write_session() as session:
         session.execute(
             update(CommentsCache)
@@ -385,7 +413,7 @@ def comments_tldr(
 def make_comments_tldr(
     user_id: str, video: Video, model: Model, cache: CommentsCache, meter: Meter
 ) -> dict[str, Any]:
-    tldr, cost = comments_tldr(user_id, model, cache, meter)
+    tldr, cost = comments_tldr(user_id, model, cache, meter, comments_wishes(user_id))
     # The variant ties the TLDR to the comments it describes; refreshed comments need a new one.
     return save(video.id, "comments", str(cache.fetched_at), model.id, {"tldr": tldr}, cost)
 

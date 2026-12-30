@@ -8,7 +8,7 @@ vi.mock("./api", async (original) => ({
   ...(await original<typeof import("./api")>()),
   api: (_method: string, path: string) => new Promise((resolve) => (answers[path] = resolve)),
 }));
-vi.mock("./jobs", () => ({ isActive: () => false, useJobs: () => ({ byVideo: {}, resynced: 0 }) }));
+vi.mock("./jobs", () => ({ isActive: () => false, useJobs: () => ({ byVideo: {}, renders: {}, resynced: 0 }) }));
 
 test("a late answer for the previous video doesn't blank the one on screen", async () => {
   const { result, rerender } = renderHook(({ id }) => useVideo(id), { initialProps: { id: "a" } });

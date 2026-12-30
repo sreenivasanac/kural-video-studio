@@ -9,6 +9,8 @@ from typing import Any
 from sqlalchemy import JSON, ForeignKey, Index, LargeBinary, String, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+ACTIVE = ("queued", "running")  # job statuses with work still to do
+
 
 def new_id() -> str:
     return uuid.uuid4().hex
@@ -116,6 +118,10 @@ class UserSettings(Base):
     default_model: Mapped[str | None]
     ollama_url: Mapped[str | None]
     voice_provider: Mapped[str | None]
+    pacing: Mapped[dict[str, Any] | None]
+    prompts: Mapped[dict[str, Any] | None]  # {"summary": "...", "insights": "...", "comments": "..."}
+    limits: Mapped[dict[str, Any] | None]  # spending limits in micro-USD, see budget.Limits
+    modules: Mapped[dict[str, Any] | None]  # which parts of the app show: {"car": false}
 
 
 class ChannelPreset(Base):
@@ -123,9 +129,14 @@ class ChannelPreset(Base):
     __table_args__ = (UniqueConstraint("user_id", "channel"),)
     id: Mapped[str] = _pk()
     user_id: Mapped[str] = _user()
-    channel: Mapped[str]
+    channel: Mapped[str]  # a channel's name or @handle; * stands for anything
     native_lang: Mapped[str | None]
     keyterms: Mapped[list[Any]] = mapped_column(default=list)
+    name: Mapped[str] = mapped_column(default="")
+    pacing: Mapped[dict[str, Any] | None]  # only what differs from the person's defaults
+    focus: Mapped[str] = mapped_column(default="")
+    model_id: Mapped[str | None]
+    engine: Mapped[str | None]
 
 
 class Video(Base):
@@ -138,6 +149,7 @@ class Video(Base):
     source_url: Mapped[str | None]
     title: Mapped[str]
     channel: Mapped[str] = mapped_column(default="")
+    channel_handle: Mapped[str] = mapped_column(default="")  # @name
     description: Mapped[str] = mapped_column(default="")
     duration_sec: Mapped[int] = mapped_column(default=0)
     embeddable: Mapped[bool] = mapped_column(default=True)
@@ -150,6 +162,9 @@ class Video(Base):
     error_code: Mapped[str | None]
     error_message: Mapped[str | None]
     waveform: Mapped[dict[str, Any] | None]
+    silence_map: Mapped[dict[str, Any] | None]  # pauses and music in the sound, see lucid_pacing.vad
+    # Pacing and focus set for this video only.
+    overrides_json: Mapped[dict[str, Any]] = mapped_column(default=dict)
     created_at: Mapped[int] = mapped_column(default=now)
 
 
@@ -214,13 +229,34 @@ class MediaArtifact(Base):
     id: Mapped[str] = _pk()
     user_id: Mapped[str] = _user()
     video_id: Mapped[str] = _video()
-    kind: Mapped[str]  # video | audio
+    kind: Mapped[str]  # video | audio (the talk itself), paced_mp4 | car_m4a (made from it)
+    origin: Mapped[str]  # upload | fetched | rendered; uploads are never deleted to make room
     mime_type: Mapped[str]
     file_path: Mapped[str]  # relative to the media directory
     sha256: Mapped[str]
     size_bytes: Mapped[int]
     duration_ms: Mapped[int]
+    # Rendered files only: where each moment went, the settings used, and the measured loudness.
+    time_map_json: Mapped[dict[str, Any] | None]
+    pacing_json: Mapped[dict[str, Any] | None]
+    lufs: Mapped[float | None]
+    true_peak_dbtp: Mapped[float | None]
+    pinned: Mapped[bool] = mapped_column(default=False)  # kept, and in the podcast feed
     created_at: Mapped[int] = mapped_column(default=now)
+    last_accessed_at: Mapped[int] = mapped_column(default=now)
+
+
+class RssFeed(Base):
+    __tablename__ = "rss_feeds"
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    token_hash: Mapped[str] = mapped_column(unique=True)  # finds the feed
+    key_version: Mapped[str]  # the rest shows the owner their link again
+    nonce: Mapped[bytes] = mapped_column(LargeBinary)
+    ciphertext: Mapped[bytes] = mapped_column(LargeBinary)
+    created_at: Mapped[int] = mapped_column(default=now)
+    rotated_at: Mapped[int | None]
 
 
 class Job(Base):
@@ -229,12 +265,16 @@ class Job(Base):
     id: Mapped[str] = _pk()
     user_id: Mapped[str] = _user()
     video_id: Mapped[str] = _video()
-    kind: Mapped[str]  # ingest | transcribe
+    kind: Mapped[str]  # ingest | transcribe | pace_map | pace_mp4 | car_m4a
     params: Mapped[dict[str, Any]] = mapped_column(default=dict)
     status: Mapped[str] = mapped_column(default="queued")
     # queued | running | done | failed | cancelled
     progress_pct: Mapped[int] = mapped_column(default=0)
     stage_label: Mapped[str] = mapped_column(default="Waiting to start")
+    eta_sec: Mapped[int | None]
+    # While waiting or running: room for everything it writes, and the part of it that stays.
+    reserved_disk_bytes: Mapped[int] = mapped_column(default=0)
+    reserved_keep_bytes: Mapped[int] = mapped_column(default=0)
     claimed_by: Mapped[str | None]
     lease_expires_at: Mapped[int | None]
     attempt: Mapped[int] = mapped_column(default=0)

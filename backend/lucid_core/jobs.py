@@ -4,17 +4,17 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, literal_column, select, update
 from sqlalchemy.orm import Session
 
-from lucid_core import budget
+from lucid_core import budget, media
 from lucid_core.config import get_settings
 from lucid_core.db import read_session, write_session
 from lucid_core.errors import LucidError
 from lucid_core.models import (
+    ACTIVE,
     Job,
     JobEvent,
-    MediaArtifact,
     Transcript,
     UsageLedger,
     Video,
@@ -23,7 +23,8 @@ from lucid_core.models import (
 )
 
 MAX_ATTEMPTS = 3
-ACTIVE = ("queued", "running")
+READING = ("ingest", "transcribe")  # cost money and decide whether the video is ready
+MEDIA = ("pace_map", "pace_mp4", "car_m4a")  # free, and leave the video's status alone
 
 
 class LostLease(Exception):  # noqa: N818
@@ -34,6 +35,10 @@ class Cancelled(Exception):  # noqa: N818
     pass
 
 
+class Interrupted(Exception):  # noqa: N818
+    """The worker is being stopped; the job goes back in the queue."""
+
+
 def job_payload(job: Job) -> dict[str, Any]:
     return {
         "job_id": job.id,
@@ -42,6 +47,7 @@ def job_payload(job: Job) -> dict[str, Any]:
         "status": job.status,
         "progress": job.progress_pct,
         "label": job.stage_label,
+        "eta_sec": job.eta_sec,
         "error_code": job.error_code,
         "error_message": job.error_message,
     }
@@ -49,6 +55,35 @@ def job_payload(job: Job) -> dict[str, Any]:
 
 def add_event(session: Session, job: Job) -> None:
     session.add(JobEvent(user_id=job.user_id, job_id=job.id, payload=job_payload(job)))
+
+
+def _check_free(session: Session, video_id: str, kinds: tuple[str, ...]) -> None:
+    busy = session.scalar(
+        select(Job).where(Job.video_id == video_id, Job.status.in_(ACTIVE), Job.kind.in_(kinds))
+    )
+    if busy:
+        raise LucidError(409, "busy", "Lucid is already working on this video.", job_id=busy.id)
+
+
+def newest(session: Session, video_id: str, kinds: tuple[str, ...]) -> Job | None:
+    """The clock only counts whole seconds, and a retry can follow within one, so rows made in the
+    same second are told apart by their order in the table."""
+    return session.scalar(
+        select(Job)
+        .where(Job.video_id == video_id, Job.kind.in_(kinds))
+        .order_by(Job.created_at.desc(), literal_column("jobs.rowid").desc())
+        .limit(1)
+    )
+
+
+def enqueue_media(session: Session, video: Video, kind: str, params: dict[str, Any]) -> Job:
+    """Queue free work on the video's sound or picture. The caller reserves the space it needs."""
+    _check_free(session, video.id, (kind,))
+    job = Job(user_id=video.user_id, video_id=video.id, kind=kind, params=params)
+    session.add(job)
+    session.flush()
+    add_event(session, job)
+    return job
 
 
 def enqueue(
@@ -61,9 +96,7 @@ def enqueue(
     confirmed_max: int | None,
 ) -> Job:
     """Queue work and reserve its cost in the same transaction."""
-    busy = session.scalar(select(Job).where(Job.video_id == video.id, Job.status.in_(ACTIVE)))
-    if busy:
-        raise LucidError(409, "busy", "Lucid is already working on this video.", job_id=busy.id)
+    _check_free(session, video.id, READING)
     job = Job(
         user_id=video.user_id,
         video_id=video.id,
@@ -100,8 +133,8 @@ def reads_link(session: Session, job: Job) -> bool:
     done = transcript is not None and transcript.job_id == job.id
     if video.platform != "youtube" or done or (job.provider_state or {}).get("started"):
         return False
-    saved = select(MediaArtifact.id).where(MediaArtifact.video_id == video.id).limit(1)
-    return "gemini-url" in job.params["engines"] or session.scalar(saved) is None
+    saved = media.source_artifact(session, video.id)
+    return "gemini-url" in job.params["engines"] or saved is None
 
 
 def requeue(session: Session, job: Job, confirmed_max: int | None) -> None:
@@ -109,8 +142,7 @@ def requeue(session: Session, job: Job, confirmed_max: int | None) -> None:
     if job.status not in ("failed", "cancelled"):
         raise LucidError(409, "not_retryable", "Only a stopped job can be retried.")
     video = session.get_one(Video, job.video_id)
-    if session.scalar(select(Job).where(Job.video_id == video.id, Job.status.in_(ACTIVE))):
-        raise LucidError(409, "busy", "Lucid is already working on this video.")
+    _check_free(session, video.id, READING)
     budget.reserve(
         session,
         job.user_id,
@@ -127,14 +159,15 @@ def requeue(session: Session, job: Job, confirmed_max: int | None) -> None:
     add_event(session, job)
 
 
-def claim(worker_id: str) -> Job | None:
-    """Take the oldest waiting job, or one whose worker stopped renewing its lease."""
+def claim(worker_id: str, kinds: tuple[str, ...] = READING + MEDIA) -> Job | None:
+    """Take the oldest waiting job of these kinds, or one whose worker stopped renewing its lease."""
     with write_session() as session:
         job = session.scalar(
             select(Job)
             .where(
+                Job.kind.in_(kinds),
                 (Job.status == "queued")
-                | ((Job.status == "running") & (Job.lease_expires_at < now()))
+                | ((Job.status == "running") & (Job.lease_expires_at < now())),
             )
             .order_by(Job.created_at)
             .limit(1)
@@ -153,7 +186,8 @@ def claim(worker_id: str) -> Job | None:
             return None
         job.status, job.claimed_by = "running", worker_id
         job.lease_expires_at = now() + get_settings().job_lease_sec
-        session.get_one(Video, job.video_id).status = "working"
+        if job.kind in READING:
+            session.get_one(Video, job.video_id).status = "working"
         add_event(session, job)
         return job
 
@@ -176,14 +210,26 @@ def own(session: Session, job_id: str, worker_id: str) -> Job:
     return job
 
 
-def set_progress(job_id: str, worker_id: str, percent: int, label: str) -> None:
+def hand_back(job_id: str, worker_id: str) -> None:
+    """Put a job back in the queue because the worker is stopping. That isn't a failed attempt."""
+    with write_session() as session:
+        job = own(session, job_id, worker_id)
+        job.status, job.claimed_by, job.lease_expires_at = "queued", None, None
+        job.attempt -= 1
+        job.progress_pct, job.stage_label, job.eta_sec = 0, "Waiting to start", None
+        add_event(session, job)
+
+
+def set_progress(
+    job_id: str, worker_id: str, percent: int, label: str, eta_sec: int | None = None
+) -> None:
     with write_session() as session:
         job = own(session, job_id, worker_id)
         if job.cancel_requested:
             raise Cancelled
-        if (job.progress_pct, job.stage_label) == (percent, label):
+        if (job.progress_pct, job.stage_label, job.eta_sec) == (percent, label, eta_sec):
             return
-        job.progress_pct, job.stage_label = percent, label
+        job.progress_pct, job.stage_label, job.eta_sec = percent, label, eta_sec
         add_event(session, job)
 
 
@@ -226,9 +272,13 @@ def _finish(
 ) -> None:
     """Close the job and settle its reservation at what it really cost."""
     job.status, job.lease_expires_at, job.claimed_by = status, None, None
-    job.error_code, job.error_message = code, message
+    job.error_code, job.error_message, job.eta_sec = code, message, None
+    job.reserved_keep_bytes = job.reserved_disk_bytes = 0
     if status == "done":
         job.progress_pct, job.stage_label = 100, "Ready"
+    if job.kind in MEDIA:
+        add_event(session, job)
+        return
     video = session.get_one(Video, job.video_id)
     # With a transcript the page is useful even if the key ideas failed; those can be asked for again.
     video.status = "ready" if session.get(Transcript, video.id) else "failed"
@@ -247,9 +297,7 @@ def overview_written(video_id: str) -> None:
     """Someone asked for the overview that a failed job still owed, so nothing is left to retry.
     A job that failed earlier, before its own transcript, stays failed."""
     with write_session() as session:
-        job = session.scalar(
-            select(Job).where(Job.video_id == video_id).order_by(Job.created_at.desc()).limit(1)
-        )
+        job = newest(session, video_id, READING)
         transcript = session.get(Transcript, video_id)
         if job and job.status == "failed" and transcript and transcript.job_id == job.id:
             _finish(session, job, "done")
