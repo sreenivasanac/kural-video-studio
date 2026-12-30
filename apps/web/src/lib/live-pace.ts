@@ -8,12 +8,12 @@ export type Span = [number, number];
 /** Seconds of the talk. */
 export type LivePlan = { speech: number; pause: number; cuts: Span[]; music: Span[]; jumpFrom: number };
 
-export const LONG_PAUSE_SEC = 1.5;
+const LONG_PAUSE_SEC = 1.5;
 /** After a person moves the player, leave it alone this long, so it stays where they put it. */
 export const HOLD_MS = 500;
 export const TICK_MS = { file: 60, youtube: 250 };
 /** YouTube's usual speeds, for lengths shown before its player has said which it takes. */
-export const YOUTUBE_RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+const YOUTUBE_RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 const FRAME = 1 / 30;
 /** The fastest a file speeds up from one tick to the next, so a pause fades in instead of snapping. */
 const RAMP = 0.75;
@@ -68,7 +68,7 @@ export function paceAt(plan: LivePlan, sec: number): { rate: number; jump?: numb
 }
 
 /** Slow down at once, so the first word after a pause is never rushed. Speed up over a few ticks. */
-export const ramp = (now: number, wanted: number) => (wanted <= now ? wanted : Math.min(wanted, now + RAMP));
+const ramp = (now: number, wanted: number) => Math.min(wanted, now + RAMP);
 
 /** Drives a file's player. Call it every tick while playing; `held` is true just after a person moved it. */
 export function driveFile(media: Pick<HTMLMediaElement, "currentTime" | "playbackRate">, plan: LivePlan, held: boolean) {

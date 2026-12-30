@@ -32,7 +32,7 @@ async function serveRange(saved, range) {
   // "-500" is the last 500 bytes.
   const start = asked[1] ? Number(asked[1]) : Math.max(0, file.size - Number(asked[2]));
   const end = asked[1] && asked[2] ? Math.min(Number(asked[2]), file.size - 1) : file.size - 1;
-  if (start >= file.size || start > end) {
+  if (start > end) {
     return new Response(null, { status: 416, headers: { ...headers, "Content-Range": `bytes */${file.size}` } });
   }
   return new Response(file.slice(start, end + 1, type), {

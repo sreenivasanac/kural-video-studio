@@ -57,7 +57,7 @@ export const isPublic = (path: string) => !path.startsWith("/app");
 
 /** The page really is the one asked for, and the visitor's version of it when signed out. */
 export async function expectPage(page: Page, path: string) {
-  await expect(page).toHaveURL((url) => url.pathname === path.split("?")[0]);
+  await expect(page).toHaveURL((url) => url.pathname === path.split(/[?#]/)[0]);
   if (path === "/login") await expect(page.getByLabel("Email")).toBeVisible();
   if (path.split("?")[0] === "/")
     await expect(page.getByRole("link", { name: "Sign in to paste any URL" })).toBeVisible();

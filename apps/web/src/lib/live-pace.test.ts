@@ -21,6 +21,7 @@ test("a file speeds through a pause, jumps a long one, and leaves music alone", 
   expect(paceAt(plan, 10.05)).toEqual({ rate: 1.5 }); // half of the breath that stays
   expect(paceAt(plan, 10.5)).toEqual({ rate: 3 });
   expect(paceAt(plan, 22)).toEqual({ rate: 1.5, jump: 23.9 });
+  expect(paceAt(plan, 23.9)).toEqual({ rate: 1.5 }); // landed: jumping again would never end
   expect(paceAt(plan, 64)).toEqual({ rate: 1 });
   expect(paceAt(livePlan(MAP, { ...PACING, keep_music: false }, "file"), 64)).toEqual({ rate: 1.5, jump: 65.9 });
 });
@@ -58,8 +59,15 @@ test("the speed rises over a few ticks and is back before the words start", () =
   for (const [at, rate] of heard) if (at >= 11 || (at < 10 && at > 9.2)) expect(rate).toBe(1.5);
 });
 
+test("a pause that runs into music stays whole", () => {
+  const plan = livePlan({ ...MAP, pauses: [[56_000, 61_000]] }, PACING, "file");
+  expect(paceAt(plan, 58)).toEqual({ rate: 1.5 });
+});
+
 test("just after a person moves the player it stays there, at the speaking speed", () => {
-  expect(play(21, 21.5, true).heard.every(([, rate]) => rate === 1.5)).toBe(true);
+  for (const [from, until] of [[21, 21.5], [10.2, 10.6]] as const) {
+    expect(play(from, until, true).heard.every(([, rate]) => rate === 1.5)).toBe(true);
+  }
   expect(play(21, 23.95).heard[0]).toEqual([23.9, 1.5]);
 });
 

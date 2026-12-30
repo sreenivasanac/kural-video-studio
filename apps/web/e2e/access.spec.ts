@@ -79,7 +79,7 @@ test("menus and dialogs of the signed-in pages open, trap the focus and give it 
 test("the light theme has a visible focus ring too", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("lucid-theme", "light"));
   await page.goto("/app/settings");
-  await expect(page.getByRole("heading", { name: "Your keys" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Appearance" })).toBeVisible();
   await tabTo(page, "Light");
   await page.screenshot({ path: `${PROOF}/focus-ring-light.png` });
 });
