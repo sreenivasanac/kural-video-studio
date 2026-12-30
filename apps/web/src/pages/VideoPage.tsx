@@ -58,6 +58,8 @@ export default function VideoPage({ tuning }: { tuning?: boolean }) {
 
 /** Can't be fixed by trying again, only by giving Lucid the file. */
 const NEEDS_FILE = ["blocked", "private", "deleted", "age_restricted", "region_blocked", "not_a_video", "fetch_failed", "no_captions", "needs_upload", "unlisted"];
+/** There is nothing to pace: Lucid may not have it, or it isn't a video. */
+const NOTHING_THERE = ["private", "deleted", "unlisted", "not_a_video"];
 const NEEDS_KEY = ["missing_key", "key_rejected", "quota"];
 
 function Studio({ video, renders, onChange, reload, tuningAtFirst = false }: {
@@ -190,9 +192,13 @@ function Studio({ video, renders, onChange, reload, tuningAtFirst = false }: {
   const setLanguage = (native_lang: Lang | null) =>
     attempt(async () => onChange(await api<Video>("PATCH", `/videos/${video.id}`, { native_lang })));
 
-  /** Null goes back to the channel's settings or the defaults. */
-  const tune = (change: Overrides | null) =>
-    attempt(async () => onChange(await api<Video>("PATCH", `/videos/${video.id}/overrides`, change)));
+  /** Null goes back to the channel's settings or the defaults. One at a time: leaving the text box by pressing
+   *  Reset saves it first, and that must not arrive after the reset. */
+  const tuned = useRef(Promise.resolve());
+  const tune = (change: Overrides | null) => {
+    tuned.current = tuned.current.then(() =>
+      attempt(async () => onChange(await api<Video>("PATCH", `/videos/${video.id}/overrides`, change))));
+  };
   const make = (path: string, body?: unknown) => attempt(() => api("POST", `/videos/${video.id}/pace/${path}`, body).then(reload));
 
   const companion = useCompanion(video, view, modelId, reload, (again, code) =>
@@ -350,7 +356,7 @@ function Studio({ video, renders, onChange, reload, tuningAtFirst = false }: {
             onSeek={canSeek ? onSeek : null}
             skipping={version !== "original" && Boolean(map && longPauses(map).length)}
           />
-          {(video.transcript || artifact) && (
+          {(video.transcript || artifact || (!working && !NOTHING_THERE.includes(code ?? ""))) && (
             <PaceShelf
               {...{ video, renders, surface, rates, version, modules, connected }}
               onVersion={choose}

@@ -132,8 +132,11 @@ def _music(slices: list[Slice], quiet: float, step: float) -> list[tuple[int, in
 def from_words(words: list[dict[str, Any]] | None, approximate: bool) -> dict[str, Any] | None:
     """Long gaps between exactly timed words. It can't tell music from silence, and says so.
 
-    None when the times are guesses or there is no long gap, so nothing is promised."""
+    None when the times are guesses or there is no long gap, so nothing is promised. Words that
+    start together have the times of their caption line, which leaves the screen while people talk."""
     if approximate or not words:
+        return None
+    if any(a["start"] == b["start"] for a, b in zip(words, words[1:], strict=False)):
         return None
     pauses, heard = [], words[0]["end"]
     for word in words[1:]:

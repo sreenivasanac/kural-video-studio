@@ -49,7 +49,7 @@ class PinnedEpisode(BaseModel):
 
 
 class StorageOut(BaseModel):
-    used_bytes: int
+    used_bytes: int = Field(description="By everyone on this server. The rest counts your files")
     max_bytes: int
     upload_bytes: int
     pinned_bytes: int
@@ -165,13 +165,13 @@ def update_settings(body: SettingsIn, user: CurrentUser) -> SettingsOut:
 @router.get("/storage")
 def read_storage(user: CurrentUser) -> StorageOut:
     with read_session() as session:
-        return StorageOut(**cache.stats(session))
+        return StorageOut(**cache.stats(session, user.id))
 
 
 @router.post("/storage/purge")
 def purge_storage(principal: BrowserSession) -> StorageOut:
-    """Delete everything that can be fetched or rendered again. Uploads and pinned episodes stay."""
-    cache.purge()
+    """Delete your files that can be fetched or rendered again. Uploads and pinned episodes stay."""
+    cache.purge(principal.user.id)
     return read_storage(principal.user)
 
 

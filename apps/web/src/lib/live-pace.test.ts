@@ -59,6 +59,16 @@ test("the speed rises over a few ticks and is back before the words start", () =
   for (const [at, rate] of heard) if (at >= 11 || (at < 10 && at > 9.2)) expect(rate).toBe(1.5);
 });
 
+test("the last word before a pause is heard to its end, however fast the talk plays", () => {
+  const plan = livePlan({ ...MAP, pauses: [[10_000, 14_000]] }, { ...PACING, speech_speed: 2, kept_breath_sec: 0.08 }, "file");
+  const media = { currentTime: 9.93, playbackRate: 2 }; // one tick ahead is already inside the cut, from 10.04
+  driveFile(media, plan, false);
+  expect(media).toEqual({ currentTime: 9.93, playbackRate: 2 });
+  media.currentTime = 10.05;
+  driveFile(media, plan, false);
+  expect(media).toEqual({ currentTime: 13.96, playbackRate: 2 });
+});
+
 test("a pause that runs into music stays whole", () => {
   const plan = livePlan({ ...MAP, pauses: [[56_000, 61_000]] }, PACING, "file");
   expect(paceAt(plan, 58)).toEqual({ rate: 1.5 });

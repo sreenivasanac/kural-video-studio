@@ -213,3 +213,20 @@ def test_modules_are_remembered(api):
         "car": False
     }
     assert api.patch("/api/settings", json={"modules": {"nope": False}}).status_code == 422
+
+
+def test_a_preset_keeps_only_what_was_chosen_so_your_defaults_still_apply(api):
+    api.patch("/api/settings", json={"pacing": pacing(1.1)})
+    sent = {"handle": "@vedantany", "pacing": {"speech_speed": 1.6, "chapter_end_sec": 5}}
+    made = api.post("/api/presets", json=sent).json()
+    assert made["name"] == "@vedantany"
+    video = add_video(channel_handle="@vedantany")
+    paced = lambda: api.get(f"/api/videos/{video}").json()["effective_pacing"]  # noqa: E731
+    assert (paced()["speech_speed"], paced()["pause_threshold_sec"]) == (1.6, 0.4)
+    assert paced()["chapter_end_sec"] is None
+    api.patch("/api/settings", json={"pacing": {**pacing(1.1), "pause_threshold_sec": 0.5}})
+    assert (paced()["speech_speed"], paced()["pause_threshold_sec"]) == (1.6, 0.5)
+    listed = api.get("/api/presets").json()[0]
+    # What the page reads back can be sent again without choosing anything more.
+    api.patch(f"/api/presets/{made['id']}", json={k: v for k, v in listed.items() if k != "id"})
+    assert paced()["pause_threshold_sec"] == 0.5

@@ -762,7 +762,7 @@ export interface paths {
         put?: never;
         /**
          * Purge Storage
-         * @description Delete everything that can be fetched or rendered again. Uploads and pinned episodes stay.
+         * @description Delete your files that can be fetched or rendered again. Uploads and pinned episodes stay.
          */
         post: operations["purge_storage_api_settings_storage_purge_post"];
         delete?: never;
@@ -1515,7 +1515,11 @@ export interface components {
         };
         /** PresetIn */
         PresetIn: {
-            /** Name */
+            /**
+             * Name
+             * @description Empty shows the handle
+             * @default
+             */
             name: string;
             /**
              * Handle
@@ -1529,8 +1533,8 @@ export interface components {
              * @default []
              */
             keyterms: string[];
-            /** @description Null uses your default pacing */
-            pacing?: components["schemas"]["PacingConfig"] | null;
+            /** @description Only the settings that differ from your default pacing */
+            pacing?: components["schemas"]["PacingChange"] | null;
             /**
              * Focus
              * @default
@@ -1543,7 +1547,11 @@ export interface components {
         };
         /** PresetOut */
         PresetOut: {
-            /** Name */
+            /**
+             * Name
+             * @description Empty shows the handle
+             * @default
+             */
             name: string;
             /**
              * Handle
@@ -1557,8 +1565,8 @@ export interface components {
              * @default []
              */
             keyterms: string[];
-            /** @description Null uses your default pacing */
-            pacing?: components["schemas"]["PacingConfig"] | null;
+            /** @description Only the settings that differ from your default pacing */
+            pacing?: components["schemas"]["PacingChange"] | null;
             /**
              * Focus
              * @default
@@ -1826,7 +1834,10 @@ export interface components {
         };
         /** StorageOut */
         StorageOut: {
-            /** Used Bytes */
+            /**
+             * Used Bytes
+             * @description By everyone on this server. The rest counts your files
+             */
             used_bytes: number;
             /** Max Bytes */
             max_bytes: number;

@@ -17,7 +17,8 @@ export function PaceDrawer({ video, surface, open, onClose, onSave, onReset }: {
   const id = useId();
   const [draft, setDraft] = useState(video.effective_pacing);
   useEffect(() => setDraft(video.effective_pacing), [video.effective_pacing]);
-  const [focus, setFocus] = useState(video.overrides.focus ?? "");
+  const [focus, setFocus] = useState("");
+  useEffect(() => setFocus(video.overrides.focus ?? ""), [video.overrides.focus]);
   const changed = isChanged(video.overrides);
   const chapters = video.summary?.chapters ?? [];
   const before = (draft.chapter_end_sec ?? video.duration_sec) - (draft.chapter_start_sec ?? 0);
@@ -31,14 +32,16 @@ export function PaceDrawer({ video, surface, open, onClose, onSave, onReset }: {
       description={changed ? "Changed for this video only" : `From ${video.based_on}`}
       foot={
         <>
-          <button className="btn" disabled={!changed} onClick={onReset}>Reset to default</button>
+          <button className="btn" disabled={!changed} onClick={() => (setFocus(""), onReset())}>Reset to default</button>
           <button className="cta" onClick={onClose}>Done</button>
         </>
       }
     >
-      <p className="pace-result" aria-live="polite">
-        <span className="num">{clock(before)}</span> becomes about <b className="num">{clock(after)}</b>
-      </p>
+      {video.duration_sec > 0 && (
+        <p className="pace-result" aria-live="polite">
+          <span className="num">{clock(before)}</span> becomes about <b className="num">{clock(after)}</b>
+        </p>
+      )}
       <PacingFields value={draft} onChange={setDraft} onCommit={onSave} />
       {surface === "youtube" && (
         <p className="quiet">

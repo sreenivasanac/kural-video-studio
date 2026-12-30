@@ -272,7 +272,9 @@ class Job(Base):
     progress_pct: Mapped[int] = mapped_column(default=0)
     stage_label: Mapped[str] = mapped_column(default="Waiting to start")
     eta_sec: Mapped[int | None]
+    # While waiting or running: room for everything it writes, and the part of it that stays.
     reserved_disk_bytes: Mapped[int] = mapped_column(default=0)
+    reserved_keep_bytes: Mapped[int] = mapped_column(default=0)
     claimed_by: Mapped[str | None]
     lease_expires_at: Mapped[int | None]
     attempt: Mapped[int] = mapped_column(default=0)

@@ -142,7 +142,10 @@ function Spending() {
   return (
     <Section id="spending" title="Spending this month">
       {error && <p className="bad" role="alert">{error}</p>}
-      {settings && (
+      {settings?.cap_micro_usd === 0 && (
+        <p><span className="num big">{dollars(settings.spent_micro_usd)}</span> The limit is $0, so nothing that costs money starts.</p>
+      )}
+      {settings && settings.cap_micro_usd > 0 && (
         <>
           <p><span className="num big">{dollars(settings.spent_micro_usd)}</span> of {dollars(settings.cap_micro_usd)}</p>
           <div className="prog" role="progressbar" aria-label="Share of the monthly limit used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round((settings.spent_micro_usd / settings.cap_micro_usd) * 100))}>

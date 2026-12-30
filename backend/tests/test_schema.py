@@ -19,8 +19,8 @@ def test_foreign_keys_and_wal_are_on(database):
         assert connection.exec_driver_sql("PRAGMA journal_mode").scalar() == "wal"
 
 
-def test_the_second_migration_tells_uploads_from_fetched_copies(settings):
-    """An upload deleted to make room is gone for good, so older rows must be sorted correctly."""
+def test_the_second_migration_keeps_every_older_file(settings):
+    """Nothing says which older files were uploaded, and one deleted to make room is gone for good."""
     from alembic.config import Config
 
     from alembic import command
@@ -55,7 +55,7 @@ def test_the_second_migration_tells_uploads_from_fetched_copies(settings):
         ).all()
     assert rows == [
         ("attached", "upload", 77, 0),
-        ("copy", "fetched", 77, 0),
+        ("copy", "upload", 77, 0),
         ("up", "upload", 77, 0),
     ]
     command.downgrade(config, "0001")

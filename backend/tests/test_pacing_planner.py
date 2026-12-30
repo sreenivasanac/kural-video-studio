@@ -1,12 +1,15 @@
 """What is cut, what is kept at its own speed, and where each moment lands."""
 
+import json
+
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from lucid_core.captions import parse_json3
 from lucid_pacing import vad
 from lucid_pacing.config import PacingConfig
-from lucid_pacing.planner import covers, cuts, plan, time_map, to_output, to_source
+from lucid_pacing.planner import covers, cuts, map_chapters, plan, time_map, to_output, to_source
 
 
 def silence(pauses, protected=()):
@@ -147,3 +150,19 @@ def test_a_quiet_gap_is_a_pause_and_a_drone_is_music():
 def test_chanting_is_protected_and_a_talk_is_not():
     assert heard(("chant", 20))["protected"] == [[0, pytest.approx(20000, abs=70)]]
     assert heard(("talk", 60))["protected"] == []
+
+
+def test_a_part_outside_the_talk_is_an_error_and_not_the_whole_talk():
+    with pytest.raises(ValueError, match="Nothing from 90"):
+        plan(40, None, PacingConfig(chapter_start_sec=90, chapter_end_sec=95))
+
+
+def test_chapters_of_nothing_are_nothing():
+    assert map_chapters({"segments": []}, [("Opening", 0)]) == []
+
+
+def test_caption_lines_say_nothing_about_pauses():
+    """Every word of a line starts with the line, which goes away while the person talks on."""
+    lines = [(0, 2000, "two words"), (9000, 2000, "and more")]
+    events = [{"tStartMs": a, "dDurationMs": n, "segs": [{"utf8": t}]} for a, n, t in lines]
+    assert vad.from_words(parse_json3(json.dumps({"events": events})), False) is None

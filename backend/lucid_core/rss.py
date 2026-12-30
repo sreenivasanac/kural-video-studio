@@ -124,7 +124,7 @@ def feed_xml(user_id: str, token: str) -> bytes:
     _add(channel, "language", "en")
     _add(channel, itunes("author"), APP_NAME)
     _add(channel, itunes("image"), href=f"{_origin()}/icon-512.png")
-    _add(channel, itunes("category"), text="Education")
+    _add(channel, itunes("category")).set("text", "Education")
     _add(channel, itunes("explicit"), "false")
     _add(channel, itunes("block"), "Yes")  # keeps it out of podcast directories
     for artifact, video in episodes(user_id):

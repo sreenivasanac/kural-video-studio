@@ -1952,7 +1952,7 @@
           "settings"
         ],
         "summary": "Purge Storage",
-        "description": "Delete everything that can be fetched or rendered again. Uploads and pinned episodes stay.",
+        "description": "Delete your files that can be fetched or rendered again. Uploads and pinned episodes stay.",
         "operationId": "purge_storage_api_settings_storage_purge_post",
         "responses": {
           "200": {
@@ -4161,8 +4161,9 @@
           "name": {
             "type": "string",
             "maxLength": 100,
-            "minLength": 1,
-            "title": "Name"
+            "title": "Name",
+            "description": "Empty shows the handle",
+            "default": ""
           },
           "handle": {
             "type": "string",
@@ -4202,13 +4203,13 @@
           "pacing": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PacingConfig"
+                "$ref": "#/components/schemas/PacingChange"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "Null uses your default pacing"
+            "description": "Only the settings that differ from your default pacing"
           },
           "focus": {
             "type": "string",
@@ -4247,7 +4248,6 @@
         },
         "type": "object",
         "required": [
-          "name",
           "handle"
         ],
         "title": "PresetIn"
@@ -4257,8 +4257,9 @@
           "name": {
             "type": "string",
             "maxLength": 100,
-            "minLength": 1,
-            "title": "Name"
+            "title": "Name",
+            "description": "Empty shows the handle",
+            "default": ""
           },
           "handle": {
             "type": "string",
@@ -4298,13 +4299,13 @@
           "pacing": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PacingConfig"
+                "$ref": "#/components/schemas/PacingChange"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "Null uses your default pacing"
+            "description": "Only the settings that differ from your default pacing"
           },
           "focus": {
             "type": "string",
@@ -4347,7 +4348,6 @@
         },
         "type": "object",
         "required": [
-          "name",
           "handle",
           "id"
         ],
@@ -5114,7 +5114,8 @@
         "properties": {
           "used_bytes": {
             "type": "integer",
-            "title": "Used Bytes"
+            "title": "Used Bytes",
+            "description": "By everyone on this server. The rest counts your files"
           },
           "max_bytes": {
             "type": "integer",

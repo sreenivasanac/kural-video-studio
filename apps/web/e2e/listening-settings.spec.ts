@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, signIn, test } from "./base";
 
@@ -21,6 +22,8 @@ test("the podcast feed works without signing in, until its link is replaced", as
   expect(await part("bytes=0-99")).toEqual([206, 100]);
   expect(await part("bytes=-50")).toEqual([206, 50]);
   expect((await part(`bytes=${size}-`))[0]).toBe(416);
+  const start = await outside.get(link, { headers: { Range: "bytes=0-4" } }); // Apple's feed check
+  expect([start.status(), await start.text()]).toEqual([206, "<?xml"]);
 
   await page.getByRole("button", { name: "Replace link" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Replace link" }).click();
@@ -42,6 +45,8 @@ test("a channel preset is added, used by that channel's videos, edited and remov
   await expect(page.getByText("Preset saved")).toBeVisible();
   const [preset] = await json(page, "/api/presets");
   expect(preset).toMatchObject({ handle: "Andrej Karpathy", engine: null, model_id: null, pacing: { speech_speed: 2 } });
+  // The other settings weren't touched, so they still follow the defaults.
+  expect(Object.values(preset.pacing).filter((value) => value !== null)).toEqual([2]);
   expect((await json(page, "/api/videos/embed-off")).effective_pacing.speech_speed).toBe(2);
   expect((await json(page, "/api/videos/R3No-fFeiKs")).effective_pacing.speech_speed).toBe(1.25);
 
@@ -83,3 +88,18 @@ test("a part of Lucid can be hidden on this device", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Car Listen" })).toHaveCount(0);
   expect((await json(page, "/api/settings")).modules).toEqual({}); // other devices still show everything
 });
+
+for (const theme of ["dark", "light"]) {
+  test(`a monthly limit of $0 is said in words, ${theme}`, async ({ page }) => {
+    await page.addInitScript((value) => localStorage.setItem("lucid-theme", value), theme);
+    await page.route("**/api/settings", async (route) => {
+      const reply = await route.fetch();
+      await route.fulfill({ response: reply, json: { ...(await reply.json()), spent_micro_usd: 0, cap_micro_usd: 0 } });
+    });
+    await page.goto("/app/settings#usage");
+    await expect(page.locator("#spending")).toContainText("The limit is $0, so nothing that costs money starts.");
+    await expect(page.locator("#spending")).not.toContainText("NaN");
+    await expect(page.locator("#spending").getByRole("progressbar")).toHaveCount(0);
+    expect((await new AxeBuilder({ page }).include("#spending").analyze()).violations).toEqual([]);
+  });
+}

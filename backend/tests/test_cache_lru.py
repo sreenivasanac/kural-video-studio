@@ -3,10 +3,10 @@
 import pytest
 from paced import add_file, add_video, on_disk
 
-from lucid_core import cache, media, renders
+from lucid_core import cache, jobs, media, renders
 from lucid_core.db import read_session, write_session
 from lucid_core.errors import LucidError
-from lucid_core.models import Job, MediaArtifact
+from lucid_core.models import Job, MediaArtifact, User
 
 GB = 1024**3
 
@@ -131,10 +131,81 @@ def test_an_upload_makes_the_cache_shrink_back_under_the_cap(disk, api):
     assert not on_disk(loose)
 
 
-def test_a_two_hour_render_reserves_the_download_the_result_and_the_scratch(disk, api):
-    talk = add_video(duration_sec=7200)
-    renders.start(talk, "pace_mp4")
+def reserved(kind="pace_mp4") -> tuple[int, int]:
     with read_session() as session:
-        reserved = session.query(Job).one().reserved_disk_bytes
-    # 7200 s of source at 200 KB/s, then twice 5760 s of result at 140 KB/s.
-    assert reserved == 1_440_000_000 + 2 * 806_400_000
+        job = session.query(Job).filter_by(kind=kind).one()
+        return job.reserved_keep_bytes, job.reserved_disk_bytes
+
+
+def test_a_two_hour_render_reserves_the_download_the_result_and_the_scratch(disk, api):
+    media.get_settings().media_cache_max_gb = 40
+    renders.start(add_video(duration_sec=7200), "pace_mp4")
+    # 7200 s of source at 200 KB/s, and 7200 s of result at 140 KB/s: nobody has listened yet, and
+    # music would keep its speed. The pictures wait on the disk once more before they are joined.
+    assert reserved() == (1_440_000_000 + 1_008_000_000, 1_440_000_000 + 2 * 1_008_000_000)
+
+
+def test_a_part_of_a_talk_reserves_only_that_part(disk, api):
+    talk = add_video(silence_map={"pauses": [], "protected": [], "source": "vad"})
+    add_file(talk, "video", "upload")  # 80 s
+    chapter = {"chapter_start_sec": 10, "chapter_end_sec": 60, "speech_speed": 1.25}
+    api.post(f"/api/videos/{talk}/pace/render", json={"kind": "pace_mp4", "overrides": chapter})
+    keep, work = reserved()
+    assert keep == pytest.approx(40 * 140_000, rel=0.01) and work == 2 * keep
+
+
+def test_a_talk_of_unknown_length_reserves_the_largest_download(disk, api):
+    media.get_settings().media_cache_max_gb = 40
+    renders.start(add_video(duration_sec=0), "pace_mp4")
+    largest = media.get_settings().render_source_max_mb * 1024**2
+    assert reserved() == (largest, 2 * largest)
+
+
+def test_two_renders_cannot_both_be_promised_the_last_space(disk, api):
+    talks = [add_video(name, duration_sec=20) for name in "ab"]
+    for talk in talks:
+        add_file(talk, "audio", "upload", size=1000)
+    renders.start(talks[0], "car_m4a")
+    keep, _ = reserved("car_m4a")
+    media.get_settings().media_cache_max_gb = (2000 + 1.5 * keep) / GB
+    with pytest.raises(LucidError) as error:
+        renders.start(talks[1], "car_m4a")
+    assert error.value.code == "storage_full"
+    with write_session() as session:  # the first is over, and so is its claim
+        job = session.query(Job).one()
+        jobs._finish(session, job, "failed", "x", "x")
+    renders.start(talks[1], "car_m4a")
+
+
+def test_a_running_render_stops_when_the_disk_fills_up(disk, monkeypatch):
+    class Context:
+        def check_stopping(self): ...
+        def progress(self, *_): ...
+
+    tick = renders.Progress(Context()).step("Rendering", 0, 100)
+    tick(0.1)
+    disk.free = GB
+    monkeypatch.setattr(renders.time, "monotonic", lambda now=renders.time.monotonic(): now + 5)
+    with pytest.raises(LucidError) as error:
+        tick(0.2)
+    assert error.value.code == "storage_full"
+
+
+def test_purge_and_the_list_of_files_leave_other_people_alone(disk, api):
+    mine = add_file(add_video("mine"), "car_m4a", "rendered", size=100)
+    with write_session() as session:
+        stranger = User(email="other@example.test", password_hash="x")
+        session.add(stranger)
+        session.flush()
+        user_id = stranger.id
+    theirs = add_file(add_video("x", user_id=user_id), "car_m4a", "rendered", size=500)
+    pinned = add_file(add_video("y", user_id=user_id), "car_m4a", "rendered", size=70, pinned=True)
+    before = api.get("/api/settings/storage").json()
+    assert (before["used_bytes"], before["evictable_bytes"], before["artifact_count"]) == (
+        670,
+        100,
+        1,
+    )
+    assert (before["pinned"], before["pinned_bytes"]) == ([], 0)
+    api.post("/api/settings/storage/purge")
+    assert (on_disk(theirs), on_disk(pinned), on_disk(mine)) == (True, True, False)

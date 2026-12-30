@@ -18,7 +18,7 @@ const FRAME = 1 / 30;
 /** The fastest a file speeds up from one tick to the next, so a pause fades in instead of snapping. */
 const RAMP = 0.75;
 
-const nearest = (rates: number[], wanted: number) =>
+export const nearest = (rates: number[], wanted: number) =>
   rates.reduce((best, rate) => (Math.abs(rate - wanted) < Math.abs(best - wanted) ? rate : best), rates[0] ?? 1);
 const spans = (pairs: [number, number][]): Span[] => pairs.map(([from, to]) => [from / 1000, to / 1000]);
 
@@ -72,15 +72,18 @@ const ramp = (now: number, wanted: number) => Math.min(wanted, now + RAMP);
 
 /** Drives a file's player. Call it every tick while playing; `held` is true just after a person moved it. */
 export function driveFile(media: Pick<HTMLMediaElement, "currentTime" | "playbackRate">, plan: LivePlan, held: boolean) {
-  // Look one tick ahead: the pause has to be over before the words start, not one tick after.
+  // Look one tick ahead, but only to slow down: the pause has to be over before the words start, not one
+  // tick after. Speeding up or jumping early would cut into the last word before it.
   const ahead = media.currentTime + (media.playbackRate * TICK_MS.file) / 1000;
-  const next = paceAt(plan, ahead);
   if (held) {
     media.playbackRate = paceAt({ ...plan, cuts: [] }, ahead).rate;
     return;
   }
-  if (next.jump !== undefined) media.currentTime = next.jump;
-  media.playbackRate = next.jump === undefined ? ramp(media.playbackRate, next.rate) : next.rate;
+  const here = paceAt(plan, media.currentTime);
+  if (here.jump !== undefined) {
+    media.currentTime = here.jump;
+    media.playbackRate = here.rate;
+  } else media.playbackRate = ramp(media.playbackRate, Math.min(here.rate, paceAt(plan, ahead).rate));
 }
 
 /** How long the talk takes with this plan, between two moments of it. */

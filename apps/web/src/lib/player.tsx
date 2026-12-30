@@ -1,6 +1,6 @@
 import type { Artifact, TimeMap } from "@lucid/shared-types";
 import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
-import { driveFile, HOLD_MS, paceAt, TICK_MS, type LivePlan } from "./live-pace";
+import { driveFile, HOLD_MS, nearest, paceAt, TICK_MS, type LivePlan } from "./live-pace";
 import { useTheme } from "./theme";
 import { toOutput, toSource } from "./time-map";
 
@@ -124,7 +124,10 @@ export function YouTubePlayer({ videoId, title, ref, start, plan, onTime, onPlay
       },
     };
     function rate(wanted: number) {
-      if (player!.getPlaybackRate() !== wanted) player!.setPlaybackRate(wanted);
+      // Asked each time: which speeds there are can change once the video itself has loaded.
+      const offered = player!.getAvailablePlaybackRates();
+      const speed = offered.length ? nearest(offered, wanted) : wanted;
+      if (player!.getPlaybackRate() !== speed) player!.setPlaybackRate(speed);
     }
     /** Only ever undo a speed Lucid set: a person may have picked their own in YouTube's menu. */
     setRate.current = () => {

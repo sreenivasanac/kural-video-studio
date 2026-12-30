@@ -36,6 +36,7 @@ const SCREENS: Record<string, string> = {
   "pace-youtube": "/app/v/zjkBMFhNj_g?tab=summary",
   "pace-drawer": "/app/v/paced?tab=insights",
   "pace-x": "/app/v/on-x?tab=summary",
+  "pace-x-blocked": "/app/v/x-blocked?tab=summary",
   car: "/app/car",
   "settings-listening": "/app/settings#listening",
   "settings-writing": "/app/settings#writing",

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 import shutil
-import tempfile
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -216,9 +215,9 @@ class JobContext:
     provider_state: dict[str, Any] = field(default_factory=dict)
     stopping: threading.Event = field(default_factory=threading.Event)
 
-    def check_lease(self, session: Session) -> None:
+    def check_lease(self, session: Session) -> Job:
         """For the pipeline's own writes: call it first, inside the same transaction."""
-        jobs.own(session, self.job_id, self.worker_id)
+        return jobs.own(session, self.job_id, self.worker_id)
 
     def progress(self, percent: int, label: str, eta_sec: int | None = None) -> None:
         jobs.set_progress(self.job_id, self.worker_id, percent, label, eta_sec)
@@ -259,20 +258,22 @@ def _fetch_media(video: Video, folder: Path, context: JobContext) -> None:
         return
     context.progress(5, "Getting the video")
     try:
-        media.check_disk(get_settings().render_source_max_mb * 1024**2)
-        path = ytdlp.download_video(video.source_url or "", folder / "video")
-        staged = media.prepare_artifact(path)
-        try:
-            with write_session() as session:
-                context.check_lease(session)
-                media.record_artifact(session, video.user_id, video.id, staged, "fetched")
-        except BaseException:
-            staged.target.unlink(missing_ok=True)
-            raise
-    except LucidError:
+        renders.hold(context, *renders.source_space(video, True))
+        path = ytdlp.download_video(
+            video.source_url or "", folder / "video", lambda _: cache.check_floor()
+        )
+        renders.save(video, media.prepare_artifact(path), "fetched", context)
+    except LucidError as error:
         if video.platform == "x":
             raise
-        log.info("No playable copy of %s; the page links to YouTube instead", video.source_id)
+        log.info("No playable copy of %s (%s); the page links to it", video.source_id, error.code)
+        renders.hold(context, 0, 0)
+
+
+def _hear(video: Video, source: Path, duration: float, context: JobContext) -> None:
+    """Draw the sound and find its pauses, once for each file."""
+    _save_waveform(video.id, media.waveform(source), context)
+    _find_pauses(video, source, duration, context)
 
 
 def _run_engine(
@@ -298,10 +299,10 @@ def _run_engine(
         duration = artifact.duration_ms / 1000
     else:
         context.progress(10, "Getting the sound")
-        source = ytdlp.download_audio(url, folder / "audio")
+        renders.hold(context, 0, renders.source_space(video, False)[1])
+        source = ytdlp.download_audio(url, folder / "audio", lambda _: cache.check_floor())
         duration = media.probe(source)["duration_ms"] / 1000
-    _save_waveform(video.id, media.waveform(source), context)
-    _find_pauses(video, source, duration, context)
+        _hear(video, source, duration, context)
     if engine == "gemini-audio":
         return transcribe.gemini_audio(key, media_model(model), source, duration, folder, context)
     speech = media.speech_audio(source, folder / "speech.mp3")
@@ -428,6 +429,10 @@ def _read_talk(job: Job, video: Video, folder: Path, context: JobContext) -> Non
     model = find_model(job.params["model_id"])
     if job.kind == "ingest":
         _fetch_media(video, folder, context)
+    # Whichever way the words are read: captions and Gemini's link never open the file.
+    artifact = _artifact(video.id)
+    if artifact and not (video.silence_map and video.silence_map["source"] == "vad"):
+        _hear(video, media.artifact_path(artifact), artifact.duration_ms / 1000, context)
     if transcript is None or transcript.job_id != job.id:
         _transcribe(video, job.params["engines"], model, folder, context)
     with read_session() as session:
@@ -448,13 +453,10 @@ def run_job(job: Job, worker_id: str, stopping: threading.Event | None = None) -
         job.provider_state or {},
         stopping or threading.Event(),
     )
-    if job.kind in jobs.MEDIA:
-        # Beside the finished files: the space was checked there, and /tmp may be memory.
-        folder = cache.scratch_folder(job.id)
-        shutil.rmtree(folder, ignore_errors=True)
-        folder.mkdir(parents=True)
-    else:
-        folder = Path(tempfile.mkdtemp(prefix="lucid-"))
+    # Beside the finished files: the space was checked there, and /tmp may be memory.
+    folder = cache.scratch_folder(job.id)
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True)
     try:
         with read_session() as session:
             video = session.get_one(Video, job.video_id)
@@ -554,7 +556,8 @@ def _expire_metadata() -> None:
                 .values(
                     title=fresh.title,
                     channel=fresh.channel,
-                    channel_handle=fresh.handle,
+                    # The Data API doesn't give the handle, and it came from elsewhere, so it stays.
+                    channel_handle=fresh.handle or video.channel_handle,
                     description=fresh.description,
                     duration_sec=fresh.duration_sec,
                     embeddable=fresh.embeddable,

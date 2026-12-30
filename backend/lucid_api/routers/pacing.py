@@ -11,10 +11,11 @@ from sqlalchemy import select
 from lucid_api.routers.videos import get_video, load_video, own_video
 from lucid_api.schemas import JobOut, Lang, Overrides, Rendered, TimeMap, VideoOut
 from lucid_api.security import CurrentUser
-from lucid_core import jobs, renders
+from lucid_core import jobs, media, renders
 from lucid_core.db import read_session, write_session
 from lucid_core.errors import LucidError, not_found
 from lucid_core.models import MediaArtifact, Transcript, Video
+from lucid_core.settings_resolver import CHAPTER_FIELDS
 from lucid_pacing.config import PacingChange
 from lucid_pacing.planner import covers, map_chapters, to_output
 
@@ -77,9 +78,10 @@ def set_overrides(
         if body is not None:
             merged = {**(video.overrides_json or {}), **body.model_dump(exclude_unset=True)}
         kept = {name: value for name, value in merged.items() if value not in (None, "")}
-        start, end = kept.get("chapter_start_sec", 0), kept.get("chapter_end_sec")
-        if end is not None and end <= start:
-            raise LucidError(422, "bad_range", "The end has to come after the start.")
+        if body is not None and body.model_fields_set & set(CHAPTER_FIELDS):
+            renders.check_range(
+                kept.get("chapter_start_sec"), kept.get("chapter_end_sec"), video.duration_sec
+            )
         video.overrides_json = kept
     return get_video(video_id, user)
 
@@ -122,7 +124,7 @@ def car_episodes(user: CurrentUser) -> list[CarEpisode]:
             .join(Video, Video.id == MediaArtifact.video_id)
             .outerjoin(Transcript, Transcript.video_id == Video.id)
             .where(MediaArtifact.user_id == user.id, MediaArtifact.kind == "car_m4a")
-            .order_by(MediaArtifact.created_at.desc())
+            .order_by(*media.NEWEST)
         ).all()
     return [_episode(*row) for row in rows]
 

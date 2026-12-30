@@ -12,7 +12,7 @@ from world import YT_URL, fake_downloads, open_world
 
 from lucid_core import cache, jobs, media, pipeline, renders, ytdlp
 from lucid_core.db import read_session, write_session
-from lucid_core.models import Job, MediaArtifact, Video
+from lucid_core.models import Job, MediaArtifact, UsageLedger, Video
 from lucid_worker import __main__ as worker
 
 
@@ -328,3 +328,80 @@ def test_status_of_the_video_is_untouched_by_a_crashed_render(studio, clips, wor
     assert job_of(studio, video, "pace_mp4")["error_code"] == "internal"
     with read_session() as session:
         assert session.get_one(Video, video).status == "ready"
+
+
+def test_attaching_the_file_carries_on_with_the_render_and_pays_for_nothing(
+    studio, clips, work, monkeypatch
+):
+    """The talk is read already. Only its render waited for the file."""
+    video = add_video("T", duration_sec=6)
+    add_transcript(video)
+    fake_downloads(monkeypatch, clips, blocked=True)
+    for kind in ("car_m4a", "pace_mp4"):
+        studio.post(f"/api/videos/{video}/pace/render", json={"kind": kind})
+    work()
+    before = view(studio, video)["transcript"]
+    monkeypatch.setattr(pipeline, "available_providers", lambda _user: set())  # no key, no credit
+    sent = attach(studio, video, clips["video"])
+    assert sent.status_code == 202, sent.text
+    assert (sent.json()["video_id"], bool(sent.json()["job_id"])) == (video, True)
+    work()
+    page = view(studio, video)
+    assert page["car_m4a"] and page["paced_mp4"] and page["transcript"] == before
+    with read_session() as session:
+        assert session.query(UsageLedger).count() == 0
+        assert session.query(Job).filter(Job.kind.in_(jobs.READING)).count() == 0
+
+
+def test_a_sound_file_restarts_only_what_sound_is_enough_for(studio, clips, work, monkeypatch):
+    video = add_video("T", duration_sec=40)
+    add_transcript(video)
+    fake_downloads(monkeypatch, clips, blocked=True)
+    studio.post(f"/api/videos/{video}/pace/render", json={"kind": "pace_mp4"})
+    work()
+    attach(studio, video, clips["talk"])
+    work()
+    page = view(studio, video)
+    assert page["artifact"]["kind"] == "audio" and page["silence_map"]["source"] == "vad"
+    assert job_of(studio, video, "pace_mp4")["error_code"] == "needs_upload"
+
+
+def attach(api, video, clip):
+    data = clip.read_bytes()
+    body = {"name": clip.name, "size": len(data), "video_id": video}
+    url = f"/api/uploads/{api.post('/api/uploads/init', json=body).json()['upload_id']}"
+    api.put(f"{url}/chunk/0", content=data)
+    return api.post(f"{url}/complete", json={})
+
+
+def test_a_part_outside_the_talk_is_never_rendered_as_the_whole_of_it(
+    studio, clips, work, monkeypatch
+):
+    video = uploaded(clips["video"])
+    render = lambda video, **part: studio.post(  # noqa: E731
+        f"/api/videos/{video}/pace/render", json={"kind": "car_m4a", "overrides": part}
+    )
+    for start, end in ((8, 9), (3, 2), (0, 100)):
+        reply = render(video, chapter_start_sec=start, chapter_end_sec=end)
+        assert (reply.status_code, reply.json()["detail"]["code"]) == (422, "bad_range")
+    change = {"chapter_start_sec": 8, "chapter_end_sec": 9}
+    assert studio.patch(f"/api/videos/{video}/overrides", json=change).status_code == 422
+    # The site said 100 s, and the file turns out to have 40.
+    longer = add_video("fetched", duration_sec=100)
+    assert render(longer, chapter_start_sec=60, chapter_end_sec=90).status_code == 202
+    work()
+    assert job_of(studio, longer, "car_m4a")["error_code"] == "bad_range"
+    assert view(studio, longer)["car_m4a"] is None
+    assert view(studio, longer)["artifact"] is None  # nor is the wrong file kept
+
+
+def test_of_two_jobs_in_one_second_the_later_one_counts(studio):
+    video, user_id = add_video(), owner()
+    with write_session() as session:
+        for number, status in enumerate(["failed", "done", "queued"]):
+            session.add(
+                Job(id=f"{9 - number}", user_id=user_id, video_id=video, kind="car_m4a",
+                    status=status, created_at=1000)
+            )  # fmt: skip
+            session.flush()
+    assert job_of(studio, video, "car_m4a")["status"] == "queued"

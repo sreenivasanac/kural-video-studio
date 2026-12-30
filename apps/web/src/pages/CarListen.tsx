@@ -26,6 +26,8 @@ export default function CarListen({ cutOff = false, kept }: { cutOff?: boolean; 
   const [episodes, setEpisodes] = useState<CarEpisode[] | null>(null);
   const [feed, setFeed] = useState<Feed | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Saved here, and no longer on the server. */
+  const [onlyHere, setOnlyHere] = useState<string[]>([]);
   const [offline, setOffline] = useState(cutOff);
   const [saved, setSaved] = useState<Saved>(kept ?? {});
   const notify = useToast();
@@ -35,7 +37,9 @@ export default function CarListen({ cutOff = false, kept }: { cutOff?: boolean; 
     if (!cutOff) {
       try {
         const found = await api<CarEpisode[]>("GET", "/car/episodes");
-        setEpisodes(found);
+        const left = (await savedEpisodes().catch(() => [])).filter(({ id }) => !found.some((one) => one.id === id));
+        setOnlyHere(left.map(({ id }) => id));
+        setEpisodes([...found, ...left]);
         setOffline(false);
         // An extra: without it, being offline only hides the names of the episodes that aren't saved.
         rememberSeen(found).catch(() => {});
@@ -85,6 +89,7 @@ export default function CarListen({ cutOff = false, kept }: { cutOff?: boolean; 
       if (saved[episode.id] === true) {
         await removeEpisode(episode.id);
         put();
+        if (onlyHere.includes(episode.id)) setEpisodes((all) => all!.filter(({ id }) => id !== episode.id));
         return notify("Removed from this device");
       }
       put(0);
@@ -139,7 +144,7 @@ export default function CarListen({ cutOff = false, kept }: { cutOff?: boolean; 
       </main>
     );
   }
-  return <Player {...{ episodes, feed, offline, cutOff, saved }} onSave={canSave() ? save : null} onPin={pin} />;
+  return <Player {...{ episodes, feed, offline, cutOff, saved, onlyHere }} onSave={canSave() ? save : null} onPin={pin} />;
 }
 
 const Reconnect = () => <button className="btn" onClick={() => window.location.reload()}>Try again</button>;
@@ -150,12 +155,13 @@ type PlayerProps = {
   offline: boolean;
   cutOff: boolean;
   saved: Saved;
+  onlyHere: string[];
   /** Null when this browser can't keep files. */
   onSave: ((episode: CarEpisode) => void) | null;
   onPin: (episode: CarEpisode) => void;
 };
 
-function Player({ episodes, feed, offline, cutOff, saved, onSave, onPin }: PlayerProps) {
+function Player({ episodes, feed, offline, cutOff, saved, onlyHere, onSave, onPin }: PlayerProps) {
   const [params, setParams] = useSearchParams();
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
@@ -170,6 +176,7 @@ function Player({ episodes, feed, offline, cutOff, saved, onSave, onPin }: Playe
   useEffect(() => {
     setAt(Number(localStorage.getItem(placeKey(episode.id)) ?? 0));
     setBroken(false);
+    setPlaying(false); // the last player is gone, and says nothing about stopping
     if (wanted.current) void audio.current!.play().catch(() => {});
     wanted.current = false;
   }, [episode.id]);
@@ -197,7 +204,7 @@ function Player({ episodes, feed, offline, cutOff, saved, onSave, onPin }: Playe
   };
 
   const list = (
-    <Episodes {...{ episodes, episode, offline, saved, feed, can }} onOpen={open} />
+    <Episodes {...{ episodes, episode, offline, saved, onlyHere, feed, can }} onOpen={open} />
   );
   const transport = (
     <div className="transport">
@@ -231,11 +238,11 @@ function Player({ episodes, feed, offline, cutOff, saved, onSave, onPin }: Playe
       >
         <span className="num speed">{speed}x</span> Speed
       </button>
-      <button type="button" aria-pressed={kept === true} disabled={offline || !onSave || typeof kept === "number"} onClick={() => onSave?.(episode)}>
+      <button type="button" aria-pressed={kept === true} disabled={(offline && kept !== true) || !onSave || typeof kept === "number"} onClick={() => onSave?.(episode)}>
         {kept === true ? <Check size={22} strokeWidth={1.75} aria-hidden /> : <Download size={22} strokeWidth={1.75} aria-hidden />}
         {kept === true ? "Saved" : typeof kept === "number" ? <span>Saving <span className="num">{Math.round(kept * 100)}%</span></span> : "Save offline"}
       </button>
-      <button type="button" aria-pressed={episode.pinned} disabled={offline || !feed?.available} onClick={() => onPin(episode)}>
+      <button type="button" aria-pressed={episode.pinned} disabled={offline || !feed?.available || onlyHere.includes(episode.id)} onClick={() => onPin(episode)}>
         <Podcast size={22} strokeWidth={1.75} aria-hidden />
         {episode.pinned ? "In podcast" : "Add to podcast"}
       </button>
@@ -334,11 +341,12 @@ const useOnline = () =>
     () => navigator.onLine,
   );
 
-function Episodes({ episodes, episode, offline, saved, feed, can, onOpen }: {
+function Episodes({ episodes, episode, offline, saved, onlyHere, feed, can, onOpen }: {
   episodes: CarEpisode[];
   episode: CarEpisode;
   offline: boolean;
   saved: Saved;
+  onlyHere: string[];
   feed: Feed | null;
   can: (episode: CarEpisode) => boolean;
   onOpen: (episode: CarEpisode) => void;
@@ -358,7 +366,7 @@ function Episodes({ episodes, episode, offline, saved, feed, can, onOpen }: {
             <button type="button" className="ep" aria-current={one.id === episode.id ? "true" : undefined} disabled={!can(one)} onClick={() => onOpen(one)}>
               <span className="ep-text">
                 <b><Text lang={one.native_lang}>{one.title}</Text></b>
-                <span className="quiet">{can(one) ? one.speaker : "Not saved on this device"}</span>
+                <span className="quiet">{!can(one) ? "Not saved on this device" : onlyHere.includes(one.id) ? "Only on this device" : one.speaker}</span>
               </span>
               {!offline && saved[one.id] === true && (
                 <Tip text="Saved on this device"><Check size={17} strokeWidth={2} role="img" aria-label="Saved on this device" /></Tip>

@@ -2,7 +2,8 @@
 
 ffmpeg's `loudnorm` quietly switches to riding the volume when a quiet talk has loud peaks, and then
 misses the target. So the room above the peaks is worked out first: with enough of it loudnorm
-applies one steady gain, without it the same gain goes through a true-peak limiter.
+applies one steady gain, without it the same gain goes through a true-peak limiter. It can switch for
+other reasons too, so what it says it did is checked.
 """
 
 from __future__ import annotations
@@ -131,7 +132,7 @@ def render_m4a(
             measured, [*raw, *encode[:2]], length, lambda s: tick(0.7 + s * 0.15), encode[2:]
         )
         report |= {"method": "loudnorm", "pass_2": second}
-    else:
+    if report.get("pass_2", {}).get("normalization_type") != "linear":
         report |= {"method": "gain_and_limiter", "gain_db": round(gain, 2)}
         limited(gain, TARGET_TP)
     found = measure(target, length, lambda s: tick(0.85 + s * 0.15))

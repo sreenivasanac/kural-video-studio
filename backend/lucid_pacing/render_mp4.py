@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import subprocess
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 
 from lucid_pacing.audio import MARGIN_SEC, write_paced
@@ -17,26 +18,39 @@ from lucid_pacing.planner import Segment
 
 CHUNK_FRAMES = CHUNK_SEC * FPS
 MAX_HEIGHT = 720
+MIN_GAP_SEC = 0.012  # a 60 fps talk at 2x would otherwise need 120 pictures a second
 PICTURE_SHARE = 0.85  # of the time a render takes
 
 
-def _output_time(parts: list[Segment], begin: float, zero: float) -> str:
-    """An ffmpeg expression from a frame's time in the source to its time in the piece.
-    A frame inside a cut goes to the cut itself. Halving the list keeps the nesting shallow."""
+def _choose(parts: list[Segment], begin: float, now: str, value: Callable[[Segment], str]) -> str:
+    """An ffmpeg expression with `value` of the part a frame is in, or of the part before it when the
+    frame is inside a cut. `now` is the filter's name for the frame's time. Halving the list keeps
+    the nesting shallow."""
     if len(parts) > 1:
         half = len(parts) // 2
-        left = _output_time(parts[:half], begin, zero)
-        right = _output_time(parts[half:], begin, zero)
-        return f"if(lt(T,{parts[half].src_start - begin:.6f}),{left},{right})"
-    part = parts[0]
-    inside = f"min(T,{part.src_end - begin:.6f})-{part.src_start - begin:.6f}"
-    return f"{part.out_start - zero:.6f}+({inside})/{part.rate:.9f}"
+        left = _choose(parts[:half], begin, now, value)
+        right = _choose(parts[half:], begin, now, value)
+        return f"if(lt({now},{parts[half].src_start - begin:.6f}),{left},{right})"
+    return value(parts[0])
 
 
 def _filter(parts: list[Segment], begin: float, first: int) -> str:
+    """Each frame that is kept moves to its exact moment. On a steady grid every picture would be up
+    to half a frame away from its sound, on top of what stretching does to the sound."""
+
+    def kept(part: Segment) -> str:
+        # The last part runs on: the encoder stops at the end of the piece.
+        end = part.src_end + (MARGIN_SEC if part is parts[-1] else 0)
+        return f"between(t,{part.src_start - begin - 1e-4:.6f},{end - begin - 1e-4:.6f})"
+
+    def moved(part: Segment) -> str:
+        start = part.out_start - first / FPS
+        return f"{start:.6f}+(T-{part.src_start - begin:.6f})/{part.rate:.9f}"
+
     return (
-        f"[0:v:0]settb=1/90000,setpts='({_output_time(parts, begin, first / FPS)})/TB',"
-        f"fps={FPS}:start_time=0:round=near,"
+        f"[0:v:0]settb=1/90000,select='{_choose(parts, begin, 't', kept)}',"
+        f"setpts='max(0,{_choose(parts, begin, 'T', moved)})/TB',"
+        f"select='isnan(prev_selected_t)+gte(t-prev_selected_t,{MIN_GAP_SEC})',"
         f"scale=-2:'trunc(min({MAX_HEIGHT},ih)/2)*2',format=yuv420p,"
         "tpad=stop_mode=clone:stop=-1[out]"
     )
@@ -59,15 +73,20 @@ def _encode_pictures(source: Path, segments: list[Segment], scratch: Path, tick:
         run(
             ["-ss", f"{begin:.6f}", "-t", f"{to_sec - begin + MARGIN_SEC:.6f}",
              "-i", f"file:{source}", filter_flag(), str(script), "-map", "[out]", "-an",
-             "-frames:v", str(last - first), "-c:v", "libx264", "-preset", "veryfast",
-             "-crf", "23", "-pix_fmt", "yuv420p", "-video_track_timescale", "90000",
+             "-t", f"{(last - first) / FPS:.6f}", "-fps_mode", "vfr", "-enc_time_base", "1:90000",
+             # Without frames that lean on later ones, pieces join without reordering.
+             "-c:v", "libx264", "-preset", "veryfast", "-bf", "0", "-crf", "23",
+             "-pix_fmt", "yuv420p", "-video_track_timescale", "90000",
              str(scratch / name)],
             (last - first) / FPS,
             lambda share, a=first, n=last - first: tick((a + share * n) / total),
         )  # fmt: skip
-        names.append(name)
+        names.append((name, (last - first) / FPS))
     listing = scratch / "pieces.txt"
-    listing.write_text("".join(f"file '{name}'\n" for name in names))
+    listing.write_text(
+        # "inpoint 0": a piece whose first picture comes a moment in must not be moved up to it.
+        "".join(f"file '{name}'\ninpoint 0\nduration {length:.6f}\n" for name, length in names)
+    )
     return listing
 
 

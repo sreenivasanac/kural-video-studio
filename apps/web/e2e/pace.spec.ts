@@ -111,6 +111,15 @@ test("nothing is promised that a player can't do", async ({ page }) => {
   await expect(row(page, "Natural Pace")).toContainText("Live pacing isn't available on X embeds");
   await expect(row(page, "Natural Pace").getByRole("button", { name: "Upload the file" })).toBeVisible();
   await expect(row(page, "Faster video").getByRole("button", { name: "Render Faster MP4" })).toBeVisible();
+  // The same for a post that was never read. Its length isn't known, so none is shown.
+  await page.goto("/app/v/x-blocked?tab=summary");
+  await expect(row(page, "Natural Pace")).toContainText("Live pacing isn't available on X embeds");
+  await expect(row(page, "Natural Pace").getByRole("button", { name: "Upload the file" })).toBeVisible();
+  await expect(row(page, "Faster video").getByRole("button", { name: "Render Faster MP4" })).toBeEnabled();
+  await expect(page.locator(".pace")).not.toContainText("0:00");
+  await page.goto("/app/v/private");
+  await expect(page.getByRole("button", { name: "Delete video" })).toBeVisible();
+  await expect(page.locator(".pace")).toHaveCount(0);
 });
 
 test("a preset and the drawer change this video only, last through a reload, and reset", async ({ page }) => {
@@ -137,4 +146,18 @@ test("a preset and the drawer change this video only, last through a reload, and
   await drawer.getByRole("button", { name: "Reset to default" }).click();
   await expect(speed).toHaveAttribute("aria-valuetext", "1.25x");
   await expect(drawer.getByRole("button", { name: "Reset to default" })).toBeDisabled();
+  // Nor does the old wish come back when the text box is left again.
+  const focus = drawer.getByLabel("What insights should focus on");
+  await expect(focus).toHaveValue("");
+  await focus.focus();
+  await page.keyboard.press("Tab");
+  // Reset straight from the text box: leaving it saves, and the reset still comes last.
+  await focus.fill("Only the verses");
+  await focus.blur();
+  await expect(drawer.getByRole("button", { name: "Reset to default" })).toBeEnabled();
+  await focus.fill("Only the chants");
+  await drawer.getByRole("button", { name: "Reset to default" }).click();
+  await expect(drawer.getByRole("button", { name: "Reset to default" })).toBeDisabled();
+  await expect(focus).toHaveValue("");
+  expect((await (await page.request.get("/api/videos/worst-case")).json()).overrides.focus ?? null).toBeNull();
 });

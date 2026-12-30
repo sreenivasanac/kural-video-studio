@@ -54,11 +54,9 @@ test("the main controls are large, and the lock screen's buttons work", async ({
 
 test("a saved episode survives a reload without a connection, and signing out removes it", async ({ page, context }) => {
   await page.goto("/app/car");
-  await page.evaluate(() => navigator.serviceWorker.ready.then(() => {}));
   await page.getByRole("button", { name: "Save offline" }).click();
   await expect(page.getByRole("button", { name: "Saved", exact: true })).toBeVisible();
-  await expect.poll(() => page.evaluate(async () => (await caches.keys()).some((name) => name.endsWith("-ready")))).toBe(true);
-
+  // "Saved" has to be true at once: nothing here waits for the app's own files.
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByText("You're offline. Saved episodes still play.")).toBeVisible();
@@ -84,4 +82,32 @@ test("a saved episode survives a reload without a connection, and signing out re
   // Signed out for real is never mistaken for offline.
   await page.goto("/app/car");
   await expect(page).toHaveURL(/\/login\?next=%2Fapp%2Fcar/);
+});
+
+test("an episode that only this device still has can be played and removed", async ({ page }) => {
+  await page.goto("/app/car");
+  await page.getByRole("button", { name: "Save offline" }).click();
+  await expect(page.getByRole("button", { name: "Saved", exact: true })).toBeVisible();
+  // The server made room by deleting its copy.
+  await page.route("**/api/car/episodes", (route) => route.fulfill({ json: [] }));
+  await page.reload();
+  await page.getByRole("button", { name: "Episodes" }).click();
+  await expect(page.getByRole("dialog", { name: "Episodes" })).toContainText("Only on this device");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "In podcast" })).toBeDisabled();
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await expect.poll(() => page.locator("audio").evaluate((audio: HTMLAudioElement) => audio.currentTime)).toBeGreaterThan(0.3);
+  await page.getByRole("button", { name: "Saved", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "No Car Audio episodes yet" })).toBeVisible();
+  expect(await page.evaluate(async () => (await (await caches.open("lucid-car-audio-v1")).keys()).length)).toBe(0);
+});
+
+test("a saved episode can be removed without a connection", async ({ page, context }) => {
+  await page.goto("/app/car");
+  await page.getByRole("button", { name: "Save offline" }).click();
+  await expect(page.getByRole("button", { name: "Saved", exact: true })).toBeVisible();
+  await context.setOffline(true);
+  await page.reload();
+  await page.getByRole("button", { name: "Saved", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "You're offline" })).toBeVisible();
 });

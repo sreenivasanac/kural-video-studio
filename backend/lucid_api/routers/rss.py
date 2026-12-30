@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Response
+import re
+
+from fastapi import APIRouter, Request, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
@@ -52,9 +54,24 @@ def _owner(token: str) -> str:
 
 @router.head("/rss/{token}.xml", include_in_schema=False)
 @router.get("/rss/{token}.xml", include_in_schema=False)
-def feed(token: str) -> Response:
+def feed(token: str, request: Request) -> Response:
     body = rss.feed_xml(_owner(token), token)
-    return Response(body, media_type="application/rss+xml; charset=utf-8", headers=PRIVATE)
+    headers = {**PRIVATE, "Accept-Ranges": "bytes"}
+    status = 200
+    asked = re.fullmatch(r"bytes=(\d*)-(\d*)", request.headers.get("range", ""))
+    # The feed may have changed since the first part, so "If-Range" gets all of it.
+    if asked and any(asked.groups()) and "if-range" not in request.headers:
+        first, last = asked.groups()
+        size = len(body)
+        start = int(first) if first else max(0, size - int(last))
+        end = min(int(last), size - 1) if first and last else size - 1
+        if start > end:
+            return Response(
+                status_code=416, headers={**headers, "Content-Range": f"bytes */{size}"}
+            )
+        headers["Content-Range"] = f"bytes {start}-{end}/{size}"
+        status, body = 206, body[start : end + 1]
+    return Response(body, status, headers, "application/rss+xml; charset=utf-8")
 
 
 @router.head("/rss/{token}/media/{artifact_id}.m4a", include_in_schema=False)

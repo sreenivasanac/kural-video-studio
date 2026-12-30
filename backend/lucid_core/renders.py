@@ -29,6 +29,8 @@ MB = 1024**2
 # Bytes per second of talk, on the generous side: refusing early beats stopping half-way.
 SOURCE_VIDEO, SOURCE_AUDIO = 200_000, 20_000
 MADE_VIDEO, MADE_AUDIO, RAW_SOUND = 140_000, 8_500, 96_000
+LENGTH_SLACK = 5  # seconds a site's idea of the length may be off from the file's
+MADE_KIND = {"pace_mp4": "paced_mp4", "car_m4a": "car_m4a"}
 WAITING_TO_SHOW_ETA = 3  # seconds of work before the first guess
 LABELS = {
     "pace_map": "Finding the pauses",
@@ -41,7 +43,7 @@ BLOCKED = {"blocked", "fetch_failed", "region_blocked", "too_large", "age_restri
 class Context(Protocol):
     """The part of a running job these steps need."""
 
-    def check_lease(self, session: Session) -> None: ...
+    def check_lease(self, session: Session) -> Job: ...
     def progress(self, percent: int, label: str, eta_sec: int | None = None) -> None: ...
     def check_stopping(self) -> None: ...
 
@@ -57,16 +59,54 @@ def silence_map(session: Session, video: Video) -> dict[str, Any] | None:
 # Asking for one ---------------------------------------------------------------------------------
 
 
-def _space(kind: str, seconds: float, speed: float, has_source: bool) -> tuple[int, int]:
-    """(bytes kept afterwards, bytes needed while working)"""
-    out = seconds / speed
-    made = {"pace_map": 0, "pace_mp4": MADE_VIDEO, "car_m4a": MADE_AUDIO}[kind] * out
-    scratch = {"pace_map": 0, "pace_mp4": made, "car_m4a": RAW_SOUND * out}[kind]
-    source = 0.0
-    if not has_source:
-        rate = SOURCE_VIDEO if kind == "pace_mp4" else SOURCE_AUDIO
-        source = min(seconds * rate, get_settings().render_source_max_mb * MB)
-    return int(made + source), int(made + source + scratch)
+def _whole(video: Video, kind: str) -> bool:
+    """Audio of an X post is rarely offered on its own, and the page can play the video anyway."""
+    return kind == "pace_mp4" or video.platform == "x"
+
+
+def source_space(video: Video, whole: bool) -> tuple[int, int]:
+    """(bytes that stay, bytes needed on the way) for fetching the talk. Without a known length it
+    could be as large as a fetched file may be."""
+    size = get_settings().render_source_max_mb * MB
+    if video.duration_sec:
+        size = min(video.duration_sec * (SOURCE_VIDEO if whole else SOURCE_AUDIO), size)
+    # Picture and sound arrive as two files and are then joined into a third.
+    return size, size * 2 if whole else size
+
+
+def _render_space(
+    kind: str, seconds: float, heard: dict[str, Any] | None, pacing: PacingConfig
+) -> tuple[int, int]:
+    """(bytes of the finished file, bytes needed beside it)"""
+    if kind == "pace_map" or not seconds:
+        return 0, 0
+    if not (heard and heard["source"] == "vad"):
+        # Until someone has listened, all of it may be music, which keeps its own speed.
+        speed = 1.0 if pacing.keep_music else pacing.speech_speed
+        heard, pacing = None, pacing.model_copy(update={"speech_speed": speed})
+    segments = plan(seconds, heard, pacing)
+    out = segments[-1].out_end if segments else 0
+    if kind == "pace_mp4":
+        return int(MADE_VIDEO * out), int(MADE_VIDEO * out)
+    return int(MADE_AUDIO * out), int(RAW_SOUND * out)
+
+
+def check_range(start_sec: float | None, end_sec: float | None, seconds: float) -> None:
+    """Refuse a part that isn't in the talk. `seconds` is 0 when its length isn't known yet."""
+    start = start_sec or 0
+    if end_sec is not None and end_sec <= start:
+        raise LucidError(422, "bad_range", "The end has to come after the start.")
+    if seconds and (start >= seconds or (end_sec or 0) > seconds + LENGTH_SLACK):
+        raise LucidError(
+            422, "bad_range", "That part is outside the talk. Pick the part again in Tune pacing."
+        )
+
+
+def hold(context: Context, keep_bytes: int, work_bytes: int) -> None:
+    """Reserve space for the running job, in place of what it held."""
+    with write_session() as session:
+        files = cache.reserve(session, context.check_lease(session), keep_bytes, work_bytes)
+    cache.delete_files(files)
 
 
 def start(video_id: str, kind: str, change: PacingChange | None = None) -> Job:
@@ -85,13 +125,35 @@ def start(video_id: str, kind: str, change: PacingChange | None = None) -> Job:
             update=change.model_dump(exclude_unset=True, exclude_none=True) if change else {}
         )
         seconds = source.duration_ms / 1000 if source else video.duration_sec
-        keep, work = _space(kind, seconds, pacing.speech_speed, source is not None)
-        job = jobs.enqueue_media(session, video, kind, {"pacing": pacing.model_dump()}, work)
-        # After queueing, so this video's own files are in use and stay. Its reservation counts
-        # as promised space by now.
-        files = cache.make_room(session, keep, 0)
+        if kind != "pace_map":
+            check_range(pacing.chapter_start_sec, pacing.chapter_end_sec, seconds)
+        made, scratch = _render_space(kind, seconds, video.silence_map, pacing)
+        fetched, fetching = (0, 0) if source else source_space(video, _whole(video, kind))
+        # A file made before is replaced, and until then it counts as used.
+        old = media.rendered_artifact(session, video_id, MADE_KIND[kind]) if made else None
+        keep = fetched + made - (old.size_bytes if old else 0)
+        job = jobs.enqueue_media(session, video, kind, {"pacing": pacing.model_dump()})
+        files = cache.reserve(session, job, keep, max(fetching, fetched + made + scratch))
     cache.delete_files(files)
     return job
+
+
+def source_attached(video_id: str, has_picture: bool) -> Job | None:
+    """Someone gave Lucid the file of a talk it has read already. Carry on with what was waiting for
+    it, or else find its pauses. All of it is free, and none of it may lose the file."""
+    with read_session() as session:
+        newest = [jobs.newest(session, video_id, (kind,)) for kind in jobs.MEDIA]
+    kinds = [job.kind for job in newest if job and job.error_code == "needs_upload"]
+    if not has_picture:
+        kinds = [kind for kind in kinds if kind != "pace_mp4"]
+    first = None
+    for kind in kinds or ["pace_map"]:
+        try:
+            job = start(video_id, kind)
+            first = first or job
+        except LucidError as error:
+            log.info("%s of %s not started: %s", kind, video_id, error.code)
+    return first
 
 
 # Doing it ---------------------------------------------------------------------------------------
@@ -99,7 +161,7 @@ def start(video_id: str, kind: str, change: PacingChange | None = None) -> Job:
 
 class Progress:
     """Turns steps from 0 to 1 into the job's progress, at most once a second. It is also where a
-    render finds out that someone pressed Stop or the worker is shutting down."""
+    render finds out that someone pressed Stop, the worker is shutting down or the disk is full."""
 
     def __init__(self, context: Context) -> None:
         self.context = context
@@ -118,6 +180,7 @@ class Progress:
             if clock - self.wrote < 1:
                 return
             self.wrote = clock
+            cache.check_floor()
             percent = round(low + (high - low) * min(1, max(0, share)))
             spent = clock - began
             if (percent, label) != self.shown or clock - self.sent >= 5:
@@ -137,7 +200,9 @@ def listen(video: Video, source: Path, seconds: float, context: Context, tick: A
         session.execute(update(Video).where(Video.id == video.id).values(silence_map=found))
 
 
-def _source(video: Video, kind: str, folder: Path, context: Context, show: Progress) -> Any:
+def _source(
+    video: Video, kind: str, pacing: PacingConfig, folder: Path, context: Context, show: Progress
+) -> MediaArtifact:
     """The talk's file, fetched and kept when it isn't here yet."""
     need_video = kind == "pace_mp4"
     with read_session() as session:
@@ -147,8 +212,7 @@ def _source(video: Video, kind: str, folder: Path, context: Context, show: Progr
     if not video.source_url:
         raise LucidError(422, "needs_upload", "Upload the video file first.")
     show.context.progress(1, "Getting the video" if need_video else "Getting the sound")
-    # Audio of an X post is rarely offered on its own, and the page can play the video anyway.
-    whole = need_video or video.platform == "x"
+    whole = _whole(video, kind)
     fetch = ytdlp.download_video if whole else ytdlp.download_audio
     tick = show.step("Getting the video" if whole else "Getting the sound", 1, 20)
     try:
@@ -157,16 +221,32 @@ def _source(video: Video, kind: str, folder: Path, context: Context, show: Progr
         if error.code in BLOCKED:
             raise LucidError(422, "needs_upload", error.message) from error
         raise
-    return _save(video, media.prepare_artifact(path), "fetched", context)
+    staged = media.prepare_artifact(path)
+    try:
+        seconds = staged.duration_ms / 1000
+        if kind != "pace_map":
+            check_range(pacing.chapter_start_sec, pacing.chapter_end_sec, seconds)
+        # Now the length is certain, and so is the space the render itself needs.
+        after = _render_space(kind, seconds, video.silence_map, pacing)
+    except BaseException:
+        staged.target.unlink(missing_ok=True)
+        raise
+    return save(video, staged, "fetched", context, after)
 
 
-def _save(
-    video: Video, staged: media.StagedArtifact, origin: str, context: Context, **more: Any
+def save(
+    video: Video,
+    staged: media.StagedArtifact,
+    origin: str,
+    context: Context,
+    after: tuple[int, int] = (0, 0),
+    **more: Any,
 ) -> MediaArtifact:
-    """Record a finished file. A render replaces the one made with earlier settings."""
+    """Record a finished file, if its real size fits. A render replaces the one made with earlier
+    settings. `after` is what the job has yet to make: (finished file, scratch beside it)."""
     try:
         with write_session() as session:
-            context.check_lease(session)
+            job = context.check_lease(session)
             old = []
             if origin == "rendered":
                 old = session.scalars(
@@ -177,19 +257,24 @@ def _save(
             if staged.kind == "car_m4a":
                 # New episodes go to the podcast feed. One taken out of it stays out.
                 more["pinned"] = all(row.pinned for row in old)
+            made, scratch = after
+            grown = staged.size_bytes - sum(row.size_bytes for row in old)
+            files = cache.reserve(session, job, grown + made, made + scratch)
+            job.reserved_keep_bytes = made  # this file is about to count as used
             for row in old:
                 session.delete(row)
             row = media.record_artifact(session, video.user_id, video.id, staged, origin, **more)
     except BaseException:
         staged.target.unlink(missing_ok=True)
         raise
-    cache.delete_files([row.file_path for row in old])
+    cache.delete_files([*files, *(row.file_path for row in old)])
     return row
 
 
 def run(job: Job, video: Video, folder: Path, context: Context) -> None:
     show = Progress(context)
-    source = _source(video, job.kind, folder, context, show)
+    pacing = PacingConfig(**job.params["pacing"])
+    source = _source(video, job.kind, pacing, folder, context, show)
     path, seconds = media.artifact_path(source), source.duration_ms / 1000
     label = LABELS[job.kind]
     try:
@@ -206,7 +291,6 @@ def run(job: Job, video: Video, folder: Path, context: Context) -> None:
             return
         with read_session() as session:
             heard = session.get_one(Video, video.id).silence_map
-        pacing = PacingConfig(**job.params["pacing"])
         segments = plan(seconds, heard, pacing)
         tick = show.step(label, 35, 99, timed=True)
         if job.kind == "pace_mp4":
@@ -217,7 +301,7 @@ def run(job: Job, video: Video, folder: Path, context: Context) -> None:
         log.warning("%s of %s failed: %s", job.kind, video.id, error)
         raise LucidError(500, "render_failed", _explain(error)) from error
     staged, more = made
-    _save(
+    save(
         video, staged, "rendered", context,
         time_map_json=time_map(seconds, segments), pacing_json=pacing.model_dump(), **more,
     )  # fmt: skip

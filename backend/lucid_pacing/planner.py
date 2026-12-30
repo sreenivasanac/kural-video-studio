@@ -1,6 +1,6 @@
 """Which parts of a talk are kept, how fast each plays, and where every moment ends up.
 
-Times are seconds. Every part ends on a frame of the finished 30 fps video, so sound and picture
+Times are seconds. Every part ends on a step of 1/30 s in the finished file, so sound and picture
 are cut at the same instant and can't drift apart, however long the talk is.
 """
 
@@ -60,10 +60,11 @@ def cuts(silence_map: dict[str, Any] | None, config: PacingConfig) -> list[Span]
 def plan(
     duration: float, silence_map: dict[str, Any] | None, config: PacingConfig
 ) -> list[Segment]:
-    begin = min(config.chapter_start_sec or 0, duration)
-    until = min(config.chapter_end_sec or duration, duration)
+    begin = config.chapter_start_sec or 0
+    until = duration if config.chapter_end_sec is None else min(config.chapter_end_sec, duration)
     if until <= begin:
-        begin, until = 0, duration
+        # Never the whole talk instead: a part is often all that someone meant to publish.
+        raise ValueError(f"Nothing from {begin} to {until} s in a talk of {duration} s")
 
     kept: list[Span] = []
     at = begin
@@ -140,6 +141,8 @@ def map_chapters(
 ) -> list[tuple[str, float]]:
     """(title, ms in the talk) to (title, ms in the finished file). When only part of the talk was
     rendered, the chapter it begins in keeps its name."""
+    if not mapping["segments"]:
+        return []
     begin = mapping["segments"][0]["src_start_ms"]
     earlier = [name for name, at in chapters if at <= begin]
     marks = [(earlier[-1], 0.0)] if earlier else []

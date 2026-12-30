@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, literal_column, select, update
 from sqlalchemy.orm import Session
 
 from lucid_core import budget, media
@@ -65,18 +65,21 @@ def _check_free(session: Session, video_id: str, kinds: tuple[str, ...]) -> None
         raise LucidError(409, "busy", "Lucid is already working on this video.", job_id=busy.id)
 
 
-def enqueue_media(
-    session: Session, video: Video, kind: str, params: dict[str, Any], disk_bytes: int
-) -> Job:
-    """Queue free work on the video's sound or picture, holding the disk space it needs."""
-    _check_free(session, video.id, (kind,))
-    job = Job(
-        user_id=video.user_id,
-        video_id=video.id,
-        kind=kind,
-        params=params,
-        reserved_disk_bytes=disk_bytes,
+def newest(session: Session, video_id: str, kinds: tuple[str, ...]) -> Job | None:
+    """The clock only counts whole seconds, and a retry can follow within one, so rows made in the
+    same second are told apart by their order in the table."""
+    return session.scalar(
+        select(Job)
+        .where(Job.video_id == video_id, Job.kind.in_(kinds))
+        .order_by(Job.created_at.desc(), literal_column("jobs.rowid").desc())
+        .limit(1)
     )
+
+
+def enqueue_media(session: Session, video: Video, kind: str, params: dict[str, Any]) -> Job:
+    """Queue free work on the video's sound or picture. The caller reserves the space it needs."""
+    _check_free(session, video.id, (kind,))
+    job = Job(user_id=video.user_id, video_id=video.id, kind=kind, params=params)
     session.add(job)
     session.flush()
     add_event(session, job)
@@ -270,6 +273,7 @@ def _finish(
     """Close the job and settle its reservation at what it really cost."""
     job.status, job.lease_expires_at, job.claimed_by = status, None, None
     job.error_code, job.error_message, job.eta_sec = code, message, None
+    job.reserved_keep_bytes = job.reserved_disk_bytes = 0
     if status == "done":
         job.progress_pct, job.stage_label = 100, "Ready"
     if job.kind in MEDIA:
@@ -293,12 +297,7 @@ def overview_written(video_id: str) -> None:
     """Someone asked for the overview that a failed job still owed, so nothing is left to retry.
     A job that failed earlier, before its own transcript, stays failed."""
     with write_session() as session:
-        job = session.scalar(
-            select(Job)
-            .where(Job.video_id == video_id, Job.kind.in_(READING))
-            .order_by(Job.created_at.desc())
-            .limit(1)
-        )
+        job = newest(session, video_id, READING)
         transcript = session.get(Transcript, video_id)
         if job and job.status == "failed" and transcript and transcript.job_id == job.id:
             _finish(session, job, "done")

@@ -15,13 +15,14 @@ from lucid_core import llm
 from lucid_core.db import read_session, write_session
 from lucid_core.errors import LucidError, not_found
 from lucid_core.models import ChannelPreset
-from lucid_pacing.config import PacingConfig
+from lucid_core.settings_resolver import CHAPTER_FIELDS
+from lucid_pacing.config import PacingChange
 
 router = APIRouter(prefix="/api/presets", tags=["presets"])
 
 
 class PresetIn(BaseModel):
-    name: str = Field(min_length=1, max_length=100)
+    name: str = Field("", max_length=100, description="Empty shows the handle")
     handle: str = Field(
         min_length=1,
         max_length=100,
@@ -30,7 +31,9 @@ class PresetIn(BaseModel):
     )
     native_lang: Lang | None = None
     keyterms: list[Annotated[str, Field(min_length=1, max_length=64)]] = Field([], max_length=50)
-    pacing: PacingConfig | None = Field(None, description="Null uses your default pacing")
+    pacing: PacingChange | None = Field(
+        None, description="Only the settings that differ from your default pacing"
+    )
     focus: str = Field("", max_length=300)
     model_id: str | None = None
     engine: Engine | None = None
@@ -47,7 +50,7 @@ def _out(row: ChannelPreset) -> PresetOut:
         handle=row.channel,
         native_lang=row.native_lang,
         keyterms=row.keyterms,
-        pacing=PacingConfig(**row.pacing) if row.pacing else None,
+        pacing=PacingChange(**row.pacing) if row.pacing else None,
         focus=row.focus,
         model_id=row.model_id,
         engine=row.engine,
@@ -74,7 +77,13 @@ def _write(session: Session, row: ChannelPreset, body: PresetIn) -> None:
         llm.find_model(body.model_id)
     row.channel, row.name = handle, body.name.strip()
     row.native_lang, row.keyterms, row.focus = body.native_lang, body.keyterms, body.focus
-    row.pacing = body.pacing.model_dump() if body.pacing else None
+    # Only what was chosen: a value filled in here would hide the person's own default.
+    own = (
+        body.pacing.model_dump(exclude_none=True, exclude=set(CHAPTER_FIELDS))
+        if body.pacing
+        else {}
+    )
+    row.pacing = own or None
     row.model_id, row.engine = body.model_id, body.engine if body.engine != "auto" else None
 
 

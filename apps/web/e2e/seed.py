@@ -173,6 +173,10 @@ def main():
         for video_id, (code, message) in failures.items():
             add(session, owner, video_id, title=f"A {video_id} video", status="failed",
                 error_code=code, error_message=message)  # fmt: skip
+        # Lucid couldn't fetch it, so it has no transcript, file or length.
+        add(session, owner, "x-blocked", title="A post Lucid couldn't open", platform="x", source_id="2136144985380864079",
+            source_url="https://x.com/GoogleDeepMind/status/2136144985380864079", duration_sec=0, status="failed",
+            error_code="blocked", error_message="X blocked this server from downloading the video.")  # fmt: skip
         add(session, owner, "working", title="A video being read", status="working")
         session.add(
             Job(id="job-working", user_id=owner, video_id="working", kind="ingest", status="running",

@@ -355,8 +355,8 @@ def get_video(video_id: str, user: CurrentUser) -> VideoOut:
         artifact = media.source_artifact(session, video_id)
         paced_mp4 = media.rendered_artifact(session, video_id, "paced_mp4")
         car_m4a = media.rendered_artifact(session, video_id, "car_m4a")
-        job = _newest_job(session, video_id, jobs.READING)
-        render_jobs = [_newest_job(session, video_id, (kind,)) for kind in jobs.MEDIA]
+        job = jobs.newest(session, video_id, jobs.READING)
+        render_jobs = [jobs.newest(session, video_id, (kind,)) for kind in jobs.MEDIA]
         choices = settings_resolver.for_video(session, video)
         silence_map = renders.silence_map(session, video)
     summary = analysis.latest(video_id, "summary", "")
@@ -388,15 +388,6 @@ def get_video(video_id: str, user: CurrentUser) -> VideoOut:
         render_jobs=[JobOut(**jobs.job_payload(row)) for row in render_jobs if row],
         paced_mp4=_rendered(paced_mp4),
         car_m4a=_rendered(car_m4a),
-    )
-
-
-def _newest_job(session: Session, video_id: str, kinds: tuple[str, ...]) -> Job | None:
-    return session.scalar(
-        select(Job)
-        .where(Job.video_id == video_id, Job.kind.in_(kinds))
-        .order_by(Job.created_at.desc())
-        .limit(1)
     )
 
 

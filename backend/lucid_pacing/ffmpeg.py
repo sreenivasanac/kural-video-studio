@@ -8,7 +8,7 @@ import tempfile
 from collections.abc import Callable
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import IO, Any
 
 from lucid_pacing.process import run_watched
 
@@ -49,6 +49,27 @@ def run(args: list[str], length: float, tick: Tick) -> str:
     if done.returncode:
         raise RenderError(done.stderr[-600:])
     return done.stderr
+
+
+def stream(args: list[str], sink: IO[bytes], tick: Callable[[int], None]) -> None:
+    """Run ffmpeg and pass what it makes on to `sink`. `tick` hears how many bytes that is so far."""
+    sent = 0
+    with tempfile.TemporaryFile() as errors:
+        process = subprocess.Popen([*BASE, *args, "pipe:1"], stdout=subprocess.PIPE, stderr=errors)
+        assert process.stdout
+        try:
+            while data := process.stdout.read(256 * 1024):
+                sink.write(data)
+                sent += len(data)
+                tick(sent)
+            process.wait()
+        finally:
+            process.kill()
+            process.wait()
+            process.stdout.close()
+        if process.returncode:
+            errors.seek(0)
+            raise RenderError(errors.read().decode(errors="replace")[-600:])
 
 
 def probe(path: Path) -> dict[str, Any]:

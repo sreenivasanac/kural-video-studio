@@ -26,6 +26,8 @@ type Props = {
   onStop: (job: Job) => void;
   onUpload: () => void;
 };
+/** Lucid doesn't know how long a talk is until it could look at it once. */
+const lengthLabel = (video: Video, sec: number) => (video.duration_sec ? clock(sec) : undefined);
 type Row = { name: string; detail: ReactNode; length?: string; act?: ReactNode; bad?: boolean; job?: Job };
 
 /** Every version of the talk is a row with its length. Picking a row plays it. */
@@ -33,7 +35,7 @@ export function PaceShelf(props: Props) {
   const { video, version, modules, onVersion, onPreset, onTune } = props;
   const pacing = video.effective_pacing;
   const rows: (Row & { id: string; can: boolean })[] = [
-    { id: "original", name: "Original", detail: "As it was recorded", length: clock(video.duration_sec), can: true },
+    { id: "original", name: "Original", detail: "As it was recorded", length: lengthLabel(video, video.duration_sec), can: true },
   ];
   if (modules.pace) rows.push({ id: "live", ...liveRow(props) });
   if (modules.files) {
@@ -100,9 +102,11 @@ function working({ connected, onStop }: Props, job: Job): Pick<Row, "detail" | "
 }
 
 /** What went wrong, and the one thing that fixes it. */
-function broken({ onUpload }: Props, job: Job, again: () => void): Pick<Row, "detail" | "act" | "bad"> {
+function broken({ video, onUpload }: Props, job: Job, again: () => void): Pick<Row, "detail" | "act" | "bad"> {
   let act = <button className="btn sm" onClick={again}>Try again</button>;
-  if (job.error_code === "needs_upload" || job.error_code === "sound_only") {
+  // The file may have been added since.
+  const here = job.kind === "pace_mp4" ? video.artifact?.kind === "video" : video.artifact;
+  if (job.error_code === "needs_upload" && !here) {
     act = <button className="btn sm" onClick={onUpload}>Upload the file</button>;
   }
   if (job.error_code === "storage_full") act = <Link className="btn sm" to="/app/settings#storage">Open Storage</Link>;
@@ -134,7 +138,7 @@ function liveRow(props: Props): Row & { can: boolean } {
   if (!map.music_analyzed) detail += ". Timed from the words alone, so chanting and music may be skipped too";
   return {
     name, can: true, detail,
-    length: clock(playedLength(video.duration_sec, map, video.effective_pacing, surface, rates)),
+    length: lengthLabel(video, playedLength(video.duration_sec, map, video.effective_pacing, surface, rates)),
     act: map.music_analyzed ? null : <button className="btn sm" onClick={onAnalyze}>Analyze the sound</button>,
   };
 }
@@ -150,12 +154,13 @@ function fileRow(props: Props, kind: RenderKind): Row {
   const { name, empty, render } = FILES[kind];
   const file = kind === "pace_mp4" ? video.paced_mp4 : video.car_m4a;
   const job = renders.find((one) => one.kind === kind);
+  const length = lengthLabel(video, renderedLength(video.duration_sec, video.silence_map, video.effective_pacing));
   const made = file ? clock(file.duration_ms / 1000) : undefined;
   if (job && isActive(job)) return { name, length: made, ...working(props, job) };
   if (job?.status === "failed") return { name, length: made, ...broken(props, job, () => onRender(kind)) };
   if (!file) {
     return {
-      name, detail: empty, length: `~${clock(renderedLength(video.duration_sec, video.silence_map, video.effective_pacing))}`,
+      name, detail: empty, length: length && `~${length}`,
       act: <button className="btn sm" onClick={() => onRender(kind)}>{render}</button>,
     };
   }

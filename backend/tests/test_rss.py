@@ -11,7 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 from hypothesis import given
 from hypothesis import strategies as st
-from paced import add_file, add_video
+from paced import add_file, add_video, owner
 
 from lucid_core import cache, db, media, rss
 from lucid_core.db import write_session
@@ -48,6 +48,7 @@ def test_the_feed_lists_pinned_episodes_without_a_cookie(api, app_client):
     root = ET.fromstring(reply.content)
     assert root.get("version") == "2.0" and root.findtext(f"channel/{ITUNES}block") == "Yes"
     [item] = items(reply)
+    assert root.find(f"channel/{ITUNES}category").get("text") == "Education"
     assert item.findtext("title") == "Verse 11 & <பாசுரம்>"
     assert item.findtext(f"{ITUNES}duration") == "80"
     enclosure = item.find("enclosure")
@@ -81,6 +82,29 @@ def test_an_episode_can_be_read_in_parts(app_client, episode, asked, status, bod
         assert reply.headers["cache-control"] == "private, no-store"
 
 
+def test_the_feed_itself_can_be_read_in_parts(api, app_client, episode):
+    """Apple's check of a feed asks for the first bytes and wants a 206."""
+    path = path_of(api)
+    whole = app_client.get(path).content
+    size = len(whole)
+    for asked, body, first in (
+        ("bytes=0-1", whole[:2], 0),
+        ("bytes=10-", whole[10:], 10),
+        ("bytes=-5", whole[-5:], size - 5),
+        ("bytes=5-999999", whole[5:], 5),
+    ):
+        reply = app_client.get(path, headers={"Range": asked})
+        assert (reply.status_code, reply.content) == (206, body)
+        assert reply.headers["content-range"] == f"bytes {first}-{first + len(body) - 1}/{size}"
+        assert reply.headers["content-type"].startswith("application/rss+xml")
+    for asked in (f"bytes={size}-", "bytes=-0"):
+        reply = app_client.get(path, headers={"Range": asked})
+        assert (reply.status_code, reply.headers["content-range"]) == (416, f"bytes */{size}")
+    for headers in ({"Range": "lines=1-2"}, {"Range": "bytes=0-1", "If-Range": '"old"'}):
+        reply = app_client.get(path, headers=headers)
+        assert (reply.status_code, reply.content) == (200, whole)
+
+
 def test_head_says_how_long_an_episode_is(app_client, episode):
     reply = app_client.head(episode[0])
     assert (reply.status_code, reply.content) == (200, b"")
@@ -104,7 +128,7 @@ def test_unpinning_takes_an_episode_out_and_purging_removes_it(api, app_client, 
     assert items(app_client.get(path_of(api))) == []
     assert app_client.get(episode[0]).status_code == 404
     api.patch(f"/api/artifacts/{episode[1]}", json={"pinned": True})
-    cache.purge()
+    cache.purge(owner())
     assert len(items(app_client.get(path_of(api)))) == 1
 
 

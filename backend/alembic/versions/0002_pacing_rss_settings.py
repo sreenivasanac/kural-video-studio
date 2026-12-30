@@ -44,6 +44,7 @@ ADDED = {
     "jobs": [
         sa.Column("eta_sec", sa.Integer()),
         sa.Column("reserved_disk_bytes", sa.Integer(), nullable=False, server_default="0"),
+        sa.Column("reserved_keep_bytes", sa.Integer(), nullable=False, server_default="0"),
     ],
 }
 
@@ -52,14 +53,9 @@ def upgrade() -> None:
     for table, columns in ADDED.items():
         for column in columns:
             op.add_column(table, column)
-    # A file someone attached to a YouTube or X link is an upload too. When a link has both, its
-    # rows can't be told apart, so both are protected.
-    op.execute(
-        "UPDATE media_artifacts SET last_accessed_at = created_at, origin = CASE WHEN EXISTS ("
-        "SELECT 1 FROM videos v WHERE v.id = media_artifacts.video_id AND v.platform = 'upload') "
-        "OR EXISTS (SELECT 1 FROM upload_sessions u WHERE u.video_id = media_artifacts.video_id "
-        "AND u.status = 'complete') THEN 'upload' ELSE 'fetched' END"
-    )
+    # A file on a YouTube or X link was either fetched or attached by a person, and nothing left in
+    # the database says which: finished uploads are forgotten after a day. So all of them are kept.
+    op.execute("UPDATE media_artifacts SET last_accessed_at = created_at, origin = 'upload'")
     op.create_table(
         "rss_feeds",
         sa.Column("user_id", sa.String(length=32), nullable=False),

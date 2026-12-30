@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -29,35 +30,41 @@ def pauses_every(seconds, step=2.0, length=0.8):
 
 @pytest.fixture(scope="module")
 def talk(tmp_path_factory):
-    # 0.3 s into a two-second beat whose pauses run from 1.0 to 1.8, so never inside a cut.
-    return make_talk(tmp_path_factory.mktemp("clips") / "talk.mp4", 64, [16.3, 32.3, 46.3, 62.3])
+    return make_talk(tmp_path_factory.mktemp("clips") / "talk.mp4", 64, MARKS)
 
 
-def test_sound_and_picture_stay_within_20_ms_across_many_pieces(talk, tmp_path, monkeypatch):
+# 0.3 s or more into a two-second beat whose pauses run from 1.0 to 1.8, so never inside a cut. Each
+# is on another frame of the second and just before it, so the flash is sure to begin on that frame.
+MARKS = [(4 * k + 9 / 30 + k % 12 / 30) - 0.0005 for k in range(1, 16)]
+
+
+@pytest.mark.parametrize("speed", [1.2, 1.25, 1.5, 2])
+def test_sound_and_picture_stay_within_20_ms_across_many_pieces(talk, tmp_path, monkeypatch, speed):
     # 211 frames is no whole number of AAC frames, so padding at a join would show up as drift.
     monkeypatch.setattr(mp4, "CHUNK_FRAMES", 211)
-    segments = plan(64, pauses_every(64), PacingConfig())
+    segments = plan(64, pauses_every(64), PacingConfig(speech_speed=speed))
     out = tmp_path / "out.mp4"
     seen: list[float] = []
     mp4.render_mp4(talk, segments, tmp_path, out, seen.append)
 
     mapping = time_map(64, segments)
-    assert segments[-1].last_frame > 211 * 4
-    for mark in (16.3, 32.3, 46.3, 62.3):
+    assert segments[-1].last_frame > 211 * 3
+    for mark in MARKS:
         expected = to_output(mapping, mark * 1000) / 1000
-        assert abs(heard_at(out, expected, 0.4) - expected) <= 0.020
-        assert abs(seen_at(out, expected, 0.4) - expected) <= 0.020
+        heard, seen_flash = heard_at(out, expected, 0.4), seen_at(out, expected, 0.4)
+        assert abs(heard - expected) <= 0.020
+        assert abs(seen_flash - expected) <= 0.020
+        assert abs(heard - seen_flash) <= 0.020
 
     streams = {s["codec_type"]: s for s in tools.probe(out)["streams"]}
     video, audio = streams["video"], streams["audio"]
     assert (video["codec_name"], video["pix_fmt"]) == ("h264", "yuv420p")
     assert (audio["codec_name"], audio["profile"], audio["sample_rate"]) == ("aac", "LC", "48000")
-    assert int(video["nb_frames"]) == segments[-1].last_frame
     assert out.read_bytes().index(b"moov") < out.read_bytes().index(b"mdat")
     assert seen == sorted(seen) and seen[-1] == pytest.approx(1)
 
 
-def test_every_frame_is_one_thirtieth_after_the_last(talk, tmp_path, monkeypatch):
+def test_pictures_run_on_across_cuts_and_pieces(talk, tmp_path, monkeypatch):
     monkeypatch.setattr(mp4, "CHUNK_FRAMES", 100)
     segments = plan(20, pauses_every(20), PacingConfig())
     out = tmp_path / "out.mp4"
@@ -68,8 +75,10 @@ def test_every_frame_is_one_thirtieth_after_the_last(talk, tmp_path, monkeypatch
         capture_output=True, text=True,
     ).stdout.split()  # fmt: skip
     times = [float(line.strip(",")) for line in listed]
-    assert len(times) == segments[-1].last_frame
-    assert all(abs(at - n / 30) < 0.001 for n, at in enumerate(times))
+    gaps = [b - a for a, b in pairwise(times)]
+    # 30 pictures a second at 1.25x are 27 ms apart. One may be dropped at a cut, or fall beside it.
+    assert min(gaps) > 0 and max(gaps) < 0.061
+    assert times[0] < 0.03 and times[-1] == pytest.approx(segments[-1].out_end, abs=0.06)
 
 
 def test_a_big_picture_comes_out_at_720p(tmp_path):
@@ -122,12 +131,23 @@ def test_car_audio_of_a_quiet_talk_with_loud_peaks(tmp_path):
     check_car_audio(tmp_path / "car.m4a", segments, made)
 
 
+def test_loudnorm_giving_up_on_a_steady_gain_is_noticed(tmp_path):
+    """It also does so for a short steady sound, with all the room above the peaks it needs."""
+    ffmpeg("-f", "lavfi", "-i", "sine=frequency=300:duration=12:sample_rate=48000",
+           str(tmp_path / "tone.wav"))  # fmt: skip
+    segments = plan(12, None, PacingConfig(speech_speed=1))
+    made = render_m4a(tmp_path / "tone.wav", segments, tmp_path, tmp_path / "car.m4a", STILL)
+    check_car_audio(tmp_path / "car.m4a", segments, made)
+
+
 def check_car_audio(path, segments, made):
     found = measure(path, 1, STILL)
     assert found == made.loudness
     assert -17 <= found.lufs <= -15 and found.true_peak <= -1
     if made.report["method"] == "loudnorm":
         assert made.report["pass_2"]["normalization_type"] == "linear"
+    else:
+        assert made.report["method"] == "gain_and_limiter"
     audio = tools.probe(path)["streams"][0]
     assert (audio["codec_name"], audio["profile"]) == ("aac", "LC")
     assert (audio["sample_rate"], audio["channels"]) == ("48000", 1)

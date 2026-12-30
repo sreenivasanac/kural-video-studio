@@ -118,6 +118,13 @@ function PresetForm({ preset, onClose, onSaved }: { preset: Preset; onClose: () 
   const { models, settings } = useModels();
   const writers = models.filter((model) => model.kind !== "voice" && (model.available || model.id === draft.model_id));
   const put = (change: Partial<Preset>) => setDraft((now) => ({ ...now, ...change }));
+  // Only what was changed is kept, so the rest goes on following the defaults.
+  const own = Object.fromEntries(Object.entries(draft.pacing ?? {}).filter(([, value]) => value !== null)) as Partial<Pacing>;
+  const pacing = settings && { ...settings.pacing, ...own };
+  const pace = (next: Pacing) => {
+    const changed = Object.entries(next).filter(([key, value]) => value !== pacing![key as keyof Pacing]);
+    put({ pacing: { ...own, ...Object.fromEntries(changed) } });
+  };
   async function save(event: FormEvent) {
     event.preventDefault();
     const { id: presetId, ...body } = { ...draft, keyterms: terms.split(",").map((term) => term.trim()).filter(Boolean) };
@@ -144,11 +151,11 @@ function PresetForm({ preset, onClose, onSaved }: { preset: Preset; onClose: () 
         {problem && <p className="bad" role="alert">{problem}</p>}
         <div className="stack">
           <label className="lbl" htmlFor={`${id}-handle`}>Channel</label>
-          <input id={`${id}-handle`} className="inp" autoCapitalize="off" spellCheck={false} placeholder="@vedantany" value={draft.handle} onChange={(event) => put({ handle: event.target.value })} />
+          <input id={`${id}-handle`} className="inp" autoCapitalize="off" spellCheck={false} maxLength={100} placeholder="@vedantany" value={draft.handle} onChange={(event) => put({ handle: event.target.value })} />
         </div>
         <div className="stack">
           <label className="lbl" htmlFor={`${id}-name`}>Name</label>
-          <input id={`${id}-name`} className="inp" placeholder="Vedanta talks" value={draft.name} onChange={(event) => put({ name: event.target.value })} />
+          <input id={`${id}-name`} className="inp" maxLength={100} placeholder="Vedanta talks" value={draft.name} onChange={(event) => put({ name: event.target.value })} />
         </div>
         <div className="stack">
           <span className="lbl">Language mixed into the talks</span>
@@ -183,11 +190,11 @@ function PresetForm({ preset, onClose, onSaved }: { preset: Preset; onClose: () 
         </div>
         <SwitchRow
           label="Its own pacing"
-          hint="Otherwise these talks follow your defaults"
+          hint="What you don't change here follows your defaults"
           checked={Boolean(draft.pacing)}
-          onChange={(own) => put({ pacing: own ? (preset.pacing ?? settings?.pacing ?? null) : null })}
+          onChange={(own) => put({ pacing: own ? (preset.pacing ?? {}) : null })}
         />
-        {draft.pacing && <PacingFields value={draft.pacing} onChange={(pacing) => put({ pacing })} />}
+        {draft.pacing && pacing && <PacingFields value={pacing} onChange={pace} />}
         <div className="stack">
           <label className="lbl" htmlFor={`${id}-focus`}>What insights should focus on</label>
           <textarea id={`${id}-focus`} className="inp area" rows={3} maxLength={300} value={draft.focus} onChange={(event) => put({ focus: event.target.value })} />
@@ -228,7 +235,7 @@ export function Prompts() {
           {PROMPTS.map(({ key, label, hint }) => (
             <div className="stack" key={key}>
               <label className="lbl" htmlFor={`${id}-${key}`}>{label}</label>
-              <textarea id={`${id}-${key}`} className="inp area" rows={3} maxLength={2000} placeholder={hint} value={now[key]} onChange={(event) => setDraft({ ...now, [key]: event.target.value })} />
+              <textarea id={`${id}-${key}`} className="inp area" rows={3} maxLength={600} placeholder={hint} value={now[key]} onChange={(event) => setDraft({ ...now, [key]: event.target.value })} />
             </div>
           ))}
           {problem && <p className="bad" role="alert">{problem}</p>}

@@ -9,6 +9,7 @@ const SAVED = "saved";
 /** The titles seen last time online, so an episode that isn't here can be named instead of missing. */
 const SEEN = "seen";
 const OWNER = "lucid-offline-owner";
+const SHELL_WAIT_MS = 30_000;
 
 const address = (id: string) => `/api/artifacts/${id}/stream`;
 export const canSave = () => "caches" in window && "indexedDB" in window && "serviceWorker" in navigator;
@@ -65,7 +66,20 @@ export async function offlineEpisodes(): Promise<CarEpisode[]> {
   return [...known, ...saved.filter((one) => !known.includes(one))];
 }
 
+/** public/sw.js marks its copy of the app like this once it is complete. */
+const hasShell = async () => (await caches.keys()).some((name) => name.startsWith("lucid-shell-") && name.endsWith("-ready"));
+
+/** Without the app's own files there is no page to play the sound on, so they have to be here first. */
+async function keepShell() {
+  if (!import.meta.env.PROD || (await hasShell())) return;
+  void startOffline().catch(() => {}); // the first try may have failed when the app opened
+  for (const until = Date.now() + SHELL_WAIT_MS; !(await hasShell()); await new Promise((next) => setTimeout(next, 250))) {
+    if (Date.now() > until) throw new Error("Lucid couldn't save its own page, so this wouldn't open without a connection. Try saving it again.");
+  }
+}
+
 export async function saveEpisode(episode: CarEpisode, onProgress: (share: number) => void) {
+  await keepShell();
   const reply = await fetch(address(episode.id)).catch(() => {
     throw new ApiError(0, { code: "offline", message: "The connection dropped. Try saving it again." });
   });

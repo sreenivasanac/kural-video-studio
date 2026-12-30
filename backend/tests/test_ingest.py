@@ -206,10 +206,10 @@ def test_embed_disabled_video_gets_its_own_copy(studio, web, work):
 
 
 def test_a_full_disk_only_costs_the_copy(studio, web, work, monkeypatch):
-    def full(_bytes):
-        raise LucidError(507, "disk_full", "The server is low on space.")
-
-    monkeypatch.setattr(pipeline.media, "check_disk", full)
+    # Less than twice the talk's 180 MB, which joining picture and sound can need.
+    usage = type("Usage", (), {"free": 300 * 1024**2})
+    monkeypatch.setattr(pipeline.media.shutil, "disk_usage", lambda _path: usage)
+    pipeline.get_settings().disk_free_floor_gb = 0
     web.on("GET", f"{YT_API}/videos", video_item(status__embeddable=False))
     video_id = ingest(studio).json()["video_id"]
     work()
@@ -508,7 +508,11 @@ def test_gemini_windows_accept_absolute_and_window_relative_times():
         {"start": "1:00", "text": "back"},
     ]
     assert [s["start"] for s in transcribe.window_segments(messy, 0, 600)] == [540, 540]
-    clip = [{"start": "0:00", "text": "a"}, {"start": "8:20", "text": "b"}, {"start": "16:41", "text": "c"}]
+    clip = [
+        {"start": "0:00", "text": "a"},
+        {"start": "8:20", "text": "b"},
+        {"start": "16:41", "text": "c"},
+    ]
     assert [s["start"] for s in transcribe.window_segments(clip, 1000, 2000, relative=True)] == [
         1000,
         1500,
@@ -659,7 +663,7 @@ def test_reclaimed_sarvam_job_does_not_need_the_download_again(
 def test_short_talk_uses_sarvams_direct_call(studio, web, work, clips, monkeypatch):
     from lucid_core import media, ytdlp
 
-    def short(_url, folder):
+    def short(_url, folder, _tick):
         folder.mkdir(parents=True)
         return media.speech_audio(clips["talk"], folder / "short.mp3", 0, 20)
 
@@ -944,3 +948,34 @@ def test_expire_metadata_retries_temporary_error_and_handles_bad_oembed(studio, 
     pipeline.prune()
     with read_session() as session:
         assert session.get(Video, video_id).metadata_expires_at is None
+
+
+def test_a_saved_copy_is_listened_to_however_its_words_were_read(
+    studio, web, work, clips, monkeypatch
+):
+    """Captions never open the file, but its pauses and waveform still come from the sound."""
+    from lucid_core import ytdlp
+
+    events = [
+        {"tStartMs": at * 1000, "dDurationMs": 900, "segs": [{"utf8": f"word{at}"}]}
+        for at in range(6)
+    ]
+    monkeypatch.setattr(ytdlp, "captions", lambda *_: ("en", json.dumps({"events": events})))
+    web.on("GET", f"{YT_API}/videos", video_item(status__embeddable=False))
+    video_id = ingest(studio, engine="captions").json()["video_id"]
+    work()
+    video = studio.get(f"/api/videos/{video_id}").json()
+    assert (video["status"], video["transcript"]["engine"]) == ("ready", "captions")
+    assert video["silence_map"]["source"] == "vad" and video["waveform"]["source"] == "audio"
+
+
+def test_refreshing_the_title_keeps_the_handle_that_presets_match_on(studio, web):
+    video_id = ingest(studio).json()["video_id"]
+    with write_session() as session:
+        video = session.get(Video, video_id)
+        video.metadata_expires_at, video.channel_handle = 1, "@channel"
+    web.on("GET", f"{YT_API}/videos", video_item("A new title"))
+    pipeline.prune()
+    with read_session() as session:
+        video = session.get(Video, video_id)
+        assert (video.title, video.channel_handle) == ("A new title", "@channel")

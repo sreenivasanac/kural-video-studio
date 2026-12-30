@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, literal_column, select, update
 from sqlalchemy.orm import Session
 
 from lucid_core.config import get_settings
@@ -23,6 +23,8 @@ BARS = 140
 _RATE = 8000
 _FRAME = 400  # 50 ms
 PAUSE_SEC = 0.6
+# Two files can be saved within one second of the clock.
+NEWEST = (MediaArtifact.created_at.desc(), literal_column("media_artifacts.rowid").desc())
 # What browsers can play, by ffprobe container and then codec.
 _CONTAINERS = {
     "mov": ("mp4", "mp4"),
@@ -177,7 +179,7 @@ def source_artifact(
     return session.scalar(
         select(MediaArtifact)
         .where(MediaArtifact.video_id == video_id, MediaArtifact.kind.in_(kinds))
-        .order_by(MediaArtifact.created_at.desc())
+        .order_by(*NEWEST)
         .limit(1)
     )
 
@@ -186,7 +188,7 @@ def rendered_artifact(session: Session, video_id: str, kind: str) -> MediaArtifa
     return session.scalar(
         select(MediaArtifact)
         .where(MediaArtifact.video_id == video_id, MediaArtifact.kind == kind)
-        .order_by(MediaArtifact.created_at.desc())
+        .order_by(*NEWEST)
         .limit(1)
     )
 

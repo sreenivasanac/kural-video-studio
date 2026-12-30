@@ -6,7 +6,7 @@ import hashlib
 import math
 import shutil
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import APIRouter, Request
 from fastapi.concurrency import run_in_threadpool
@@ -17,11 +17,11 @@ from sqlalchemy.orm import Session
 from lucid_api.routers.videos import ConfirmedMax, IngestOut, own_video, pick_engine, pick_model
 from lucid_api.schemas import Engine
 from lucid_api.security import CurrentUser
-from lucid_core import cache, jobs, media, pipeline, settings_resolver
+from lucid_core import cache, jobs, media, pipeline, renders, settings_resolver
 from lucid_core.config import get_settings
 from lucid_core.db import read_session, write_session
 from lucid_core.errors import LucidError, not_found
-from lucid_core.models import MediaArtifact, UploadSession, Video, new_id, now
+from lucid_core.models import MediaArtifact, Transcript, UploadSession, Video, new_id, now
 
 router = APIRouter(prefix="/api", tags=["media"])
 MB = 1024**2
@@ -214,6 +214,9 @@ def _finish_upload(row: UploadSession, body: CompleteIn, user_id: str) -> Ingest
 
     with read_session() as session:
         target_video = own_video(session, row.video_id, user_id) if row.video_id else None
+        known = target_video is not None and session.get(Transcript, target_video.id) is not None
+    if target_video and known and target_video.status == "ready" and not target_video.error_code:
+        return _attach(row, target_video, joined, checksum, facts)
     title = target_video.title if target_video else Path(row.original_name).stem
     channel = target_video.channel if target_video else ""
     handle = target_video.channel_handle if target_video else ""
@@ -259,6 +262,25 @@ def _finish_upload(row: UploadSession, body: CompleteIn, user_id: str) -> Ingest
         staged.target.unlink(missing_ok=True)
         raise
     return IngestOut(video_id=video.id, job_id=job.id, duplicate=False)
+
+
+def _attach(
+    row: UploadSession, video: Video, joined: Path, checksum: str, facts: dict[str, Any]
+) -> IngestOut:
+    """The file of a talk that is read already: only playing and rendering it waited for this, so
+    nothing is paid for and the transcript stays."""
+    staged = media.prepare_artifact(joined, checksum, facts)
+    try:
+        with write_session() as session:
+            video = own_video(session, video.id, video.user_id)
+            media.record_artifact(session, video.user_id, video.id, staged, "upload")
+            video.silence_map = None
+            session.get_one(UploadSession, row.id).status = "complete"
+    except BaseException:
+        staged.target.unlink(missing_ok=True)
+        raise
+    job = renders.source_attached(video.id, facts["kind"] == "video")
+    return IngestOut(video_id=video.id, job_id=job.id if job else None, duplicate=False)
 
 
 @router.delete("/uploads/{upload_id}", status_code=204)

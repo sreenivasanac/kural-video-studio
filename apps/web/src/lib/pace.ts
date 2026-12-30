@@ -13,7 +13,7 @@ export const PRESETS: { id: string; label: string; pacing: Partial<Pacing> }[] =
 export const presetOf = (pacing: Pacing) =>
   PRESETS.find(({ pacing: p }) => Object.entries(p).every(([key, value]) => pacing[key as keyof Pacing] === value))?.id ?? null;
 
-/** How long the rendered file will be, in seconds. An estimate: the file ends on a whole frame. */
+/** How long the rendered file will be, in seconds. An estimate: the file ends on a step of 1/30 s. */
 export function renderedLength(durationSec: number, map: SilenceMap | null, pacing: Pacing) {
   const plan = {
     speech: pacing.speech_speed, pause: 1, jumpFrom: 0, cuts: cuts(map, pacing),

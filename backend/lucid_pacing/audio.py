@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-import shutil
 from collections.abc import Iterator
 from pathlib import Path
 from typing import IO
 
 from lucid_pacing.config import CHUNK_SEC, FPS, SAMPLE_RATE
-from lucid_pacing.ffmpeg import Tick, filter_flag, run
+from lucid_pacing.ffmpeg import Tick, filter_flag, stream
 from lucid_pacing.planner import Segment
 
 PER_FRAME = SAMPLE_RATE // FPS  # whole samples in one frame of video, so both cut at one instant
@@ -56,21 +55,21 @@ def _filter(group: list[Segment], begin: float) -> str:
 def write_paced(
     source: Path, segments: list[Segment], channels: int, scratch: Path, sink: IO[bytes], tick: Tick
 ) -> None:
-    """Send the paced sound to `sink` as raw 16-bit samples, a few minutes at a time."""
-    script, piece = scratch / "sound.txt", scratch / "sound.pcm"
+    """Send the paced sound to `sink` as raw 16-bit samples. None of it is put on the disk on the way:
+    a talk without pauses is one part, and two hours of samples are over a gigabyte."""
+    script = scratch / "sound.txt"
     total = segments[-1].out_end
     for group in _groups(segments):
         begin = max(0.0, group[0].src_start - MARGIN_SEC)
         script.write_text(_filter(group, begin))
         done, length = group[0].out_start, group[-1].out_end - group[0].out_start
-        run(
+        stream(
             ["-ss", f"{begin:.6f}", "-t", f"{group[-1].src_end - begin + MARGIN_SEC:.6f}",
              "-i", f"file:{source}", filter_flag(), str(script), "-map", "[out]",
-             "-ac", str(channels), "-ar", str(SAMPLE_RATE), "-f", "s16le", str(piece)],
-            length,
-            lambda share, done=done, length=length: tick((done + share * length) / total),
+             "-ac", str(channels), "-ar", str(SAMPLE_RATE), "-f", "s16le"],
+            sink,
+            lambda sent, done=done, length=length: tick(
+                (done + min(length, sent / (2 * channels * SAMPLE_RATE))) / total
+            ),
         )  # fmt: skip
-        with piece.open("rb") as samples:
-            shutil.copyfileobj(samples, sink, 1024 * 1024)
-        piece.unlink()
         tick((done + length) / total)
