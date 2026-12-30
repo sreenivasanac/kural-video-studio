@@ -21,7 +21,7 @@ from lucid_core import cache, jobs, media, pipeline, renders, settings_resolver
 from lucid_core.config import get_settings
 from lucid_core.db import read_session, write_session
 from lucid_core.errors import LucidError, not_found
-from lucid_core.models import MediaArtifact, Transcript, UploadSession, Video, new_id, now
+from lucid_core.models import MediaArtifact, UploadSession, Video, new_id, now
 
 router = APIRouter(prefix="/api", tags=["media"])
 MB = 1024**2
@@ -66,6 +66,11 @@ class CompleteIn(BaseModel):
     model_id: str | None = None
     engine: Engine = "auto"
     confirmed_max_micro_usd: ConfirmedMax = None
+    read: bool = Field(
+        False,
+        description="For the file of a video already here: read the talk in it, which can cost money. "
+        "Otherwise the file is only played and rendered. A new video is always read.",
+    )
 
 
 def _chunk_length(row: UploadSession, index: int) -> int:
@@ -214,8 +219,7 @@ def _finish_upload(row: UploadSession, body: CompleteIn, user_id: str) -> Ingest
 
     with read_session() as session:
         target_video = own_video(session, row.video_id, user_id) if row.video_id else None
-        known = target_video is not None and session.get(Transcript, target_video.id) is not None
-    if target_video and known and target_video.status == "ready" and not target_video.error_code:
+    if target_video and not body.read:
         return _attach(row, target_video, joined, checksum, facts)
     title = target_video.title if target_video else Path(row.original_name).stem
     channel = target_video.channel if target_video else ""
@@ -267,8 +271,8 @@ def _finish_upload(row: UploadSession, body: CompleteIn, user_id: str) -> Ingest
 def _attach(
     row: UploadSession, video: Video, joined: Path, checksum: str, facts: dict[str, Any]
 ) -> IngestOut:
-    """The file of a talk that is read already: only playing and rendering it waited for this, so
-    nothing is paid for and the transcript stays."""
+    """Only playing and rendering the talk waited for this file, so nothing is paid for, and what was
+    read of it, or went wrong with that, stays as it is."""
     staged = media.prepare_artifact(joined, checksum, facts)
     try:
         with write_session() as session:

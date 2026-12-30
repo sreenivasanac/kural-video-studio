@@ -47,7 +47,7 @@ beforeEach(() => {
   new Function("self", "caches", "fetch", readFileSync("public/sw.js", "utf8"))(self, caches, network);
 });
 
-const wait = (name: string, event = {}) => new Promise<void>((resolve, reject) => on[name]!({ ...event, waitUntil: (work: Promise<void>) => work.then(resolve, reject) }));
+const wait = (name: string, event = {}) => new Promise<void>((resolve, reject) => on[name]!({ ports: [], ...event, waitUntil: (work: Promise<void>) => work.then(resolve, reject) }));
 /** The worker's answer, or null when it leaves the request to the browser. */
 function ask(path: string, { mode, method = "GET", range }: { mode?: string; method?: string; range?: string } = {}) {
   let answer: Promise<Response> | null = null;
@@ -95,6 +95,21 @@ test("without a connection the app opens from its saved copy, and only the app",
   expect(ask("/api/auth/logout", { method: "POST" })).toBeNull();
   expect(ask("/rss/token.xml")).toBeNull();
   expect(ask("https://i.ytimg.com/vi/x/hq.jpg")).toBeNull();
+});
+
+test("the app's copy is called complete only when every file is there, and what was lost is fetched again", async () => {
+  const answers: boolean[] = [];
+  const refresh = () => wait("message", { data: "refresh-shell", ports: [{ postMessage: (complete: boolean) => answers.push(complete) }] });
+  await wait("install");
+  caches.all.get("lucid-shell-one")!.delete("/assets/car-1.js");
+  network.mockImplementationOnce(async () => Response.json(build)).mockRejectedValueOnce(new TypeError("dropped"));
+  await refresh();
+  await refresh();
+  expect(answers).toEqual([false, true]);
+  offline();
+  await refresh();
+  expect(answers).toEqual([false, true, false]);
+  expect(await (await ask("/assets/car-1.js"))!.text()).toBe("online /assets/car-1.js");
 });
 
 test("with a connection the newest page is used, and an episode that isn't saved comes from the server", async () => {

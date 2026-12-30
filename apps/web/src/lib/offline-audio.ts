@@ -66,16 +66,15 @@ export async function offlineEpisodes(): Promise<CarEpisode[]> {
   return [...known, ...saved.filter((one) => !known.includes(one))];
 }
 
-/** public/sw.js marks its copy of the app like this once it is complete. */
-const hasShell = async () => (await caches.keys()).some((name) => name.startsWith("lucid-shell-") && name.endsWith("-ready"));
-
-/** Without the app's own files there is no page to play the sound on, so they have to be here first. */
+/** Without the app's own files there is no page to play the sound on, so public/sw.js has to say that it has them
+ *  all. Asked every time: the browser or the person may have cleared some since. */
 async function keepShell() {
-  if (!import.meta.env.PROD || (await hasShell())) return;
-  void startOffline().catch(() => {}); // the first try may have failed when the app opened
-  for (const until = Date.now() + SHELL_WAIT_MS; !(await hasShell()); await new Promise((next) => setTimeout(next, 250))) {
-    if (Date.now() > until) throw new Error("Lucid couldn't save its own page, so this wouldn't open without a connection. Try saving it again.");
-  }
+  if (!import.meta.env.PROD) return;
+  let timer = 0;
+  const late = new Promise<boolean>((resolve) => (timer = window.setTimeout(resolve, SHELL_WAIT_MS, false)));
+  const complete = await Promise.race([startOffline(), late]).catch(() => false);
+  clearTimeout(timer);
+  if (!complete) throw new Error("Lucid couldn't save its own page, so this wouldn't open without a connection. Try saving it again.");
 }
 
 export async function saveEpisode(episode: CarEpisode, onProgress: (share: number) => void) {
@@ -105,7 +104,6 @@ export async function saveEpisode(episode: CarEpisode, onProgress: (share: numbe
   }
   // Ask the browser not to clear it when the device runs low. Some say no, and the episode is still saved.
   void navigator.storage?.persist?.().catch(() => false);
-  navigator.serviceWorker.controller?.postMessage("refresh-shell");
 }
 
 export async function removeEpisode(id: string) {
@@ -127,9 +125,15 @@ export async function keepFor(userId: string) {
   localStorage.setItem(OWNER, userId);
 }
 
-/** Built site only: in development the files change under the worker. */
-export async function startOffline() {
-  if (!import.meta.env.PROD || !canSave()) return;
+/** Keep the app's own files on this device, and say whether they are all here now. Built site only: in development
+ *  the files change under the worker. */
+export async function startOffline(): Promise<boolean> {
+  if (!import.meta.env.PROD || !canSave()) return false;
   await navigator.serviceWorker.register("/sw.js");
-  (await navigator.serviceWorker.ready).active?.postMessage("refresh-shell");
+  const { active } = await navigator.serviceWorker.ready;
+  return new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = ({ data }) => (port1.close(), resolve(data === true));
+    active!.postMessage("refresh-shell", [port2]);
+  });
 }

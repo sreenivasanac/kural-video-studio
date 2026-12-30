@@ -1,5 +1,7 @@
 """What makes way for new files, and what never does."""
 
+import shutil
+
 import pytest
 from paced import add_file, add_video, on_disk
 
@@ -189,6 +191,48 @@ def test_a_running_render_stops_when_the_disk_fills_up(disk, monkeypatch):
     with pytest.raises(LucidError) as error:
         tick(0.2)
     assert error.value.code == "storage_full"
+
+
+def test_a_render_that_outgrew_its_estimate_is_not_kept_below_the_floor(
+    api, clips, work, monkeypatch
+):
+    """The disk had room for the estimate. Nothing checks in between here, only the last look."""
+    video = add_video(duration_sec=6)
+    with write_session() as session:
+        user = session.query(User).one().id
+        copy = media.get_settings().media_dir.parent / "copy.mp4"
+        shutil.copy(clips["video"], copy)
+        media.store_artifact(session, user, video, copy)
+    settings, root = media.get_settings(), media.get_settings().media_dir
+    settings.disk_free_floor_gb = 2
+    held = lambda: sum(f.stat().st_size for f in root.rglob("*") if f.is_file())  # noqa: E731
+    before = held()
+    room_for = 100_000
+    monkeypatch.setattr(cache, "_free", lambda: 2 * GB + room_for - (held() - before))
+    monkeypatch.setattr(renders, "MADE_VIDEO", 1000)
+    monkeypatch.setattr(cache, "check_floor", lambda: None)
+
+    def big(_path, _segments, _folder, out, _tick):
+        out.write_bytes(bytes(room_for + 1))
+
+    monkeypatch.setattr(renders, "render_mp4", big)
+    renders.start(video, "pace_mp4")
+    work()
+    with read_session() as session:
+        job = session.query(Job).one()
+        assert (job.status, job.error_code) == ("failed", "storage_full")
+        assert session.query(MediaArtifact).count() == 1
+    assert held() == before
+
+    # Scratch beside the finished file is on its way out, so it doesn't count.
+    def beside(_path, _segments, folder, out, _tick):
+        (folder / "piece").write_bytes(bytes(room_for - 1000))
+        out.write_bytes(bytes(room_for - 1000))
+
+    monkeypatch.setattr(renders, "render_mp4", beside)
+    renders.start(video, "pace_mp4")
+    work()
+    assert api.get(f"/api/videos/{video}").json()["paced_mp4"]
 
 
 def test_purge_and_the_list_of_files_leave_other_people_alone(disk, api):

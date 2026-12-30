@@ -34,14 +34,16 @@ def _choose(parts: list[Segment], begin: float, now: str, value: Callable[[Segme
     return value(parts[0])
 
 
-def _filter(parts: list[Segment], begin: float, first: int) -> str:
+def _filter(parts: list[Segment], begin: float, from_sec: float, first: int) -> str:
     """Each frame that is kept moves to its exact moment. On a steady grid every picture would be up
-    to half a frame away from its sound, on top of what stretching does to the sound."""
+    to half a frame away from its sound, on top of what stretching does to the sound. `begin` is where
+    reading starts and `from_sec` where this piece does: what is read before it was shown already."""
 
     def kept(part: Segment) -> str:
         # The last part runs on: the encoder stops at the end of the piece.
         end = part.src_end + (MARGIN_SEC if part is parts[-1] else 0)
-        return f"between(t,{part.src_start - begin - 1e-4:.6f},{end - begin - 1e-4:.6f})"
+        start = max(part.src_start, from_sec)
+        return f"between(t,{start - begin - 1e-4:.6f},{end - begin - 1e-4:.6f})"
 
     def moved(part: Segment) -> str:
         start = part.out_start - first / FPS
@@ -68,7 +70,7 @@ def _encode_pictures(source: Path, segments: list[Segment], scratch: Path, tick:
         )
         to_sec = tail.src_start + (min(last, tail.last_frame) / FPS - tail.out_start) * tail.rate
         begin = max(0.0, from_sec - MARGIN_SEC)
-        script.write_text(_filter(parts, begin, first))
+        script.write_text(_filter(parts, begin, from_sec, first))
         name = f"piece-{first // CHUNK_FRAMES:04d}.mp4"
         run(
             ["-ss", f"{begin:.6f}", "-t", f"{to_sec - begin + MARGIN_SEC:.6f}",

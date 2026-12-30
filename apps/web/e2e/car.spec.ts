@@ -94,7 +94,9 @@ test("an episode that only this device still has can be played and removed", asy
   await page.getByRole("button", { name: "Episodes" }).click();
   await expect(page.getByRole("dialog", { name: "Episodes" })).toContainText("Only on this device");
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name: "In podcast" })).toBeDisabled();
+  await expect(page.locator(".car-extras").getByRole("button", { name: "Only on this device" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "In podcast" })).toHaveCount(0);
+  await page.screenshot({ path: `${process.env.PROOF_DIR ?? "e2e/.data/screens"}/car-only-here.png` });
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await expect.poll(() => page.locator("audio").evaluate((audio: HTMLAudioElement) => audio.currentTime)).toBeGreaterThan(0.3);
   await page.getByRole("button", { name: "Saved", exact: true }).click();

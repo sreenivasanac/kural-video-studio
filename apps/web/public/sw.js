@@ -5,18 +5,17 @@ const SHELL = "lucid-shell-";
 /** A weak signal shouldn't leave a blank page: after this long, open the saved copy. */
 const PATIENCE_MS = 5000;
 
-/** Keep a copy of the current build. The old copy goes only when the new one is complete. */
+/** Keep a complete copy of the current build. The old copy goes only when the new one is there. */
 async function refreshShell() {
   const reply = await fetch("/sw-manifest.json", { cache: "no-store" });
   if (!reply.ok) throw new Error(`The list of files didn't load (${reply.status})`);
   const { version, files } = await reply.json();
   const name = SHELL + version;
-  if (!(await caches.has(name + "-ready"))) {
-    await (await caches.open(name)).addAll(files);
-    await caches.open(name + "-ready");
-  }
+  const copy = await caches.open(name);
+  const here = await Promise.all(files.map((file) => copy.match(file)));
+  if (!here.every(Boolean)) await copy.addAll(files);
   for (const key of await caches.keys()) {
-    if (key.startsWith(SHELL) && !key.startsWith(name)) await caches.delete(key);
+    if (key.startsWith(SHELL) && key !== name) await caches.delete(key);
   }
 }
 
@@ -56,9 +55,12 @@ async function openPage(request) {
 
 self.addEventListener("install", (event) => event.waitUntil(refreshShell().then(() => self.skipWaiting())));
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
-// Sent when the app opens and when an episode is saved: a new build changes the files, not this one.
+// Sent when the app opens and before an episode is saved: a new build changes the files, not this one.
+// Whoever asked is told whether the copy is complete.
 self.addEventListener("message", (event) => {
-  if (event.data === "refresh-shell") event.waitUntil(refreshShell().catch(() => {}));
+  if (event.data !== "refresh-shell") return;
+  const answer = (complete) => event.ports[0]?.postMessage(complete);
+  event.waitUntil(refreshShell().then(() => answer(true), () => answer(false)));
 });
 
 self.addEventListener("fetch", (event) => {

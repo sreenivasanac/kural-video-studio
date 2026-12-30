@@ -2,7 +2,10 @@ import type { Engine, Upload } from "@lucid/shared-types";
 import { api, ApiError } from "./api";
 
 /** An unfinished upload this browser remembers. The browser can't keep the file itself, so the person picks it again. */
-export type Unfinished = { id: string; name: string; size: number; modified: number; videoId?: string; engine?: Engine };
+export type Unfinished = { id: string; name: string; size: number; modified: number; engine?: Engine } & Purpose;
+/** What the file is for: a new video, or the file of one that is here. Of that one, `read` also reads the talk,
+ *  which can cost money; without it the file is only played and rendered. */
+export type Purpose = { videoId?: string; read?: boolean };
 
 const KEY = "lucid-upload";
 const TRIES = 4;
@@ -36,9 +39,9 @@ const wait = (ms: number, signal: AbortSignal) =>
 /** Send the file in pieces, skipping those the server already has. Returns the upload's id. */
 export async function sendFile(
   file: File,
-  options: { videoId?: string; engine?: Engine; signal: AbortSignal; onProgress: (sent: number) => void },
+  options: Purpose & { engine?: Engine; signal: AbortSignal; onProgress: (sent: number) => void },
 ): Promise<string> {
-  const { signal, onProgress, videoId, engine } = options;
+  const { signal, onProgress, videoId, read, engine } = options;
   const saved = unfinished();
   let upload: Upload | null = null;
   if (saved && sameFile(saved, file) && saved.videoId === videoId) {
@@ -49,7 +52,7 @@ export async function sendFile(
     });
   }
   upload ??= await api<Upload>("POST", "/uploads/init", { name: file.name, size: file.size, video_id: videoId }, signal);
-  remember({ id: upload.upload_id, name: file.name, size: file.size, modified: file.lastModified, videoId, engine });
+  remember({ id: upload.upload_id, name: file.name, size: file.size, modified: file.lastModified, videoId, read, engine });
 
   const size = upload.chunk_size_bytes;
   const have = new Set(upload.received_chunks);

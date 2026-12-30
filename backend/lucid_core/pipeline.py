@@ -282,10 +282,11 @@ def _run_engine(
     url = video.source_url or ""
     if engine == "captions":
         found = ytdlp.captions(url, folder / "captions")
-        words = parse_json3(found[1]) if found else []
+        words, timed = parse_json3(found[1]) if found else ([], False)
         if not words:
             raise LucidError(422, "no_captions", "This video doesn't have captions.")
-        return transcribe.Result("captions", found[0] if found else None, paragraphs(words), words)
+        language = found[0] if found else None
+        return transcribe.Result("captions", language, paragraphs(words), words if timed else None)
     if engine == "gemini-url":
         key = require_key(video.user_id, "gemini")
         return transcribe.gemini_youtube(key, media_model(model), url, video.duration_sec, context)

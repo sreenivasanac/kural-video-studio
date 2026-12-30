@@ -162,7 +162,11 @@ def test_chapters_of_nothing_are_nothing():
 
 
 def test_caption_lines_say_nothing_about_pauses():
-    """Every word of a line starts with the line, which goes away while the person talks on."""
-    lines = [(0, 2000, "two words"), (9000, 2000, "and more")]
-    events = [{"tStartMs": a, "dDurationMs": n, "segs": [{"utf8": t}]} for a, n, t in lines]
-    assert vad.from_words(parse_json3(json.dumps({"events": events})), False) is None
+    """A line goes away while the person talks on, however few words it has."""
+    line = lambda at, *segs: {"tStartMs": at, "dDurationMs": 1000, "segs": list(segs)}  # noqa: E731
+    lines = [line(0, {"utf8": "Hello"}), line(4000, {"utf8": "World"})]
+    assert parse_json3(json.dumps({"events": lines}))[1] is False
+    spoken = [line(0, {"utf8": "Hello"}, {"utf8": " big", "tOffsetMs": 300}), lines[1]]
+    assert parse_json3(json.dumps({"events": spoken}))[1] is True
+    # Nor do lines saved before Lucid kept them apart, when their words start together.
+    assert vad.from_words(words((0, 2), (0, 2), (9, 11)), False) is None

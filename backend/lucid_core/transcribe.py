@@ -78,7 +78,7 @@ class Result:
     engine: str
     language: str | None
     paragraphs: list[Word]
-    words: list[Word] | None = None
+    words: list[Word] | None = None  # only when each has a time of its own
     approx: bool = False
 
 
@@ -238,7 +238,11 @@ def window_segments(
     kept = [(t, text) for t, text in timed if t is not None and text]
     # Audio clips always count from 0. YouTube links are asked for full-video times, though Gemini
     # may count from the window start instead.
-    if start and kept and (relative or (max(t for t, _ in kept) <= end - start and kept[0][0] < start)):
+    if (
+        start
+        and kept
+        and (relative or (max(t for t, _ in kept) <= end - start and kept[0][0] < start))
+    ):
         kept = [(t + start, text) for t, text in kept]
     result: list[Word] = []
     for t, text in kept:

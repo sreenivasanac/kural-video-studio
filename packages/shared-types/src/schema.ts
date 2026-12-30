@@ -1090,6 +1090,12 @@ export interface components {
              * @description The most the person agreed to spend, in micro-USD
              */
             confirmed_max_micro_usd?: number | null;
+            /**
+             * Read
+             * @description For the file of a video already here: read the talk in it, which can cost money. Otherwise the file is only played and rendered. A new video is always read.
+             * @default false
+             */
+            read: boolean;
         };
         /** DubSample */
         DubSample: {

@@ -68,8 +68,8 @@ def retry_job(job_id: str, body: RetryIn, user: CurrentUser) -> JobOut:
         job = _own(session, job_id, user.id)
         video = session.get_one(Video, job.video_id)
         if job.kind in jobs.MEDIA:
-            # Nothing was paid for, so it starts afresh with the settings the video has now.
-            return JobOut(**jobs.job_payload(renders.start(video.id, job.kind)))
+            # Nothing was paid for, so it simply starts afresh.
+            return JobOut(**jobs.job_payload(renders.start(video.id, job.kind, again=job)))
         reads_link = jobs.reads_link(session, job)
     if reads_link:
         refresh_source(video)

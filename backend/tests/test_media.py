@@ -272,7 +272,7 @@ def test_uploaded_file_can_rescue_a_video_lucid_could_not_fetch(studio, clips, w
     data = clips["video"].read_bytes()
     upload = begin(studio, data, video_id=made["video_id"]).json()
     studio.put(f"/api/uploads/{upload['upload_id']}/chunk/0", content=data)
-    done = studio.post(f"/api/uploads/{upload['upload_id']}/complete", json={}).json()
+    done = studio.post(f"/api/uploads/{upload['upload_id']}/complete", json={"read": True}).json()
     assert done["video_id"] == made["video_id"]
     work()
     video = studio.get(f"/api/videos/{made['video_id']}").json()

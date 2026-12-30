@@ -226,6 +226,7 @@ function Player({ episodes, feed, offline, cutOff, saved, onlyHere, onSave, onPi
     </div>
   );
   const kept = saved[episode.id];
+  const gone = onlyHere.includes(episode.id);
   const extras = (
     <div className="car-extras">
       <button
@@ -242,9 +243,9 @@ function Player({ episodes, feed, offline, cutOff, saved, onlyHere, onSave, onPi
         {kept === true ? <Check size={22} strokeWidth={1.75} aria-hidden /> : <Download size={22} strokeWidth={1.75} aria-hidden />}
         {kept === true ? "Saved" : typeof kept === "number" ? <span>Saving <span className="num">{Math.round(kept * 100)}%</span></span> : "Save offline"}
       </button>
-      <button type="button" aria-pressed={episode.pinned} disabled={offline || !feed?.available || onlyHere.includes(episode.id)} onClick={() => onPin(episode)}>
+      <button type="button" aria-pressed={episode.pinned && !gone} disabled={offline || !feed?.available || gone} onClick={() => onPin(episode)}>
         <Podcast size={22} strokeWidth={1.75} aria-hidden />
-        {episode.pinned ? "In podcast" : "Add to podcast"}
+        {gone ? "Only on this device" : episode.pinned ? "In podcast" : "Add to podcast"}
       </button>
     </div>
   );

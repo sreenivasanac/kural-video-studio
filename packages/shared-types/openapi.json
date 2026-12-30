@@ -2875,6 +2875,12 @@
             ],
             "title": "Confirmed Max Micro Usd",
             "description": "The most the person agreed to spend, in micro-USD"
+          },
+          "read": {
+            "type": "boolean",
+            "title": "Read",
+            "description": "For the file of a video already here: read the talk in it, which can cost money. Otherwise the file is only played and rendered. A new video is always read.",
+            "default": false
           }
         },
         "type": "object",

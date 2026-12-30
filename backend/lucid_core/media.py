@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from lucid_core.config import get_settings
 from lucid_core.db import write_session
 from lucid_core.errors import LucidError
-from lucid_core.models import ACTIVE, Job, MediaArtifact, UploadSession, new_id, now
+from lucid_core.models import ACTIVE, Job, MediaArtifact, UploadSession, Video, new_id, now
 
 BARS = 140
 _RATE = 8000
@@ -147,6 +147,13 @@ def record_artifact(
     session: Session, user_id: str, video_id: str, staged: StagedArtifact, origin: str, **more: Any
 ) -> MediaArtifact:
     """Insert a previously prepared artifact inside an active write transaction."""
+    if origin != "rendered":
+        # The talk's own file knows how long it is, when no site could say.
+        session.execute(
+            update(Video)
+            .where(Video.id == video_id, Video.duration_sec == 0)
+            .values(duration_sec=round(staged.duration_ms / 1000))
+        )
     row = MediaArtifact(
         id=staged.id,
         user_id=user_id,

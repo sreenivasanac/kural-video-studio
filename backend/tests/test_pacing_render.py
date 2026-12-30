@@ -81,6 +81,19 @@ def test_pictures_run_on_across_cuts_and_pieces(talk, tmp_path, monkeypatch):
     assert times[0] < 0.03 and times[-1] == pytest.approx(segments[-1].out_end, abs=0.06)
 
 
+@pytest.mark.parametrize("speed", [1, 1.25, 1.5])
+def test_a_flash_exactly_where_two_pieces_meet_is_on_time(tmp_path, monkeypatch, speed):
+    """Reading starts a little before a piece does, and none of that may be shown in it."""
+    monkeypatch.setattr(mp4, "CHUNK_FRAMES", 300)
+    source = make_talk(tmp_path / "talk.mp4", 24, [10 * speed])
+    out = tmp_path / "out.mp4"
+    mp4.render_mp4(source, plan(24, None, PacingConfig(speech_speed=speed)), tmp_path, out, STILL)
+    heard, seen_flash = heard_at(out, 10, 0.4), seen_at(out, 10, 0.4)
+    assert abs(heard - 10) <= 0.020
+    assert abs(seen_flash - 10) <= 0.020
+    assert abs(heard - seen_flash) <= 0.020
+
+
 def test_a_big_picture_comes_out_at_720p(tmp_path):
     source = make_talk(tmp_path / "big.mp4", 3, [1], size="1920x1080")
     mp4.render_mp4(source, plan(3, None, PacingConfig()), tmp_path, tmp_path / "o.mp4", STILL)

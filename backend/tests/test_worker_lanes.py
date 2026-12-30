@@ -366,12 +366,93 @@ def test_a_sound_file_restarts_only_what_sound_is_enough_for(studio, clips, work
     assert job_of(studio, video, "pace_mp4")["error_code"] == "needs_upload"
 
 
-def attach(api, video, clip):
+@pytest.mark.parametrize("way", ["upload", "retry"])
+def test_a_part_meant_for_the_podcast_never_becomes_the_whole_talk(
+    studio, clips, work, monkeypatch, way
+):
+    video = add_video("T", duration_sec=40)
+    add_transcript(video)
+    fake_downloads(monkeypatch, clips, blocked=True)
+    part = {
+        "chapter_start_sec": 10,
+        "chapter_end_sec": 20,
+        "speech_speed": 1.5,
+        "keep_music": False,
+    }
+    studio.post(f"/api/videos/{video}/pace/render", json={"kind": "car_m4a", "overrides": part})
+    work()
+    failed = job_of(studio, video, "car_m4a")
+    assert failed["error_code"] == "needs_upload"
+    if way == "upload":
+        assert attach(studio, video, clips["talk"]).status_code == 202
+    else:
+        fake_downloads(monkeypatch, clips)
+        studio.post(f"/api/jobs/{failed['job_id']}/retry", json={})
+    work()
+    made = view(studio, video)["car_m4a"]
+    assert made["pinned"] and made["pacing"].items() >= part.items()
+    assert made["duration_ms"] == pytest.approx(10_000 / 1.5, abs=40)
+
+
+def test_a_part_that_the_attached_file_does_not_have_is_refused_and_says_so(
+    studio, clips, work, monkeypatch
+):
+    video = add_video("T", duration_sec=100)
+    fake_downloads(monkeypatch, clips, blocked=True)
+    part = {"chapter_start_sec": 60, "chapter_end_sec": 90}
+    studio.post(f"/api/videos/{video}/pace/render", json={"kind": "car_m4a", "overrides": part})
+    work()
+    attach(studio, video, clips["talk"])  # 40 s
+    work()
+    assert view(studio, video)["artifact"] and view(studio, video)["car_m4a"] is None
+    assert job_of(studio, video, "car_m4a")["error_code"] == "bad_range"
+
+
+@pytest.mark.parametrize("read", [False, True])
+def test_a_file_for_a_talk_that_could_not_be_read_is_free_unless_reading_was_asked_for(
+    studio, clips, work, monkeypatch, read
+):
+    """A post on X that never opened, and a talk whose overview failed: both only want a render."""
+    unread = add_video(
+        "x", platform="x", source_url="https://x.com/a/status/1", duration_sec=0, status="failed",
+        error_code="blocked", error_message="X blocked this server.",
+    )  # fmt: skip
+    half = add_video("half", duration_sec=6, error_code="quota", error_message="Out of quota.")
+    add_transcript(half)
+    fake_downloads(monkeypatch, clips, blocked=True)
+    for video in (unread, half):
+        studio.post(f"/api/videos/{video}/pace/render", json={"kind": "pace_mp4"})
+        work()
+        before = view(studio, video)
+        assert attach(studio, video, clips["video"], read=read).status_code == 202
+        with read_session() as session:
+            asked = session.query(Job).filter_by(video_id=video, kind="ingest").count()
+            assert (asked, session.query(UsageLedger).filter_by(status="reserved").count() > 0) == (
+                int(read), read,
+            )  # fmt: skip
+        if read:
+            continue
+        work()
+        page = view(studio, video)
+        assert page["paced_mp4"] and page["duration_sec"] == 6
+        same = ("status", "error_code", "transcript")
+        assert [page[name] for name in same] == [before[name] for name in same]
+
+
+def test_fetching_a_talk_of_unknown_length_settles_its_length(studio, work):
+    video = add_video("x", platform="x", duration_sec=0, status="failed", error_code="blocked")
+    studio.post(f"/api/videos/{video}/pace/render", json={"kind": "pace_mp4"})
+    work()
+    page = view(studio, video)
+    assert page["paced_mp4"] and (page["duration_sec"], page["status"]) == (6, "failed")
+
+
+def attach(api, video, clip, **more):
     data = clip.read_bytes()
     body = {"name": clip.name, "size": len(data), "video_id": video}
     url = f"/api/uploads/{api.post('/api/uploads/init', json=body).json()['upload_id']}"
     api.put(f"{url}/chunk/0", content=data)
-    return api.post(f"{url}/complete", json={})
+    return api.post(f"{url}/complete", json=more)
 
 
 def test_a_part_outside_the_talk_is_never_rendered_as_the_whole_of_it(

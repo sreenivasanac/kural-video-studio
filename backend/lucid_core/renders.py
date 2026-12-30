@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import shutil
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -109,8 +110,12 @@ def hold(context: Context, keep_bytes: int, work_bytes: int) -> None:
     cache.delete_files(files)
 
 
-def start(video_id: str, kind: str, change: PacingChange | None = None) -> Job:
-    """Queue a render with the video's settings, after making sure there is room for it."""
+def start(
+    video_id: str, kind: str, change: PacingChange | None = None, again: Job | None = None
+) -> Job:
+    """Queue a render with the video's settings, after making sure there is room for it. `again` is
+    a stopped job to repeat with its own settings: it may have been for one part of the talk, and
+    the whole of it must not reach the podcast feed instead."""
     with write_session() as session:
         video = session.get_one(Video, video_id)
         source = media.source_artifact(session, video_id, need_video=kind == "pace_mp4")
@@ -120,10 +125,12 @@ def start(video_id: str, kind: str, change: PacingChange | None = None) -> Job:
                     422, "sound_only", "This talk has no picture. Render Car Audio instead."
                 )
             raise LucidError(422, "needs_upload", "Upload the video file first.")
-        choices = settings_resolver.for_video(session, video)
-        pacing = choices.pacing.model_copy(
-            update=change.model_dump(exclude_unset=True, exclude_none=True) if change else {}
-        )
+        if again:
+            pacing = PacingConfig(**again.params["pacing"])
+        else:
+            pacing = settings_resolver.for_video(session, video).pacing.model_copy(
+                update=change.model_dump(exclude_unset=True, exclude_none=True) if change else {}
+            )
         seconds = source.duration_ms / 1000 if source else video.duration_sec
         if kind != "pace_map":
             check_range(pacing.chapter_start_sec, pacing.chapter_end_sec, seconds)
@@ -139,20 +146,27 @@ def start(video_id: str, kind: str, change: PacingChange | None = None) -> Job:
 
 
 def source_attached(video_id: str, has_picture: bool) -> Job | None:
-    """Someone gave Lucid the file of a talk it has read already. Carry on with what was waiting for
+    """Someone gave Lucid the file of a talk it couldn't fetch. Carry on with what was waiting for
     it, or else find its pauses. All of it is free, and none of it may lose the file."""
     with read_session() as session:
         newest = [jobs.newest(session, video_id, (kind,)) for kind in jobs.MEDIA]
-    kinds = [job.kind for job in newest if job and job.error_code == "needs_upload"]
-    if not has_picture:
-        kinds = [kind for kind in kinds if kind != "pace_mp4"]
+    waiting = {
+        job.kind: job
+        for job in newest
+        if job and job.error_code == "needs_upload" and (has_picture or job.kind != "pace_mp4")
+    }
     first = None
-    for kind in kinds or ["pace_map"]:
+    for kind, old in (waiting or {"pace_map": None}).items():
         try:
-            job = start(video_id, kind)
+            job = start(video_id, kind, again=old)
             first = first or job
         except LucidError as error:
             log.info("%s of %s not started: %s", kind, video_id, error.code)
+            if old:  # it no longer waits for a file: say what stops it now
+                with write_session() as session:
+                    row = session.get_one(Job, old.id)
+                    row.error_code, row.error_message = error.code, error.message
+                    jobs.add_event(session, row)
     return first
 
 
@@ -176,11 +190,11 @@ class Progress:
 
         def tick(share: float) -> None:
             self.context.check_stopping()
+            cache.check_floor()
             clock = time.monotonic()
             if clock - self.wrote < 1:
                 return
             self.wrote = clock
-            cache.check_floor()
             percent = round(low + (high - low) * min(1, max(0, share)))
             spent = clock - began
             if (percent, label) != self.shown or clock - self.sent >= 5:
@@ -258,8 +272,9 @@ def save(
                 # New episodes go to the podcast feed. One taken out of it stays out.
                 more["pinned"] = all(row.pinned for row in old)
             made, scratch = after
-            grown = staged.size_bytes - sum(row.size_bytes for row in old)
-            files = cache.reserve(session, job, grown + made, made + scratch)
+            replaced = sum(row.size_bytes for row in old)
+            grown = staged.size_bytes - replaced
+            files = cache.reserve(session, job, grown + made, made + scratch - replaced)
             job.reserved_keep_bytes = made  # this file is about to count as used
             for row in old:
                 session.delete(row)
@@ -301,6 +316,7 @@ def run(job: Job, video: Video, folder: Path, context: Context) -> None:
         log.warning("%s of %s failed: %s", job.kind, video.id, error)
         raise LucidError(500, "render_failed", _explain(error)) from error
     staged, more = made
+    shutil.rmtree(folder, ignore_errors=True)  # so the last look at the disk is what it will stay
     save(
         video, staged, "rendered", context,
         time_map_json=time_map(seconds, segments), pacing_json=pacing.model_dump(), **more,

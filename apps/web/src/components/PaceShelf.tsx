@@ -101,7 +101,7 @@ function working({ connected, onStop }: Props, job: Job): Pick<Row, "detail" | "
   };
 }
 
-/** What went wrong, and the one thing that fixes it. */
+/** What went wrong, and what fixes it. */
 function broken({ video, onUpload }: Props, job: Job, again: () => void): Pick<Row, "detail" | "act" | "bad"> {
   let act = <button className="btn sm" onClick={again}>Try again</button>;
   // The file may have been added since.
@@ -109,7 +109,7 @@ function broken({ video, onUpload }: Props, job: Job, again: () => void): Pick<R
   if (job.error_code === "needs_upload" && !here) {
     act = <button className="btn sm" onClick={onUpload}>Upload the file</button>;
   }
-  if (job.error_code === "storage_full") act = <Link className="btn sm" to="/app/settings#storage">Open Storage</Link>;
+  if (job.error_code === "storage_full") act = <>{act}<Link className="btn sm" to="/app/settings#storage">Open Storage</Link></>;
   return { bad: true, detail: job.error_message, act };
 }
 

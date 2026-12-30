@@ -126,7 +126,8 @@ export function YouTubePlayer({ videoId, title, ref, start, plan, onTime, onPlay
     function rate(wanted: number) {
       // Asked each time: which speeds there are can change once the video itself has loaded.
       const offered = player!.getAvailablePlaybackRates();
-      const speed = offered.length ? nearest(offered, wanted) : wanted;
+      if (!offered.length) return;
+      const speed = nearest(offered, wanted);
       if (player!.getPlaybackRate() !== speed) player!.setPlaybackRate(speed);
     }
     /** Only ever undo a speed Lucid set: a person may have picked their own in YouTube's menu. */

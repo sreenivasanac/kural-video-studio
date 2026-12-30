@@ -1,5 +1,6 @@
 import type { Frame, Page } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
+import { DESKTOP, PHONE } from "../playwright.config";
 import { expect, test, youtube } from "./base";
 
 const out = process.env.PROOF_DIR ?? "e2e/.data/screens";
@@ -120,6 +121,88 @@ test("nothing is promised that a player can't do", async ({ page }) => {
   await page.goto("/app/v/private");
   await expect(page.getByRole("button", { name: "Delete video" })).toBeVisible();
   await expect(page.locator(".pace")).toHaveCount(0);
+});
+
+test.describe("with requests that fail on purpose", () => {
+test.use({ allowed: [/ERR_FAILED|507/] });
+test("a render waits for the settings on the page, and isn't made without them", async ({ page }) => {
+  const talk = await (await page.request.get("/api/videos/unpaced")).json();
+  const asked: string[] = [];
+  let cut = false;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/overrides", async (route) => {
+    asked.push(route.request().postData()!);
+    if (cut) return route.abort();
+    if (asked.length === 1) await held;
+    return route.fulfill({ json: talk }); // another test uses this one, so nothing really changes
+  });
+  await page.route("**/pace/render", (route) => (asked.push("render"), route.fulfill({ status: 507, json: { detail: { code: "storage_full", message: "Stopped by the test." } } })));
+  await page.goto("/app/v/unpaced?tab=summary");
+  await page.getByRole("button", { name: "Tune pacing" }).click();
+  const drawer = page.getByRole("dialog", { name: "Tune pacing" });
+  const speed = drawer.getByRole("slider", { name: "Speech speed" });
+  await speed.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => asked.length).toBe(1);
+  await page.keyboard.press("ArrowRight");
+  await drawer.getByRole("button", { name: "Done" }).click();
+  await row(page, "Car audio").getByRole("button", { name: /^Render/ }).click();
+  await page.waitForTimeout(300);
+  expect(asked).toHaveLength(1); // everything waits for the first save
+  release();
+  await expect(page.getByRole("alert")).toContainText("Stopped by the test.");
+  expect(asked).toHaveLength(3);
+  expect(asked[2]).toBe("render");
+
+  cut = true;
+  await page.getByRole("button", { name: "Vedanta / Tamil Discourse" }).click();
+  await expect.poll(() => asked.length).toBe(4);
+  await row(page, "Car audio").getByRole("button", { name: /^Render/ }).click();
+  await expect.poll(() => asked.length).toBe(5); // it tried to save once more, and stopped there
+  await expect(page.getByRole("alert")).toBeVisible();
+  expect(asked.filter((one) => one === "render")).toHaveLength(1);
+  cut = false;
+  await row(page, "Car audio").getByRole("button", { name: /^Render/ }).click();
+  await expect.poll(() => asked.filter((one) => one === "render").length).toBe(2);
+});
+});
+
+test("a full disk names the fix, and the render can be tried again after it", async ({ page }) => {
+  const talk = await (await page.request.get("/api/videos/on-x")).json();
+  const job = { job_id: "j", video_id: "on-x", kind: "car_m4a", status: "failed", progress: 40, label: "", eta_sec: null, error_code: "storage_full", error_message: "Storage full. Unpin episodes or delete old uploads." };
+  await page.route("**/api/videos/on-x", (route) => route.fulfill({ json: { ...talk, render_jobs: [job] } }));
+  let asked = 0;
+  await page.route("**/pace/render", (route) => (asked++, route.fulfill({ status: 202, json: { ...job, status: "queued", error_code: null, error_message: null } })));
+  for (const viewport of [DESKTOP, PHONE]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/app/v/on-x?tab=summary");
+    const car = row(page, "Car audio");
+    await expect(car.getByRole("link", { name: "Open Storage" })).toBeVisible();
+    await car.scrollIntoViewIfNeeded();
+    await car.screenshot({ path: `${out}/storage-full-${viewport.width}.png` });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await car.getByRole("button", { name: "Try again" }).click();
+  }
+  await expect.poll(() => asked).toBe(2);
+});
+
+test("a file given for a render isn't sent to be read, and one given for reading is", async ({ page }) => {
+  const file = { name: "talk.mp3", mimeType: "audio/mpeg", buffer: Buffer.alloc(2000, 1) };
+  const asked: boolean[] = [];
+  await page.route("**/uploads/*/complete", (route) => {
+    asked.push(Boolean(route.request().postDataJSON().read));
+    return route.fulfill({ status: 202, json: { video_id: "x-blocked", job_id: null, duplicate: false } });
+  });
+  await page.goto("/app/v/x-blocked?tab=summary");
+  for (const [n, from] of [row(page, "Natural Pace"), page.getByRole("alert")].entries()) {
+    const picking = page.waitForEvent("filechooser");
+    await from.getByRole("button", { name: "Upload the file" }).click();
+    await (await picking).setFiles(file);
+    await expect.poll(() => asked.length).toBe(n + 1);
+    await expect(page.locator(".tray")).toHaveCount(0);
+  }
+  await expect.poll(() => asked).toEqual([false, true]);
 });
 
 test("a preset and the drawer change this video only, last through a reload, and reset", async ({ page }) => {

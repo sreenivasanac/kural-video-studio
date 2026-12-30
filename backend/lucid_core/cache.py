@@ -68,15 +68,15 @@ def delete_files(files: list[str]) -> None:
 
 def make_room(session: Session, keep_bytes: int, work_bytes: int) -> list[str]:
     """Drop rows until `keep_bytes` more fit under the cap and `work_bytes` fit on the disk, beside
-    everything already promised. Returns the files to delete once this transaction is saved."""
+    everything already promised. Returns the files to delete once this transaction is saved.
+    A finished file is on the disk by now, so for one only what is still to come counts as work."""
     settings = get_settings()
-    over = short = 0
+    over = 0
     if keep_bytes > 0:
         cap = int(settings.media_cache_max_gb * GB)
         over = _used(session) + _keep_promised(session) + keep_bytes - cap
-    if work_bytes > 0:
-        floor = int(settings.disk_free_floor_gb * GB)
-        short = floor + media.space_promised(session) + work_bytes - _free()
+    floor = int(settings.disk_free_floor_gb * GB)
+    short = floor + media.space_promised(session) + work_bytes - _free()
     files = []
     for row in _evictable(session):
         if over <= 0 and short <= 0:
@@ -95,8 +95,10 @@ def reserve(session: Session, job: Job, keep_bytes: int, work_bytes: int) -> lis
     in use. Returns the files to delete once this transaction is saved."""
     job.reserved_keep_bytes = job.reserved_disk_bytes = 0
     session.flush()
+    if not keep_bytes and not work_bytes:
+        return []  # a job that writes nothing may run on a full disk
     files = make_room(session, keep_bytes, work_bytes)
-    job.reserved_keep_bytes, job.reserved_disk_bytes = max(0, keep_bytes), work_bytes
+    job.reserved_keep_bytes, job.reserved_disk_bytes = max(0, keep_bytes), max(0, work_bytes)
     return files
 
 

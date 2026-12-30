@@ -13,9 +13,10 @@ import { isActive, useJobs } from "../lib/jobs";
 import { livePlan, longPauses, type Surface } from "../lib/live-pace";
 import { useModels } from "../lib/models";
 import { useModules } from "../lib/modules";
-import { PRESETS } from "../lib/pace";
+import { PRESETS, type RenderKind } from "../lib/pace";
 import { usePaid } from "../lib/paid";
 import { FilePlayer, PostEmbed, YouTubePlayer, type PlayerHandle } from "../lib/player";
+import { saveQueue } from "../lib/save-queue";
 import { covers } from "../lib/time-map";
 import { useToast } from "../lib/toast";
 import { useUploads } from "../lib/upload-state";
@@ -80,12 +81,18 @@ function Studio({ video, renders, onChange, reload, tuningAtFirst = false }: {
   const { job, artifact } = video;
   const player = useRef<PlayerHandle>(null);
   const file = useRef<HTMLInputElement>(null);
+  /** Whether the file being picked is for reading the talk, or only for playing and rendering it. */
+  const toRead = useRef(false);
+  const pickFile = (read: boolean) => {
+    toRead.current = read;
+    file.current!.click();
+  };
   const [now, setNow] = useState(0);
   const [embedOff, setEmbedOff] = useState(!video.embeddable);
   const location = useLocation();
   const [duplicate, setDuplicate] = useState(Boolean(location.state?.duplicate));
   const [deleting, setDeleting] = useState(false);
-  const [problem, setProblem] = useState<{ message: string; code?: string } | null>(null);
+  const [problem, setProblem] = useState<{ message: string; code?: string; reading?: boolean } | null>(null);
 
   useEffect(() => {
     document.title = `${video.title}, Lucid`;
@@ -164,15 +171,17 @@ function Studio({ video, renders, onChange, reload, tuningAtFirst = false }: {
     document.querySelector(".stage .frame")?.scrollIntoView({ block: "nearest" });
   }, [fasterMap, notify]);
 
-  /** Run something and show its error above the player. */
-  const attempt = useCallback(async (action: () => Promise<unknown>) => {
+  const show = useCallback((error: unknown, reading?: boolean) =>
+    setProblem({ message: messageOf(error), code: error instanceof ApiError ? error.code : undefined, reading }), []);
+  /** Run something and show its error above the player. `reading`: it was about reading the talk. */
+  const attempt = useCallback(async (action: () => Promise<unknown>, reading?: boolean) => {
     setProblem(null);
     try {
       await action();
     } catch (error) {
-      setProblem({ message: messageOf(error), code: error instanceof ApiError ? error.code : undefined });
+      show(error, reading);
     }
-  }, []);
+  }, [show]);
 
   const readAgain = () =>
     attempt(async () => {
@@ -183,23 +192,30 @@ function Studio({ video, renders, onChange, reload, tuningAtFirst = false }: {
         setDuplicate(false);
         reload();
       }
-    });
+    }, true);
   const retryJob = () =>
     attempt(async () => {
       if (!job) return readAgain();
       if (await paid((confirmed) => api<Job>("POST", `/jobs/${job.job_id}/retry`, { confirmed_max_micro_usd: confirmed }))) reload();
-    });
+    }, true);
   const setLanguage = (native_lang: Lang | null) =>
     attempt(async () => onChange(await api<Video>("PATCH", `/videos/${video.id}`, { native_lang })));
 
   /** Null goes back to the channel's settings or the defaults. One at a time: leaving the text box by pressing
    *  Reset saves it first, and that must not arrive after the reset. */
-  const tuned = useRef(Promise.resolve());
+  const [saves] = useState(() =>
+    saveQueue(async (change: Overrides | null) => onChange(await api<Video>("PATCH", `/videos/${video.id}/overrides`, change))));
   const tune = (change: Overrides | null) => {
-    tuned.current = tuned.current.then(() =>
-      attempt(async () => onChange(await api<Video>("PATCH", `/videos/${video.id}/overrides`, change))));
+    setProblem(null);
+    void saves.add(change).then((problem) => problem && show(problem));
   };
   const make = (path: string, body?: unknown) => attempt(() => api("POST", `/videos/${video.id}/pace/${path}`, body).then(reload));
+  /** Never with older settings than the page shows: Car Audio goes to the podcast feed, and may be for one part only. */
+  const render = async (kind: RenderKind) => {
+    const problem = await saves.settle();
+    if (problem) show(problem);
+    else await make("render", { kind });
+  };
 
   const companion = useCompanion(video, view, modelId, reload, (again, code) =>
     code && NEEDS_KEY.includes(code) ? (
@@ -270,7 +286,7 @@ function Studio({ video, renders, onChange, reload, tuningAtFirst = false }: {
               <span className="msg-text">{failure}</span>
               {code && NEEDS_KEY.includes(code) && <Link className="btn sm" to="/app/settings#keys">Open Settings</Link>}
               {code && (NEEDS_FILE.includes(code) || code === "no_speech") && (
-                <button className="btn sm" onClick={() => file.current!.click()}>Upload the file</button>
+                <button className="btn sm" onClick={() => pickFile(true)}>Upload the file</button>
               )}
               {job && <button className="btn sm" onClick={retryJob}>Try again</button>}
             </div>
@@ -279,7 +295,7 @@ function Studio({ video, renders, onChange, reload, tuningAtFirst = false }: {
             <div className="msg" role="alert">
               <span className="msg-text">{problem.message}</span>
               {problem.code && NEEDS_FILE.includes(problem.code) && (
-                <button className="btn sm" onClick={() => file.current!.click()}>Upload the file</button>
+                <button className="btn sm" onClick={() => pickFile(Boolean(problem.reading))}>Upload the file</button>
               )}
             </div>
           )}
@@ -292,7 +308,7 @@ function Studio({ video, renders, onChange, reload, tuningAtFirst = false }: {
             aria-label="Upload the file for this video"
             onChange={(event) => {
               const chosen = event.target.files?.[0];
-              if (chosen) uploads.start(chosen, video.id);
+              if (chosen) uploads.start(chosen, { videoId: video.id, read: toRead.current });
               event.target.value = "";
             }}
           />
@@ -363,9 +379,9 @@ function Studio({ video, renders, onChange, reload, tuningAtFirst = false }: {
               onPreset={(id) => tune(PRESETS.find((preset) => preset.id === id)!.pacing)}
               onTune={() => setTuning(true)}
               onAnalyze={() => make("analyze")}
-              onRender={(kind) => make("render", { kind })}
+              onRender={render}
               onStop={(render) => attempt(() => api("POST", `/jobs/${render.job_id}/cancel`).then(reload))}
-              onUpload={() => file.current!.click()}
+              onUpload={() => pickFile(false)}
             />
           )}
           <PaceDrawer
