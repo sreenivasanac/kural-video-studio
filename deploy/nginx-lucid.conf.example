@@ -56,6 +56,13 @@ server {
         proxy_max_temp_file_size 0;
     }
 
+    # The podcast feed. The link is the password, so it stays out of the access log.
+    location ^~ /rss/ {
+        access_log off;
+        proxy_pass http://127.0.0.1:8085;
+        proxy_max_temp_file_size 0;
+    }
+
     location / {
         proxy_pass http://127.0.0.1:8085;
         proxy_read_timeout 90s;

@@ -301,7 +301,7 @@ flowchart TD
 - `LUCID_DEPLOYMENT_MODE=hosted` (Hetzner) | `local` (self-host)
 - `MAX_CONCURRENT_FFMPEG_RENDERS=1` (`lucid-worker.service` `MemoryMax=1280M`; `lucid-api.service` `MemoryMax=512M`)
 - `LUCID_MEDIA_CACHE_MAX_GB=4` with **`LUCID_DISK_FREE_FLOOR_GB=2`** (reserve space before accepting jobs; never evict active or RSS-pinned artifacts; Hetzner currently has `19 GiB` free / `3.5 GiB` RAM available — recheck pre-deploy)
-- `LUCID_UPLOAD_CHUNK_MAX_MB=20`, `LUCID_UPLOAD_MAX_MB=500`, `LUCID_UPLOAD_MAX_HOURS=4`
+- `LUCID_UPLOAD_CHUNK_MAX_MB=20`, `LUCID_UPLOAD_MAX_MB=2048`, `LUCID_UPLOAD_MAX_HOURS=4`
 - `LUCID_CONFIRM_COST_THRESHOLD_MICRO_USD=250000` (`$0.25`), `LUCID_MAX_JOB_COST_MICRO_USD=5000000` (`$5.00`), `LUCID_MONTHLY_COST_CAP_MICRO_USD=15000000` (`$15.00`)
 - `LUCID_DUB_PREVIEW_SEC=30`, `LUCID_DUB_PREVIEW_TTL_MIN=30`, `LUCID_DUB_CHUNK_MAX_SEC=270` (`4.5 min`)
 - `LUCID_COMMENTS_TTL_DAYS=30` (YouTube API policy)

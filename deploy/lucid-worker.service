@@ -1,4 +1,5 @@
-# Lucid job runner: downloads, transcripts, summaries. One at a time; it owns ffmpeg and yt-dlp.
+# Lucid job runner. One reading (download, transcript, summary) and one render (faster MP4, car audio)
+# run side by side; it owns ffmpeg and yt-dlp.
 [Unit]
 Description=Lucid worker
 After=network-online.target lucid-api.service

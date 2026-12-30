@@ -22,9 +22,13 @@ An hour-long discourse in mixed Tamil and English is hard to skim. YouTube's cap
 - For talks in Indian languages the transcript has four views: as spoken, in the original script, in Latin letters, and in English.
 - You can ask a question about a talk. The answer cites the moments it came from.
 - Library search covers titles and everything said.
+- Natural Pace shortens the pauses while you watch and plays the words a little faster, in the speaker's own voice. Chanting and music keep their speed.
+- One button makes a faster MP4, or an audio file for the car at an even volume. You can switch between the original and the faster file at the same moment of the talk.
+- Car Listen is a phone player with large buttons. Saved episodes play without a connection, and pinned ones appear in a private podcast feed.
 - You choose the model for each video: Gemini, Claude, GPT, or a local model through Ollama or LM Studio.
 - Steps over $0.25 ask first, and spending stops at $15 a month. You can change both limits.
 - Files upload in pieces and carry on after a dropped connection.
+- Presets remember the speed, the model and the instructions for a channel. A change made on one video stays with that video.
 - Dark and light themes, keyboard control, and passkey sign-in.
 
 ## How it works
@@ -70,24 +74,27 @@ Open http://localhost:8085 in Chrome and sign in. Safari can refuse the sign-in 
 
 Working: everything listed above, on a computer you own.
 
-Planned: a faster MP4 with the pauses trimmed, audio for the car with a private podcast feed, dubbing with Fish Audio and Sarvam voices, playlists, and a Chrome extension. The two audio samples on the homepage were made for it; the app cannot make them yet.
+Planned: dubbing with Fish Audio and Sarvam voices, playlists, and a Chrome extension. The dubbed audio sample on the homepage was made for it; the app cannot make one yet.
 
 Known gaps:
 
 - X videos have no comments tab, because X offers no free way to read replies.
 - Private, members-only and age-restricted videos cannot be read from their address. Upload the file instead.
 - Unlisted videos are refused. Lucid only opens public links.
-- The map of speech and pauses needs the talk's audio, so a video Gemini read from its address has a plain line instead.
+- Finding the pauses needs the talk's audio. For a video Gemini read from its address, Lucid downloads the audio when you ask for the pauses, and YouTube may refuse that download on a server.
+- Beside YouTube's own player Natural Pace can only use YouTube's speeds and jump over pauses of 1.5 seconds or more. An X video shown in X's player keeps its own pace. The faster MP4 works for both.
+- One person chanting without instruments sounds like speech to Lucid, so it is sped up too. Turn the speed down for those talks.
+- Podcast apps can only read the feed from an address they can reach, so on your own computer use Car Listen.
 - One person per installation.
 
 ## Your data
 
-Videos, transcripts and answers stay in a SQLite database and a media folder on your machine. Lucid sends transcripts only to the provider whose model you picked. Audio goes to Gemini or Sarvam to be written down, whichever you have a key for, even when you picked another model. Video addresses go to YouTube, X and Gemini. Keys you save in Settings are encrypted, and the page never gets them back. YouTube comments are refreshed or deleted after 30 days.
+Videos, transcripts and answers stay in a SQLite database and a media folder on your machine. Lucid sends transcripts only to the provider whose model you picked. Audio goes to Gemini or Sarvam to be written down, whichever you have a key for, even when you picked another model. Video addresses go to YouTube, X and Gemini. Keys you save in Settings are encrypted, and the page never gets them back. Anyone with the podcast link can play the pinned episodes until you replace the link in Settings. Fetched and rendered files share 4 GB, and the oldest go first; your uploads and pinned episodes stay. YouTube comments are refreshed or deleted after 30 days.
 
 ## Development
 
 ```sh
-pnpm test:web && pnpm typecheck
+pnpm test:web && pnpm typecheck && pnpm deadcode
 pnpm test:backend && (cd backend && uv run ruff check .)
 pnpm e2e      # starts Lucid on test data, without any keys
 ```
